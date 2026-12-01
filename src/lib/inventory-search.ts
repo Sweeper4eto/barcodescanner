@@ -3,6 +3,7 @@ import { barcodeLookupValues, normalizeBarcode } from "@/lib/barcode";
 export type InventorySearchEntry = {
   barcode: string;
   articul?: string | null;
+  lot?: string | null;
   product: { name: string };
   /** ISO date or datetime — matched when the query looks like a date. */
   expiryDate?: string | Date | null;
@@ -227,10 +228,12 @@ export function matchesInventorySearch(
   const name = entry.product.name.toLowerCase();
   const barcode = entry.barcode.toLowerCase();
   const articul = (entry.articul ?? "").toLowerCase();
+  const lot = (entry.lot ?? "").toLowerCase();
   const normalizedBarcode = normalizeBarcode(query)?.toLowerCase() ?? "";
 
   if (name.includes(needle)) return true;
   if (articul && articul.includes(needle)) return true;
+  if (lot && lot.includes(needle)) return true;
 
   if (barcode.includes(needle)) return true;
 

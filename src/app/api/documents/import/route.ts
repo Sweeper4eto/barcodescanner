@@ -195,6 +195,8 @@ export async function POST(request: Request) {
             totalQty: entry.quantity,
             storeName: store.name,
             expiryDate,
+            articul: entry.articul,
+            lot: entry.lot,
           }),
           {
             entityType: "inventory_entry",
@@ -205,6 +207,8 @@ export async function POST(request: Request) {
               totalQty: entry.quantity,
               expiryDate: expiryDate.toISOString(),
               barcode: entry.barcode,
+              articul: entry.articul,
+              lot: entry.lot,
             },
           },
         );
@@ -236,6 +240,8 @@ export async function POST(request: Request) {
           quantity: item.quantity,
           storeName: store.name,
           expiryDate,
+          articul: entry.articul,
+          lot: entry.lot,
         }),
         {
           entityType: "inventory_entry",
@@ -245,6 +251,8 @@ export async function POST(request: Request) {
             quantity: item.quantity,
             expiryDate: expiryDate.toISOString(),
             barcode: entry.barcode,
+            articul: entry.articul,
+            lot: entry.lot,
           },
         },
       );

@@ -18,6 +18,20 @@ test("parseAuditGoodsDetails structures inventory add and hides barcode + store"
   assert.equal(parsed.fallback, null);
 });
 
+test("parseAuditGoodsDetails hides articul but keeps lot in meta", () => {
+  const parsed = parseAuditGoodsDetails(
+    'product "Бургер" · barcode 3800111 · articul 900005058 · lot L261201 · qty 6 · store "1060" · expires 2026-12-01',
+  );
+  assert.equal(parsed.isGoods, true);
+  assert.equal(parsed.title, "Бургер");
+  assert.equal(parsed.quantity, 6);
+  assert.equal(parsed.expiryYmd, "2026-12-01");
+  assert.equal(parsed.fallback, "lot L261201");
+  assert.ok(parsed.meta.some((m) => m.key === "other" && m.value === "lot L261201"));
+  assert.ok(!parsed.meta.some((m) => /articul/i.test(m.value)));
+  assert.doesNotMatch(parsed.fallback ?? "", /articul/i);
+});
+
 test("parseAuditGoodsDetails handles empty product name", () => {
   const parsed = parseAuditGoodsDetails(
     'product "" · barcode NBMW5GC1JWK6HLA8 · qty 1 · store "Sweps магазин" · expires 2026-11-13',

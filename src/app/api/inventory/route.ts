@@ -175,6 +175,8 @@ export async function POST(request: Request) {
         totalQty: entry.quantity,
         storeName: store.name,
         expiryDate,
+        articul: entry.articul,
+        lot: entry.lot,
       }),
       {
         entityType: "inventory_entry",
@@ -185,6 +187,8 @@ export async function POST(request: Request) {
           totalQty: entry.quantity,
           expiryDate: expiryDate.toISOString(),
           barcode: product.barcode,
+          articul: entry.articul,
+          lot: entry.lot,
         },
       },
     );
@@ -217,6 +221,8 @@ export async function POST(request: Request) {
       quantity: parsed.data.quantity,
       storeName: store.name,
       expiryDate,
+      articul: entry.articul,
+      lot: entry.lot,
     }),
     {
       entityType: "inventory_entry",
@@ -226,6 +232,8 @@ export async function POST(request: Request) {
         quantity: parsed.data.quantity,
         expiryDate: expiryDate.toISOString(),
         barcode: product.barcode,
+        articul: entry.articul,
+        lot: entry.lot,
       },
     },
   );
@@ -427,6 +435,8 @@ export async function PATCH(request: Request) {
         quantity: existing.quantity,
         storeName: store.name,
         expiryDate: existing.expiryDate,
+        articul: existing.articul,
+        lot: existing.lot,
       }),
       {
         entityType: "inventory_entry",
@@ -437,6 +447,8 @@ export async function PATCH(request: Request) {
           afterDiscount: null,
           quantity: existing.quantity,
           expiryDate: existing.expiryDate.toISOString(),
+          articul: existing.articul,
+          lot: existing.lot,
         },
       },
     );
@@ -491,6 +503,8 @@ export async function PATCH(request: Request) {
           storeName: store.name,
           expiryDate: existing.expiryDate,
           discountPercent,
+          articul: existing.articul,
+          lot: existing.lot,
         }),
         {
           entityType: "inventory_entry",
@@ -501,6 +515,8 @@ export async function PATCH(request: Request) {
             afterDiscount: discountPercent,
             quantity: existing.quantity,
             expiryDate: existing.expiryDate.toISOString(),
+            articul: existing.articul,
+            lot: existing.lot,
           },
         },
       );
@@ -525,6 +541,8 @@ export async function PATCH(request: Request) {
         storeName: store.name,
         expiryDate: existing.expiryDate,
         discountPercent,
+        articul: existing.articul,
+        lot: existing.lot,
       }),
       {
         entityType: "inventory_entry",
@@ -535,6 +553,8 @@ export async function PATCH(request: Request) {
           afterDiscount: discountPercent,
           quantity: existing.quantity,
           expiryDate: existing.expiryDate.toISOString(),
+          articul: existing.articul,
+          lot: existing.lot,
         },
       },
     );
@@ -687,6 +707,8 @@ export async function PATCH(request: Request) {
             totalQty: mergedEntry.quantity,
             storeName: store.name,
             expiryDate: nextExpiry,
+            articul: mergedEntry.articul ?? existing.articul,
+            lot: mergedEntry.lot ?? existing.lot,
           }),
           {
             entityType: "inventory_entry",
@@ -697,6 +719,8 @@ export async function PATCH(request: Request) {
               totalQty: mergedEntry.quantity,
               expiryDate: nextExpiry.toISOString(),
               barcode: existing.barcode,
+              articul: mergedEntry.articul ?? existing.articul,
+              lot: mergedEntry.lot ?? existing.lot,
               sourceEntryId: existing.id,
             },
           },
@@ -779,7 +803,9 @@ export async function PATCH(request: Request) {
 
     if (
       parsed.data.quantity !== undefined ||
-      parsed.data.expiryDate !== undefined
+      parsed.data.expiryDate !== undefined ||
+      parsed.data.articul !== undefined ||
+      parsed.data.lot !== undefined
     ) {
       await logAuditEvent(
         request,
@@ -793,6 +819,10 @@ export async function PATCH(request: Request) {
           afterQty: entry.quantity,
           beforeExpiry: existing.expiryDate,
           afterExpiry: entry.expiryDate,
+          beforeArticul: existing.articul,
+          afterArticul: entry.articul,
+          beforeLot: existing.lot,
+          afterLot: entry.lot,
         }),
         {
           entityType: "inventory_entry",
@@ -803,6 +833,10 @@ export async function PATCH(request: Request) {
             afterQty: entry.quantity,
             beforeExpiry: existing.expiryDate.toISOString(),
             afterExpiry: entry.expiryDate.toISOString(),
+            beforeArticul: existing.articul,
+            afterArticul: entry.articul,
+            beforeLot: existing.lot,
+            afterLot: entry.lot,
           },
         },
       );
@@ -824,6 +858,8 @@ export async function PATCH(request: Request) {
           storeName: store.name,
           expiryDate: entry.expiryDate,
           discountPercent: entry.priceDiscountPercent ?? undefined,
+          articul: entry.articul,
+          lot: entry.lot,
         }),
         {
           entityType: "inventory_entry",
@@ -834,6 +870,8 @@ export async function PATCH(request: Request) {
             afterDiscount: entry.priceDiscountPercent,
             quantity: entry.quantity,
             expiryDate: entry.expiryDate.toISOString(),
+            articul: entry.articul,
+            lot: entry.lot,
           },
         },
       );
@@ -853,6 +891,8 @@ export async function PATCH(request: Request) {
           storeName: store.name,
           expiryDate: entry.expiryDate,
           discountPercent: entry.priceDiscountPercent ?? undefined,
+          articul: entry.articul,
+          lot: entry.lot,
         }),
         {
           entityType: "inventory_entry",
@@ -863,6 +903,8 @@ export async function PATCH(request: Request) {
             afterDiscount: entry.priceDiscountPercent,
             quantity: entry.quantity,
             expiryDate: entry.expiryDate.toISOString(),
+            articul: entry.articul,
+            lot: entry.lot,
           },
         },
       );
@@ -881,6 +923,8 @@ export async function PATCH(request: Request) {
           quantity: entry.quantity,
           storeName: store.name,
           expiryDate: entry.expiryDate,
+          articul: entry.articul,
+          lot: entry.lot,
         }),
         {
           entityType: "inventory_entry",
@@ -891,6 +935,8 @@ export async function PATCH(request: Request) {
             afterDiscount: null,
             quantity: entry.quantity,
             expiryDate: entry.expiryDate.toISOString(),
+            articul: entry.articul,
+            lot: entry.lot,
           },
         },
       );
@@ -947,6 +993,8 @@ export async function PATCH(request: Request) {
       quantity: removed.quantity,
       storeName: store.name,
       expiryDate: removed.expiryDate,
+      articul: removed.articul,
+      lot: removed.lot,
       writeOffQuantity,
     }),
     {
@@ -959,6 +1007,8 @@ export async function PATCH(request: Request) {
         writeOffQuantity,
         expiryDate: removed.expiryDate.toISOString(),
         barcode: removed.barcode,
+        articul: removed.articul,
+        lot: removed.lot,
         productId: removed.productId,
       },
     },

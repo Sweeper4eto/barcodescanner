@@ -30,7 +30,7 @@ function asYmd(value: string): string | null {
 }
 
 const HIDDEN_TOKEN =
-  /^(barcode|article|артикул|sku|ean|plu)(\s|:|$)/i;
+  /^(barcode|article|articul|артикул|sku|ean|plu)(\s|:|$)/i;
 const STORE_TOKEN = /^store\s+"/i;
 const PRODUCT_TITLE =
   /^(?:product|buy list|removed(?:\s+buy list)?|price reduced for|price reduction cleared for)\s+"([^"]*)"$/i;
@@ -110,7 +110,11 @@ function parseMeta(part: string): AuditGoodsMeta | null {
   if (writeOff?.[1]) {
     return { key: "other", value: `write-off ${writeOff[1]}` };
   }
-  const namedChange = /^(name|qty|expires|image)\s+(.+)$/i.exec(part);
+  const lot = /^lot\s+(.+)$/i.exec(part);
+  if (lot?.[1]) {
+    return { key: "other", value: `lot ${lot[1].trim()}` };
+  }
+  const namedChange = /^(name|qty|expires|image|lot)\s+(.+)$/i.exec(part);
   if (namedChange?.[1] && namedChange[2]) {
     const label = namedChange[1].toLowerCase();
     if (label === "qty") return { key: "qty", value: namedChange[2].trim() };

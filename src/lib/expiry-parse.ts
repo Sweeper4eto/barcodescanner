@@ -966,6 +966,52 @@ export function parseExpiryEncodedInLotCode(
 }
 
 /**
+ * Warehouse lists often print a lone 0/1/- in Годност when there is no date.
+ * That is not a calendar day — never treat it as expiry, and do not trust a
+ * model ISO invented from it (e.g. "1" → 2001-01-31).
+ */
+export function isNonDateGodnostPlaceholder(
+  value: string | null | undefined,
+): boolean {
+  if (!value) return false;
+  const raw = value.trim();
+  if (!raw) return false;
+  if (/^\d$/.test(raw)) return true;
+  return /^(0+|-+|\.+|n\/?a|няма|н\.?\s*п\.?)$/i.test(raw);
+}
+
+/** Drop OCR dates that are impossibly old for a live delivery / expiry list. */
+export function isPlausibleDocumentExpiryYmd(
+  ymd: string,
+  now: Date = new Date(),
+): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return false;
+  const year = Number(ymd.slice(0, 4));
+  if (year < 2000 || year > 2100) return false;
+  const todayYmd = [
+    now.getUTCFullYear(),
+    String(now.getUTCMonth() + 1).padStart(2, "0"),
+    String(now.getUTCDate()).padStart(2, "0"),
+  ].join("-");
+  // More than ~5 years before "today" is almost always a model hallucination.
+  const [y, m, d] = todayYmd.split("-").map(Number);
+  const cutoff = new Date(Date.UTC(y! - 5, m! - 1, d!));
+  const cutoffYmd = [
+    cutoff.getUTCFullYear(),
+    String(cutoff.getUTCMonth() + 1).padStart(2, "0"),
+    String(cutoff.getUTCDate()).padStart(2, "0"),
+  ].join("-");
+  return ymd >= cutoffYmd;
+}
+
+function acceptResolvedExpiry(
+  ymd: string | null | undefined,
+): string | null {
+  if (!ymd) return null;
+  return isPlausibleDocumentExpiryYmd(ymd) ? ymd : null;
+}
+
+/**
  * Resolve expiry for one OCR item.
  *
  * Rule: if any real calendar / Godnost date exists, always use it.
@@ -988,6 +1034,13 @@ export function resolveDocumentExpiry(
   expiryPrinted?: string | null | undefined,
   lot?: string | null | undefined,
 ): string | null {
+  // Explicit non-date in Godnost (lone "1", "0", "-"): ignore model ISO.
+  // Lot last-resort only when the lot itself looks like a real date code.
+  if (isNonDateGodnostPlaceholder(expiryPrinted)) {
+    if (isNonDateGodnostPlaceholder(lot)) return null;
+    return acceptResolvedExpiry(parseExpiryEncodedInLotCode(lot));
+  }
+
   // Echo = batch digits only. Bare compact on expiryPrinted is Godnost, not a lot.
   const lotDigitEcho =
     parseLotCodeDigitEcho(lot) ??
@@ -1006,23 +1059,32 @@ export function resolveDocumentExpiry(
     // Calendar date beside the lot is real Godnost (not the batch digits).
     ...extractLotAdjacentExpiryYmds(lot),
   ]);
-  if (visible) return visible;
+  const acceptedVisible = acceptResolvedExpiry(visible);
+  if (acceptedVisible) return acceptedVisible;
 
   const fromExpiryDate = parseDocumentExpiry(expiryDate);
-  if (fromExpiryDate && !isLotEcho(fromExpiryDate)) return fromExpiryDate;
+  if (fromExpiryDate && !isLotEcho(fromExpiryDate)) {
+    const accepted = acceptResolvedExpiry(fromExpiryDate);
+    if (accepted) return accepted;
+  }
 
   const fromPrintedLoose = parseDocumentExpiry(expiryPrinted);
-  if (fromPrintedLoose && !isLotEcho(fromPrintedLoose)) return fromPrintedLoose;
+  if (fromPrintedLoose && !isLotEcho(fromPrintedLoose)) {
+    const accepted = acceptResolvedExpiry(fromPrintedLoose);
+    if (accepted) return accepted;
+  }
 
   const fromCompactPrinted = parseCompactExpiryFallback(expiryPrinted);
   if (fromCompactPrinted && !isLotEcho(fromCompactPrinted)) {
-    return fromCompactPrinted;
+    const accepted = acceptResolvedExpiry(fromCompactPrinted);
+    if (accepted) return accepted;
   }
 
   // --- Lot last resort (only when no real date exists) ---
-  return (
+  if (isNonDateGodnostPlaceholder(lot)) return null;
+  return acceptResolvedExpiry(
     parseExpiryEncodedInLotCode(lot) ??
-    parseExpiryEncodedInLotCode(expiryPrinted) ??
-    parseCompactExpiryFallback(lot)
+      parseExpiryEncodedInLotCode(expiryPrinted) ??
+      parseCompactExpiryFallback(lot),
   );
 }

@@ -111,6 +111,8 @@ export async function POST(request: Request) {
         quantity: entry.quantity,
         storeName: store.name,
         expiryDate: entry.expiryDate,
+        articul: entry.articul,
+        lot: entry.lot,
         writeOffQuantity,
       }),
       {
@@ -123,6 +125,8 @@ export async function POST(request: Request) {
           writeOffQuantity,
           expiryDate: entry.expiryDate.toISOString(),
           barcode: entry.barcode,
+          articul: entry.articul,
+          lot: entry.lot,
           productId: entry.productId,
         },
       },

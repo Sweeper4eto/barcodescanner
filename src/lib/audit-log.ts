@@ -497,6 +497,7 @@ export async function queryAuditLog(query: AuditLogQuery) {
       WHERE ${sqlFoldColumn("username")} LIKE ${pattern}
          OR ${sqlFoldColumn("event")} LIKE ${pattern}
          OR ${sqlFoldColumn("details")} LIKE ${pattern}
+         OR ${sqlFoldColumn("payloadJson")} LIKE ${pattern}
          OR ${sqlFoldColumn("ipAddress")} LIKE ${pattern}
          OR ${sqlFoldColumn("deviceInfo")} LIKE ${pattern}
     `);

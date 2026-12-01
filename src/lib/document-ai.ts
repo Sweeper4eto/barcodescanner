@@ -322,6 +322,8 @@ DATES (NORMAL PATH — always prefer this):
 - Godnost is usually DD.MM.YYYY (day first). Copy expiryPrinted exactly as printed (lot text after the date is OK).
 - Month+year only is also valid (MM.YYYY, MM.YY, MM/YY — e.g. 12.2026 or 12.26). Copy as printed; do not invent a day (server uses end of that month).
 - If ONE item shows TWO dates (e.g. manufacture/production + expiry/best-before), put BOTH in expiryPrinted separated by a space. The server keeps the later date (expiry). Prefer labeling when clear, but always include both calendar dates when both are printed on that item.
+- If the Godnost cell is only 0, 1, "-", "." or blank (common warehouse placeholder) → expiryPrinted null. Do NOT invent a calendar date from that digit.
+- Same for Партида/lot: a lone 0/1/- is not a batch code → lot null.
 - expiryDate must always be null (server converts).
 - Never invent a date. Never swap day/month. Never borrow a date across rows.
 - Same Godnost on two neighboring products is allowed ONLY when both cells really show that date on the photo.

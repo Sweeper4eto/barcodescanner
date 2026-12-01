@@ -11,6 +11,7 @@ import {
 import {
   MINIMART_MAP_MAX_ZOOM,
   MINIMART_MAP_TILE_ATTRIBUTION,
+  MINIMART_MAP_TILE_SUBDOMAINS,
   MINIMART_MAP_TILE_URL,
 } from "../src/lib/minimart-map-tiles";
 
@@ -94,17 +95,19 @@ test("minimart status colors cover all statuses", () => {
   assert.equal(isMinimartVisitStatus("marked"), false);
 });
 
-test("minimart map uses a dark basemap without requiring a Carto key by default", () => {
-  // Without NEXT_PUBLIC_CARTO_BASEMAPS_API_KEY, fall back to Esri dark-gray
+test("minimart map uses Esri Topo by default without a Carto key", () => {
+  // Without NEXT_PUBLIC_CARTO_BASEMAPS_API_KEY use Esri World Topo
   // (CARTO CDN watermarks every tile with "API KEY REQUIRED" since Sep 2026).
   if ((process.env.NEXT_PUBLIC_CARTO_BASEMAPS_API_KEY ?? "").trim()) {
     assert.match(MINIMART_MAP_TILE_URL, /basemaps\.cartocdn\.com\/dark_all/);
     assert.match(MINIMART_MAP_TILE_URL, /[?&]key=/);
     assert.match(MINIMART_MAP_TILE_ATTRIBUTION, /CARTO/);
+    assert.equal(MINIMART_MAP_TILE_SUBDOMAINS, "abcd");
     assert.ok(MINIMART_MAP_MAX_ZOOM >= 18);
   } else {
-    assert.match(MINIMART_MAP_TILE_URL, /arcgisonline\.com\/.*World_Dark_Gray_Base/);
+    assert.match(MINIMART_MAP_TILE_URL, /arcgisonline\.com\/.*World_Topo_Map/);
     assert.match(MINIMART_MAP_TILE_ATTRIBUTION, /Esri/);
-    assert.ok(MINIMART_MAP_MAX_ZOOM >= 16);
+    assert.equal(MINIMART_MAP_TILE_SUBDOMAINS, undefined);
+    assert.ok(MINIMART_MAP_MAX_ZOOM >= 18);
   }
 });

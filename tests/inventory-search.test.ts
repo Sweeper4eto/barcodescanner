@@ -32,6 +32,20 @@ test("matchesInventorySearch matches barcode fragments", () => {
   assert.equal(matchesInventorySearch(yogurt, "999"), false);
 });
 
+test("matchesInventorySearch matches articul and lot", () => {
+  const entry = {
+    barcode: "3800111",
+    articul: "900005058",
+    lot: "L261201",
+    product: { name: "Бургер" },
+  };
+  assert.equal(matchesInventorySearch(entry, "900005058"), true);
+  assert.equal(matchesInventorySearch(entry, "5058"), true);
+  assert.equal(matchesInventorySearch(entry, "L261201"), true);
+  assert.equal(matchesInventorySearch(entry, "261201"), true);
+  assert.equal(matchesInventorySearch(entry, "999999"), false);
+});
+
 test("matchesInventorySearch supports multi-word queries", () => {
   assert.equal(matchesInventorySearch(yogurt, "vitamin c"), true);
   assert.equal(matchesInventorySearch(yogurt, "vitamin x"), false);

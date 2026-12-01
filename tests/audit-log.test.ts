@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { auditAuthLoginFailed } from "../src/lib/audit-details";
+import {
+  auditAuthLoginFailed,
+  auditInventoryAdded,
+} from "../src/lib/audit-details";
 import {
   OWNER_ACTIVITY_EVENTS,
   auditDetailsHasPositiveWriteOff,
@@ -124,7 +127,24 @@ test("buildAuditLogWhere applies event group; free text q is handled in queryAud
   const and = where.AND as Array<Record<string, unknown>>;
   assert.ok(and.some((clause) => "event" in clause));
   // Unicode-aware free-text match runs in queryAuditLog, not here.
+  // That matcher covers details + payloadJson (articul / lot).
   assert.ok(!and.some((clause) => "OR" in clause));
+});
+
+test("inventory audit details with articul/lot are free-text searchable fragments", () => {
+  const details = auditInventoryAdded({
+    productName: "Бургер",
+    barcode: "3800111",
+    quantity: 6,
+    storeName: "1060",
+    expiryDate: new Date("2026-12-01T00:00:00.000Z"),
+    articul: "900005058",
+    lot: "L261201",
+  });
+  assert.match(details, /articul 900005058/);
+  assert.match(details, /lot L261201/);
+  assert.ok(details.toLowerCase().includes("5058"));
+  assert.ok(details.toLowerCase().includes("l261201"));
 });
 
 test("buildAuditLogWhere intersects filter with owner activity allowlist", () => {

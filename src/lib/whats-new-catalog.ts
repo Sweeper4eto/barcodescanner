@@ -1639,6 +1639,22 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Скан на документ: когато партидата е до реална дата на годност, се запазва календарната дата (цифрите от партидата не стават срок).",
     href: "/app/add-document",
   },
+  {
+    key: "2026-11-audit-articul-lot",
+    titleEn:
+      "Activity log: stock actions keep articul and lot when present, and you can search by them.",
+    titleBg:
+      "Дневник на активността: при складови действия се записват артикул и партида (когато ги има) и може да се търси по тях.",
+    href: "/app/team/activity",
+  },
+  {
+    key: "2026-12-doc-godnost-placeholder",
+    titleEn:
+      "Document scan: a lone 0/1 in the Godnost column is treated as empty (no fake dates like 31.01.2001).",
+    titleBg:
+      "Скан на документ: самотно 0/1 в колоната Годност се приема за празно (без измислени дати като 31.01.2001).",
+    href: "/app/add-document",
+  },
 ];
 
 

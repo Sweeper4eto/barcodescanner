@@ -230,16 +230,32 @@ export function auditProductDeleted(
   ]);
 }
 
+/** Optional InventoryEntry identity fields stored in audit `details`. */
+export function auditInventoryEntryExtras(input: {
+  articul?: string | null;
+  lot?: string | null;
+}): Array<string | null> {
+  const articul = input.articul?.trim() || "";
+  const lot = input.lot?.trim() || "";
+  return [
+    articul ? `articul ${articul}` : null,
+    lot ? `lot ${lot}` : null,
+  ];
+}
+
 export function auditInventoryAdded(input: {
   productName: string;
   barcode: string;
   quantity: number;
   storeName: string;
   expiryDate: Date;
+  articul?: string | null;
+  lot?: string | null;
 }): string {
   return auditJoin([
     `product "${input.productName}"`,
     `barcode ${input.barcode}`,
+    ...auditInventoryEntryExtras(input),
     `qty ${input.quantity}`,
     `store "${input.storeName}"`,
     `expires ${input.expiryDate.toISOString().slice(0, 10)}`,
@@ -253,10 +269,13 @@ export function auditInventoryMerged(input: {
   totalQty: number;
   storeName: string;
   expiryDate: Date;
+  articul?: string | null;
+  lot?: string | null;
 }): string {
   return auditJoin([
     `product "${input.productName}"`,
     `barcode ${input.barcode}`,
+    ...auditInventoryEntryExtras(input),
     `added ${input.addedQty} → total ${input.totalQty}`,
     `store "${input.storeName}"`,
     `expires ${input.expiryDate.toISOString().slice(0, 10)}`,
@@ -269,12 +288,15 @@ export function auditInventoryRemoved(input: {
   quantity: number;
   storeName: string;
   expiryDate: Date;
+  articul?: string | null;
+  lot?: string | null;
   /** Units marked as write-off (брак); omit when unknown. */
   writeOffQuantity?: number | null;
 }): string {
   const parts = [
     `removed "${input.productName}"`,
     `barcode ${input.barcode}`,
+    ...auditInventoryEntryExtras(input),
     `qty ${input.quantity}`,
     `store "${input.storeName}"`,
     `expires ${input.expiryDate.toISOString().slice(0, 10)}`,
@@ -296,12 +318,30 @@ export function auditInventoryUpdated(input: {
   afterQty: number;
   beforeExpiry: Date;
   afterExpiry: Date;
+  beforeArticul?: string | null;
+  afterArticul?: string | null;
+  beforeLot?: string | null;
+  afterLot?: string | null;
 }): string {
   return auditSubjectWithChanges(`product "${input.productName}"`, [
     `barcode ${input.barcode}`,
+    ...auditInventoryEntryExtras({
+      articul: input.afterArticul,
+      lot: input.afterLot,
+    }),
     `store "${input.storeName}"`,
     auditFieldChange("qty", input.beforeQty, input.afterQty),
     auditFieldChange("expires", input.beforeExpiry, input.afterExpiry),
+    auditFieldChange(
+      "articul",
+      input.beforeArticul?.trim() || null,
+      input.afterArticul?.trim() || null,
+    ),
+    auditFieldChange(
+      "lot",
+      input.beforeLot?.trim() || null,
+      input.afterLot?.trim() || null,
+    ),
   ]);
 }
 
@@ -312,6 +352,8 @@ export function auditInventoryPriceReduced(input: {
   storeName: string;
   expiryDate: Date;
   discountPercent?: number;
+  articul?: string | null;
+  lot?: string | null;
 }): string {
   return auditJoin([
     `price reduced for "${input.productName}"`,
@@ -319,6 +361,7 @@ export function auditInventoryPriceReduced(input: {
       ? `discount ${input.discountPercent}%`
       : null,
     `barcode ${input.barcode}`,
+    ...auditInventoryEntryExtras(input),
     `qty ${input.quantity}`,
     `store "${input.storeName}"`,
     `expires ${input.expiryDate.toISOString().slice(0, 10)}`,
@@ -331,10 +374,13 @@ export function auditInventoryPriceRestored(input: {
   quantity: number;
   storeName: string;
   expiryDate: Date;
+  articul?: string | null;
+  lot?: string | null;
 }): string {
   return auditJoin([
     `price reduction cleared for "${input.productName}"`,
     `barcode ${input.barcode}`,
+    ...auditInventoryEntryExtras(input),
     `qty ${input.quantity}`,
     `store "${input.storeName}"`,
     `expires ${input.expiryDate.toISOString().slice(0, 10)}`,

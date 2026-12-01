@@ -399,6 +399,24 @@ describe("parseDocumentExpiry", () => {
 });
 
 describe("resolveDocumentExpiry", () => {
+  it("ignores Godnost placeholder 1 and model-invented 2001 date", async () => {
+    const { isNonDateGodnostPlaceholder, isPlausibleDocumentExpiryYmd } =
+      await import("../src/lib/expiry-parse");
+    assert.equal(isNonDateGodnostPlaceholder("1"), true);
+    assert.equal(isNonDateGodnostPlaceholder("0"), true);
+    assert.equal(isNonDateGodnostPlaceholder("14.10.2027"), false);
+    assert.equal(isPlausibleDocumentExpiryYmd("2001-01-31"), false);
+    // Bonduelle / Bella style: Godnost=1, Партида=1, model invents 31.01.2001
+    assert.equal(resolveDocumentExpiry("2001-01-31", "1", "1"), null);
+    assert.equal(resolveDocumentExpiry("2001-01-31", "1", null), null);
+    assert.equal(resolveDocumentExpiry(null, "1", "1"), null);
+    // Real dated neighbors still work.
+    assert.equal(
+      resolveDocumentExpiry(null, "14.10.2027", "L141027"),
+      "2027-10-14",
+    );
+  });
+
   it("prefers printed DD.MM.YYYY over swapped ISO month/day", () => {
     // Model often emits US order ISO for Bulgarian 01.12.2027
     assert.equal(
