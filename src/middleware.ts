@@ -10,9 +10,22 @@ import {
 } from "@/lib/session-token";
 
 const publicPaths = ["/", "/login", "/register", "/contact", "/terms", "/privacy"];
-/** Public pages that logged-in users may still open (legal / reading). */
-const publicReadablePaths = ["/terms", "/privacy"];
+/** Public pages that logged-in users may still open (legal / reading / SEO guides). */
+const publicReadablePaths = ["/terms", "/privacy", "/guides"];
 const passwordChangePath = "/change-password";
+
+function isPublicReadablePath(pathname: string): boolean {
+  return (
+    publicReadablePaths.includes(pathname) ||
+    pathname.startsWith("/guides/") ||
+    pathname === "/en/guides" ||
+    pathname.startsWith("/en/guides/")
+  );
+}
+
+function isPublicPath(pathname: string): boolean {
+  return publicPaths.includes(pathname) || isPublicReadablePath(pathname);
+}
 
 function redirectPath(request: NextRequest, path: string) {
   return NextResponse.redirect(publicUrl(request, path));
@@ -107,8 +120,8 @@ export async function middleware(request: NextRequest) {
     return finish(request, NextResponse.next());
   }
 
-  if (publicPaths.includes(pathname)) {
-    if (publicReadablePaths.includes(pathname)) {
+  if (isPublicPath(pathname)) {
+    if (isPublicReadablePath(pathname)) {
       return finish(request, NextResponse.next());
     }
     if (session?.role === "ADMIN") {

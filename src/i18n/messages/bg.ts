@@ -134,6 +134,17 @@ export const bg = {
     contactPhone: "+359 887 628 654",
     termsLink: "Общи условия",
     privacyLink: "Политика за поверителност",
+    guidesLink: "Ръководства",
+  },
+  guides: {
+    indexTitle: "Ръководства: срокове за магазини и дома",
+    indexIntro:
+      "Кратки практически статии как да следиш срок на годност, да намалиш брак и да ползваш expire365.",
+    indexLink: "Всички ръководства",
+    moreGuides: "Още ръководства",
+    faqHeading: "Въпроси",
+    indexCtaTitle: "Пробвай expire365",
+    indexCtaBody: "Регистрирай се или влез от телефона.",
   },
   legal: {
     terms: "Общи условия",

@@ -503,6 +503,10 @@ function HomePageContent() {
             </a>
           </div>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-muted">
+            <Link href="/guides" className="underline-offset-4 hover:text-foreground hover:underline">
+              {t("home.guidesLink")}
+            </Link>
+            <span aria-hidden>·</span>
             <Link href="/terms" className="underline-offset-4 hover:text-foreground hover:underline">
               {t("home.termsLink")}
             </Link>

@@ -131,6 +131,17 @@ export const en = {
     contactPhone: "+359 887 628 654",
     termsLink: "Terms of Service",
     privacyLink: "Privacy Policy",
+    guidesLink: "Guides",
+  },
+  guides: {
+    indexTitle: "Guides: expiry dates for shops and homes",
+    indexIntro:
+      "Short practical articles on tracking use-by dates, cutting waste, and using expire365.",
+    indexLink: "All guides",
+    moreGuides: "More guides",
+    faqHeading: "Questions",
+    indexCtaTitle: "Try expire365",
+    indexCtaBody: "Register or log in on your phone.",
   },
   legal: {
     terms: "Terms of Service",
