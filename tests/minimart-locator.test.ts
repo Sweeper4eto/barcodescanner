@@ -17,6 +17,8 @@ import {
 import {
   minimartLeafletMapOptions,
   minimartMapRefreshShouldRedrawTiles,
+  minimartMapRefreshShouldRemountTiles,
+  minimartPlaceModeChromeClass,
   minimartTileLayerBehaviorOptions,
 } from "../src/lib/minimart-map-stability";
 
@@ -117,13 +119,28 @@ test("minimart map uses Esri Topo by default without a Carto key", () => {
   }
 });
 
-test("Place pin / draft UI must not force a full tile redraw", () => {
+test("Place pin / draft UI must never call tile redraw()", () => {
   assert.equal(minimartMapRefreshShouldRedrawTiles("place-mode"), false);
   assert.equal(minimartMapRefreshShouldRedrawTiles("draft"), false);
   assert.equal(minimartMapRefreshShouldRedrawTiles("tools"), false);
   assert.equal(minimartMapRefreshShouldRedrawTiles("pin-placed"), false);
   assert.equal(minimartMapRefreshShouldRedrawTiles("stores"), false);
-  assert.equal(minimartMapRefreshShouldRedrawTiles("size"), true);
+  assert.equal(minimartMapRefreshShouldRedrawTiles("size"), false);
+});
+
+test("Place pin remounts basemap tiles instead of redraw()", () => {
+  assert.equal(minimartMapRefreshShouldRemountTiles("place-mode"), true);
+  assert.equal(minimartMapRefreshShouldRemountTiles("pin-placed"), true);
+  assert.equal(minimartMapRefreshShouldRemountTiles("draft"), true);
+  assert.equal(minimartMapRefreshShouldRemountTiles("size"), true);
+  assert.equal(minimartMapRefreshShouldRemountTiles("stores"), false);
+  assert.equal(minimartMapRefreshShouldRemountTiles("tools"), false);
+});
+
+test("place-mode chrome stays outside Leaflet root (border only)", () => {
+  assert.match(minimartPlaceModeChromeClass(true), /border-primary/);
+  assert.doesNotMatch(minimartPlaceModeChromeClass(true), /ring/);
+  assert.match(minimartPlaceModeChromeClass(false), /border-card-border/);
 });
 
 test("minimart Leaflet map disables fade/zoom animations that blank the pane", () => {
@@ -133,6 +150,7 @@ test("minimart Leaflet map disables fade/zoom animations that blank the pane", (
   assert.equal(options.markerZoomAnimation, false);
   assert.equal(options.preferCanvas, true);
   const tiles = minimartTileLayerBehaviorOptions();
-  assert.equal(tiles.updateWhenZooming, false);
+  assert.equal(tiles.updateWhenZooming, true);
+  assert.equal(tiles.updateWhenIdle, false);
   assert.equal(tiles.opacity, 1);
 });

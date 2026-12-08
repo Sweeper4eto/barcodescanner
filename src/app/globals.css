@@ -14,6 +14,12 @@
 .minimart-leaflet-map .leaflet-tile-pane {
   /* Keep raster tiles visible above the dark container fill. */
   opacity: 1;
+  z-index: 200;
+}
+.minimart-leaflet-map .leaflet-tile-pane img.minimart-basemap-tiles,
+.minimart-leaflet-map .leaflet-tile-pane .minimart-basemap-tiles {
+  opacity: 1 !important;
+  visibility: visible !important;
 }
 .minimart-leaflet-map .leaflet-overlay-pane {
   z-index: 400;

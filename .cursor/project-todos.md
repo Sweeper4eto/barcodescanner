@@ -8,7 +8,7 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 
 ## Ops (not product features)
 
-- [ ] **Admin minimart Place pin black map** — local fix: no tile redraw / no smooth scroll on Place pin; needs deploy to verify on prod
+- [ ] **Admin minimart Place pin black map** — remount tiles + no ring-inset on Leaflet root; needs commit/push/deploy to verify on prod
 - [x] **Admin broadcast push** — Admin → What's new: free-text EN/BG push to owners+staff / owners / staff only
 - [x] **login_failed audit** — restored to master; admin audit logs failed logins (usernames tried).
 - [x] **Homepage branch** — merged to `master` (`e33db5c`); redeploy prod for homepage + revert.

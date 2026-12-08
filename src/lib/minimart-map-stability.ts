@@ -1,7 +1,13 @@
 /**
  * Leaflet options that keep the admin minimart basemap painted.
- * Fade/zoom animations + forced tile redraws were blanking the pane
- * (dark container fill) when Place pin toggled or the map recentered.
+ *
+ * Place pin used to blank the map because:
+ * 1) tileLayer.redraw() cleared the pane mid-layout
+ * 2) ring-inset / overflow on the Leaflet root shifted absolute tile panes
+ * 3) smooth scroll + setView raced tile loading
+ *
+ * Rule: never put ring/transform/overflow toggles on the Leaflet container node.
+ * Recover tiles by remounting the TileLayer, not redraw().
  */
 
 export type MinimartMapRefreshReason =
@@ -12,11 +18,20 @@ export type MinimartMapRefreshReason =
   | "size"
   | "pin-placed";
 
-/** Never clear/reload tiles for UI chrome toggles (Place pin, tools, draft form). */
+/** Never clear/reload tiles via redraw() for UI chrome toggles. */
 export function minimartMapRefreshShouldRedrawTiles(
   reason: MinimartMapRefreshReason,
 ): boolean {
-  return reason === "size";
+  // Remount path handles recovery; redraw() is the blanking bug.
+  void reason;
+  return false;
+}
+
+/** Place-mode chrome that is safe around Leaflet (not on the map root). */
+export function minimartPlaceModeChromeClass(placeMode: boolean): string {
+  return placeMode
+    ? "rounded-2xl border border-primary"
+    : "rounded-2xl border border-card-border";
 }
 
 export function minimartLeafletMapOptions(
@@ -45,11 +60,27 @@ export function minimartTileLayerBehaviorOptions(): {
   updateWhenIdle: boolean;
   updateWhenZooming: boolean;
   keepBuffer: number;
+  className: string;
 } {
   return {
     opacity: 1,
-    updateWhenIdle: true,
-    updateWhenZooming: false,
-    keepBuffer: 4,
+    // Load tiles during/after jumps (Place pin zooms to 14).
+    updateWhenIdle: false,
+    updateWhenZooming: true,
+    keepBuffer: 6,
+    // Keep tiles above the dark container fill.
+    className: "minimart-basemap-tiles",
   };
+}
+
+/** Reasons that should remount the basemap TileLayer after layout settles. */
+export function minimartMapRefreshShouldRemountTiles(
+  reason: MinimartMapRefreshReason,
+): boolean {
+  return (
+    reason === "place-mode" ||
+    reason === "pin-placed" ||
+    reason === "draft" ||
+    reason === "size"
+  );
 }

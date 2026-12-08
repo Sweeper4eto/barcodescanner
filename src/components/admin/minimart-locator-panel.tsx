@@ -28,7 +28,8 @@ import {
 } from "@/lib/minimart-map-tiles";
 import {
   minimartLeafletMapOptions,
-  minimartMapRefreshShouldRedrawTiles,
+  minimartMapRefreshShouldRemountTiles,
+  minimartPlaceModeChromeClass,
   minimartTileLayerBehaviorOptions,
   type MinimartMapRefreshReason,
 } from "@/lib/minimart-map-stability";
@@ -137,17 +138,38 @@ export function MinimartLocatorPanel() {
   const placePinAtRef = useRef<(lat: number, lng: number) => void>(() => undefined);
   const detailsRef = useRef<HTMLDivElement>(null);
 
+  const remountBasemap = useCallback(() => {
+    const map = mapInstance.current;
+    const L = leafletRef.current;
+    if (!map || !L) return;
+    const previous = tileLayerRef.current;
+    if (previous) {
+      map.removeLayer(previous);
+      tileLayerRef.current = null;
+    }
+    const tileLayer = L.tileLayer(MINIMART_MAP_TILE_URL, {
+      attribution: MINIMART_MAP_TILE_ATTRIBUTION,
+      maxZoom: MINIMART_MAP_MAX_ZOOM,
+      ...minimartTileLayerBehaviorOptions(),
+      ...(MINIMART_MAP_TILE_SUBDOMAINS
+        ? { subdomains: MINIMART_MAP_TILE_SUBDOMAINS }
+        : {}),
+    });
+    tileLayer.addTo(map);
+    tileLayerRef.current = tileLayer;
+  }, []);
+
   const refreshMapVisuals = useCallback(
     (reason: MinimartMapRefreshReason = "size") => {
       const map = mapInstance.current;
       if (!map) return;
       map.invalidateSize({ animate: false });
-      // redraw() clears every tile; on Place pin that left a black pane.
-      if (minimartMapRefreshShouldRedrawTiles(reason)) {
-        tileLayerRef.current?.redraw();
+      // redraw() blanks the pane; remount the TileLayer instead.
+      if (minimartMapRefreshShouldRemountTiles(reason)) {
+        remountBasemap();
       }
     },
-    [],
+    [remountBasemap],
   );
 
   const selected = useMemo(
@@ -526,11 +548,20 @@ export function MinimartLocatorPanel() {
     const map = mapInstance.current;
     if (!map) return;
     const id = window.requestAnimationFrame(() => {
-      refreshMapVisuals("tools");
-      window.setTimeout(() => refreshMapVisuals("tools"), 80);
+      map.invalidateSize({ animate: false });
     });
     return () => window.cancelAnimationFrame(id);
-  }, [toolsOpen, refreshMapVisuals]);
+  }, [toolsOpen]);
+
+  // Place pin only changes chrome outside the Leaflet root; still refresh size.
+  useEffect(() => {
+    const map = mapInstance.current;
+    if (!map || !mapReady) return;
+    const id = window.requestAnimationFrame(() => {
+      refreshMapVisuals("place-mode");
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [placeMode, mapReady, refreshMapVisuals]);
 
   useEffect(() => {
     const map = mapInstance.current;
@@ -539,7 +570,10 @@ export function MinimartLocatorPanel() {
     map.setView([draft.lat, draft.lng], Math.max(map.getZoom(), 14), {
       animate: false,
     });
-    refreshMapVisuals("draft");
+    const id = window.requestAnimationFrame(() => {
+      refreshMapVisuals("draft");
+    });
+    return () => window.cancelAnimationFrame(id);
   }, [draft?.lat, draft?.lng, refreshMapVisuals]);
 
   async function syncFromMinimart() {
@@ -857,14 +891,14 @@ export function MinimartLocatorPanel() {
         ) : null}
       </div>
 
-      <div
-        className={`overflow-hidden rounded-2xl border border-card-border ${
-          placeMode ? "ring-2 ring-inset ring-primary" : ""
-        }`}
-      >
+      {/*
+        Do not put ring-inset / overflow toggles on the Leaflet root.
+        That shifts absolute tile panes and leaves a black map with pins only.
+      */}
+      <div className={minimartPlaceModeChromeClass(placeMode)}>
         <div
           ref={mapRef}
-          className={`minimart-leaflet-map h-[min(55vh,22rem)] min-h-[16rem] w-full bg-[#1c1917] sm:h-[28rem] lg:h-[32rem] ${
+          className={`minimart-leaflet-map h-[min(55vh,22rem)] min-h-[16rem] w-full overflow-hidden rounded-[0.9rem] bg-[#1c1917] sm:h-[28rem] lg:h-[32rem] ${
             placeMode ? "cursor-crosshair" : ""
           }`}
         />
