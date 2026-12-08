@@ -15,12 +15,13 @@ import {
   checklistCalendarYmd,
   checklistPeriodBounds,
   isChecklistTaskDueOn,
+  isValidCommentImagePathValue,
+  normalizeCommentImagePathForStorage,
   pickChecklistPeriodCompletion,
   toChecklistTaskDto,
 } from "@/lib/checklist";
 import { db } from "@/lib/db";
 import { userCanAccessRetailStore } from "@/lib/store-access";
-import { isLocalUploadPath } from "@/lib/upload";
 import { apiT } from "@/i18n";
 
 const bodySchema = z.object({
@@ -36,10 +37,7 @@ const bodySchema = z.object({
     .string()
     .nullable()
     .optional()
-    .refine(
-      (value) => value == null || value === "" || isLocalUploadPath(value),
-      "invalid image path",
-    ),
+    .refine(isValidCommentImagePathValue, "invalid image path"),
 });
 
 export async function POST(
@@ -116,7 +114,9 @@ export async function POST(
           : {}),
         ...(parsed.data.commentImagePath !== undefined
           ? {
-              commentImagePath: parsed.data.commentImagePath?.trim() || null,
+              commentImagePath: normalizeCommentImagePathForStorage(
+                parsed.data.commentImagePath,
+              ),
             }
           : {}),
       },

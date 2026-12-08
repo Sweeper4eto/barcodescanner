@@ -4,16 +4,17 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { TemperatureCard } from "@/components/temperature-card";
 import {
   TemperaturePointSheet,
+  resolveTemperatureCommentImagePath,
   type TemperatureDraft,
 } from "@/components/temperature-point-sheet";
 import {
   ChevronBackIcon,
   ChevronRightIcon,
 } from "@/components/app-nav-icons";
+import { DayCalendarPicker } from "@/components/day-calendar-picker";
 import { LoadingSpinnerPage } from "@/components/loading-spinner";
 import { MobilePageHeader } from "@/components/mobile-page-header";
 import { RemoveConfirmDialog } from "@/components/remove-confirm-dialog";
-import { SearchField } from "@/components/search-field";
 import { useAppSession } from "@/components/app-session-provider";
 import { useT } from "@/components/i18n-provider";
 import { useAppStoreId } from "@/hooks/use-app-store-id";
@@ -23,13 +24,29 @@ import {
   appListInset,
   appPageShell,
   appPageTopGlowClass,
-  appSearchInput,
 } from "@/lib/app-ui";
 import {
   TEMPERATURE_FEATURE_ENABLED,
+  parseTemperaturePointTitle,
   temperatureCalendarYmd,
+  temperatureRetentionCutoffYmd,
   type TemperaturePointDto,
 } from "@/lib/temperature";
+
+function temperaturePointTitleLabel(
+  title: string,
+  t: (key: string) => string,
+): string {
+  const ref = parseTemperaturePointTitle(title);
+  if (!ref) return title;
+  const kindName =
+    ref.kind === "chilled_display"
+      ? t("temperature.kindChilledDisplay")
+      : ref.kind === "fridge"
+        ? t("temperature.kindFridge")
+        : t("temperature.kindFreezer");
+  return `${kindName} ${ref.index}`;
+}
 
 type ListResponse = {
   todayYmd: string;
@@ -70,13 +87,12 @@ function shiftYmd(ymd: string, days: number): string {
   return toYmdLocal(date);
 }
 
-function formatYmdDot(ymd: string): string {
-  const [y, m, d] = ymd.split("-");
-  return `${d}.${m}.${y}`;
-}
-
 function formatWeekRange(startYmd: string, endYmd: string): string {
-  return `${formatYmdDot(startYmd)} – ${formatYmdDot(endYmd)}`;
+  const [sy, sm, sd] = startYmd.split("-");
+  const [ey, em, ed] = endYmd.split("-");
+  const startLabel =
+    sy === ey ? `${sd}.${sm}` : `${sd}.${sm}.${sy}`;
+  return `${startLabel} – ${ed}.${em}.${ey}`;
 }
 
 function formatWeekdayShort(date: Date, locale: string): string {
@@ -109,8 +125,6 @@ export default function TemperaturePage() {
   const [isOwner, setIsOwner] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [sheet, setSheet] = useState<
     | { mode: "create" }
     | { mode: "edit" | "view"; point: TemperaturePointDto }
@@ -120,13 +134,6 @@ export default function TemperaturePage() {
   const [uncheckPoint, setUncheckPoint] = useState<TemperaturePointDto | null>(
     null,
   );
-
-  useEffect(() => {
-    const id = window.setTimeout(() => {
-      setDebouncedSearch(search.trim());
-    }, 200);
-    return () => window.clearTimeout(id);
-  }, [search]);
 
   useEffect(() => {
     if (!TEMPERATURE_FEATURE_ENABLED) {
@@ -180,13 +187,8 @@ export default function TemperaturePage() {
     void load();
   }, [sessionReady, storeReady, homeUser, load]);
 
-  const searchQuery = debouncedSearch.trim().toLowerCase();
   const canCompleteSelected = selectedYmd <= todayYmd;
   const weekDays = useMemo(() => weekDaysFromYmd(selectedYmd), [selectedYmd]);
-  const weekContainsToday = useMemo(
-    () => weekDays.some((day) => day.ymd === todayYmd),
-    [weekDays, todayYmd],
-  );
 
   function shiftWeek(deltaWeeks: number) {
     const next = shiftYmd(selectedYmd, deltaWeeks * 7);
@@ -198,14 +200,7 @@ export default function TemperaturePage() {
     setSelectedYmd(next);
   }
 
-  const dayPoints = useMemo(() => {
-    return points.filter((point) => {
-      if (!searchQuery) return true;
-      const title = point.title.toLowerCase();
-      const note = (point.note ?? "").toLowerCase();
-      return title.includes(searchQuery) || note.includes(searchQuery);
-    });
-  }, [points, searchQuery]);
+  const dayPoints = points;
 
   const sections = useMemo(() => {
     const todo = dayPoints.filter((point) => !point.completed);
@@ -232,7 +227,11 @@ export default function TemperaturePage() {
   async function applyToggleChecked(
     point: TemperaturePointDto,
     next: boolean,
-    extras?: { comment?: string; celsius?: number | null },
+    extras?: {
+      comment?: string;
+      celsius?: number | null;
+      commentImagePath?: string | null;
+    },
   ) {
     setPoints((prev) =>
       prev.map((row) =>
@@ -247,6 +246,9 @@ export default function TemperaturePage() {
               celsius: next
                 ? (extras?.celsius ?? row.celsius)
                 : null,
+              commentImagePath: next
+                ? (extras?.commentImagePath ?? row.commentImagePath)
+                : row.commentImagePath,
               rangeStatus: next ? row.rangeStatus : "unchecked",
             }
           : row,
@@ -259,6 +261,9 @@ export default function TemperaturePage() {
       };
       if (extras?.comment !== undefined) body.comment = extras.comment || null;
       if (extras?.celsius !== undefined) body.celsius = extras.celsius;
+      if (extras?.commentImagePath !== undefined) {
+        body.commentImagePath = extras.commentImagePath;
+      }
       const res = await fetch(`/api/temperature/${point.id}/complete`, {
         method: "POST",
         credentials: "same-origin",
@@ -306,7 +311,6 @@ export default function TemperaturePage() {
       note: draft.note || null,
       minCelsius,
       maxCelsius,
-      comment: draft.comment || null,
     };
 
     if (sheet?.mode === "create") {
@@ -329,13 +333,18 @@ export default function TemperaturePage() {
     }
 
     if (sheet?.mode === "edit") {
+      const commentImagePath = await resolveTemperatureCommentImagePath(draft);
       const res = await fetch(
         `/api/temperature/${sheet.point.id}?date=${encodeURIComponent(selectedYmd)}`,
         {
           method: "PATCH",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
+          body: JSON.stringify({
+            ...body,
+            comment: draft.comment || null,
+            commentImagePath,
+          }),
         },
       );
       const data = (await res.json().catch(() => ({}))) as {
@@ -352,15 +361,24 @@ export default function TemperaturePage() {
     }
   }
 
-  async function saveComment(draft: { comment: string }) {
+  async function saveComment(draft: {
+    comment: string;
+    celsius: string;
+    commentImagePaths: string[];
+    commentImageDataUrls: string[];
+  }) {
     if (!sheet || sheet.mode === "create") return;
+    const commentImagePath = await resolveTemperatureCommentImagePath(draft);
     const res = await fetch(
       `/api/temperature/${sheet.point.id}?date=${encodeURIComponent(selectedYmd)}`,
       {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ comment: draft.comment || null }),
+        body: JSON.stringify({
+          comment: draft.comment || null,
+          commentImagePath,
+        }),
       },
     );
     const data = (await res.json().catch(() => ({}))) as {
@@ -379,6 +397,8 @@ export default function TemperaturePage() {
   async function toggleFromSheet(draft: {
     comment: string;
     celsius: string;
+    commentImagePaths: string[];
+    commentImageDataUrls: string[];
   }) {
     if (!sheet || sheet.mode === "create") return;
     const point = sheet.point;
@@ -390,9 +410,11 @@ export default function TemperaturePage() {
     if (Number.isNaN(celsius)) {
       throw new Error(t("errors.invalidData"));
     }
+    const commentImagePath = await resolveTemperatureCommentImagePath(draft);
     await applyToggleChecked(point, true, {
       comment: draft.comment,
       celsius,
+      commentImagePath,
     });
   }
 
@@ -495,27 +517,26 @@ export default function TemperaturePage() {
       </div>
 
       <div className="mb-3">
-        <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="mb-2 flex items-center gap-2">
           <button
             type="button"
-            className="inline-flex size-9 items-center justify-center rounded-xl border border-card-border text-foreground"
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-card-border text-foreground"
             aria-label={t("temperature.weekPrev")}
             onClick={() => shiftWeek(-1)}
           >
             <ChevronBackIcon className="size-4" />
           </button>
-          <p className="min-w-0 flex-1 text-center text-sm font-semibold text-foreground">
-            {weekContainsToday
-              ? t("temperature.thisWeekRange", {
-                  range: formatWeekRange(weekStart!, weekEnd!),
-                })
-              : t("temperature.weekRange", {
-                  range: formatWeekRange(weekStart!, weekEnd!),
-                })}
+          <DayCalendarPicker
+            value={selectedYmd}
+            onChange={setSelectedYmd}
+            minYmd={temperatureRetentionCutoffYmd()}
+          />
+          <p className="min-w-0 flex-1 truncate whitespace-nowrap text-center text-xs font-semibold text-foreground">
+            {formatWeekRange(weekStart!, weekEnd!)}
           </p>
           <button
             type="button"
-            className="inline-flex size-9 items-center justify-center rounded-xl border border-card-border text-foreground"
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-card-border text-foreground"
             aria-label={t("temperature.weekNext")}
             onClick={() => shiftWeek(1)}
           >
@@ -563,15 +584,6 @@ export default function TemperaturePage() {
         </p>
       ) : null}
 
-      <SearchField
-        value={search}
-        onChange={setSearch}
-        placeholder={t("temperature.searchPlaceholder")}
-        aria-label={t("temperature.searchPlaceholder")}
-        inputClassName={appSearchInput}
-        className="mb-3"
-      />
-
       {error ? (
         <p className="mb-3 text-sm text-danger" role="alert">
           {error}
@@ -580,11 +592,7 @@ export default function TemperaturePage() {
 
       {dayPoints.length === 0 ? (
         <p className="text-sm text-muted">
-          {searchQuery
-            ? t("temperature.noResults")
-            : isOwner
-              ? t("temperature.empty")
-              : t("temperature.emptyStaff")}
+          {isOwner ? t("temperature.empty") : t("temperature.emptyStaff")}
         </p>
       ) : (
         <div className="space-y-4">
@@ -621,7 +629,9 @@ export default function TemperaturePage() {
               ? saveDraft
               : undefined
           }
-          onSaveComment={sheet.mode === "view" ? saveComment : undefined}
+          onSaveComment={
+            sheet.mode !== "create" ? saveComment : undefined
+          }
           onToggleDone={
             sheet.mode === "create" ? undefined : toggleFromSheet
           }
@@ -638,8 +648,12 @@ export default function TemperaturePage() {
           title={t("temperature.removeTitle")}
           message={t("temperature.removeMessage")}
           itemLabel={
-            points.find((p) => p.id === removeId)?.title ??
-            t("temperature.title")
+            (() => {
+              const row = points.find((p) => p.id === removeId);
+              return row
+                ? temperaturePointTitleLabel(row.title, t)
+                : t("temperature.title");
+            })()
           }
           cancelLabel={t("common.cancel")}
           removeLabel={t("temperature.remove")}
@@ -652,7 +666,7 @@ export default function TemperaturePage() {
         <RemoveConfirmDialog
           title={t("temperature.uncheckTitle")}
           message={t("temperature.uncheckMessage")}
-          itemLabel={uncheckPoint.title}
+          itemLabel={temperaturePointTitleLabel(uncheckPoint.title, t)}
           cancelLabel={t("common.cancel")}
           removeLabel={t("temperature.uncheckConfirm")}
           onCancel={() => setUncheckPoint(null)}

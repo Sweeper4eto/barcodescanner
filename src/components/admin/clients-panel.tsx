@@ -20,6 +20,12 @@ import { CancelButton } from "@/components/cancel-button";
 import { SearchField } from "@/components/search-field";
 import { useT } from "@/components/i18n-provider";
 import {
+  countBillableBusinessAccounts,
+  countBillableLiveLocations,
+  filterClientsByActiveStatus,
+  type AccountActiveFilter,
+} from "@/lib/admin-account-stats";
+import {
   DEFAULT_EXTRA_LOCATION_FEE,
   DEFAULT_FIRST_LOCATION_FEE,
 } from "@/lib/location-fees";
@@ -44,6 +50,8 @@ export type Client = {
   expiryDefaultTime1: string | null;
   /** Account registration / creation time (ISO). */
   createdAt: string;
+  /** Active locations with monthlyFee > 0 (billable). */
+  activeStoreCount?: number;
   _count: { stores: number; users: number; referrals?: number };
 };
 
@@ -153,6 +161,8 @@ export function ClientsPanel({
   const [detailTab, setDetailTab] = useState<ClientDetailTab>("overview");
   const [storePage, setStorePage] = useState(1);
   const [query, setQuery] = useState("");
+  const [activeFilter, setActiveFilter] =
+    useState<AccountActiveFilter>("active");
   const [clients, setClients] = useState<Client[]>([]);
   const [standingByClient, setStandingByClient] = useState<
     Record<string, StandingInfo>
@@ -260,6 +270,7 @@ export function ClientsPanel({
     setSubview("current");
     setDetailTab("overview");
     setSaveMessage("");
+    setActiveFilter("active");
   }, [accountKind]);
 
   useEffect(() => {
@@ -558,7 +569,7 @@ export function ClientsPanel({
     return <span className="mt-1 size-2 shrink-0 rounded-full bg-primary" title={t("admin.paymentStandingCurrent")} />;
   }
 
-  const visibleClients = clients
+  const kindClients = clients
     .filter((client) =>
       accountKind === "household" ? client.homeUser : !client.homeUser,
     )
@@ -570,20 +581,33 @@ export function ClientsPanel({
       }),
     );
 
-  const liveLocations = visibleClients.reduce(
-    (sum, client) => sum + (client.active ? client._count.stores : 0),
-    0,
+  const visibleClients = filterClientsByActiveStatus(
+    kindClients,
+    activeFilter,
   );
-  const overdueClients = visibleClients.filter((client) => {
+
+  const billableBusinessAccounts = countBillableBusinessAccounts(kindClients);
+  const liveLocations = countBillableLiveLocations(
+    kindClients.map((client) => ({
+      homeUser: client.homeUser,
+      active: client.active,
+      paymentsRequired: client.paymentsRequired,
+      activeStoreCount: client.activeStoreCount ?? 0,
+    })),
+  );
+  const overdueClients = kindClients.filter((client) => {
     const info = standingByClient[client.id];
-    if (!info || client.homeUser || !client.paymentsRequired) return false;
+    if (!info || client.homeUser || !client.paymentsRequired || !client.active) {
+      return false;
+    }
     return info.standing === "behind1" || info.standing === "behind2plus";
   });
-  const watchClients = visibleClients.filter((client) => {
+  const watchClients = kindClients.filter((client) => {
     const info = standingByClient[client.id];
     return Boolean(
       info &&
         !client.homeUser &&
+        client.active &&
         client.paymentsRequired &&
         info.standing === "due",
     );
@@ -747,7 +771,7 @@ export function ClientsPanel({
               <div className="rounded-xl border border-card-border px-3 py-2.5">
                 <p className="text-[11px] text-muted">{t("admin.statBusinessAccounts")}</p>
                 <p className="mt-1 text-xl font-semibold text-foreground">
-                  {visibleClients.length}
+                  {billableBusinessAccounts}
                 </p>
               </div>
               <div className="rounded-xl border border-card-border px-3 py-2.5">
@@ -768,23 +792,23 @@ export function ClientsPanel({
               </div>
             </div>
           ) : (
-            <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
               <div className="rounded-xl border border-card-border px-3 py-2.5">
                 <p className="text-[11px] text-muted">{t("admin.statHouseholds")}</p>
                 <p className="mt-1 text-xl font-semibold text-foreground">
-                  {visibleClients.length}
+                  {kindClients.length}
                 </p>
               </div>
               <div className="rounded-xl border border-card-border px-3 py-2.5">
                 <p className="text-[11px] text-muted">{t("common.active")}</p>
                 <p className="mt-1 text-xl font-semibold text-primary">
-                  {visibleClients.filter((client) => client.active).length}
+                  {kindClients.filter((client) => client.active).length}
                 </p>
               </div>
               <div className="rounded-xl border border-card-border px-3 py-2.5">
                 <p className="text-[11px] text-muted">{t("admin.statInactive")}</p>
                 <p className="mt-1 text-xl font-semibold text-foreground">
-                  {visibleClients.filter((client) => !client.active).length}
+                  {kindClients.filter((client) => !client.active).length}
                 </p>
               </div>
             </div>
@@ -810,13 +834,43 @@ export function ClientsPanel({
                   ? t("admin.accountTypeHousehold")
                   : t("admin.accountTypeBusiness")}
               </span>
-              <div className="mb-4">
+              <div className="mb-3">
                 <SearchField
                   value={query}
                   onChange={setQuery}
                   placeholder={t("admin.searchPlaceholder")}
                   inputClassName={`${adminInputClass} min-w-0 w-full`}
                 />
+              </div>
+              <div
+                className="mb-4 grid grid-cols-3 gap-1"
+                role="group"
+                aria-label={t("admin.accountsActiveFilter")}
+              >
+                {(
+                  [
+                    ["active", t("common.active")],
+                    ["inactive", t("admin.statInactive")],
+                    ["all", t("admin.accountsFilterAll")],
+                  ] as const
+                ).map(([id, label]) => {
+                  const selected = activeFilter === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setActiveFilter(id)}
+                      className={`rounded-lg border px-2 py-1.5 text-xs font-semibold ${
+                        selected
+                          ? "border-primary text-primary"
+                          : "border-card-border text-muted"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
               </div>
               <div className="max-h-[28rem] space-y-2 overflow-y-auto">
                 {visibleClients.length === 0 ? (

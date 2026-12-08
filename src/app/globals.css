@@ -7,7 +7,7 @@
    so Leaflet often boots at 0×0 and the pane stays blank/black. */
 .minimart-leaflet-map.leaflet-container {
   width: 100%;
-  background: #0a0a0b;
+  background: #1c1917;
   font: inherit;
   z-index: 0;
 }

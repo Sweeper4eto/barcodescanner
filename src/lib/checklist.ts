@@ -1,13 +1,17 @@
 /**
- * Retail per-location checklists: due rules, favourites UX, 6-month retention.
+ * Retail per-location checklists: due rules, favourites UX, 12-month retention.
  */
+
+import { isLocalUploadPath } from "@/lib/upload-path";
 
 /** Kill-switch: hide hub/menu + block page/API until the feature is ready. */
 /** Ship-on: retail checklists are active in app + home hub. */
 export const CHECKLISTS_FEATURE_ENABLED = true;
 
 export const CHECKLIST_TIME_ZONE = "Europe/Sofia";
-export const CHECKLIST_RETENTION_MONTHS = 6;
+export const CHECKLIST_RETENTION_MONTHS = 12;
+/** Max comment photos per checklist task (stored in commentImagePath). */
+export const CHECKLIST_MAX_COMMENT_IMAGES = 5;
 
 export const CHECKLIST_RECURRENCES = [
   "daily",
@@ -275,13 +279,76 @@ export type ChecklistAssigneeDto = {
   displayName: string | null;
 };
 
+/**
+ * Parse stored comment photo field: legacy single `/uploads/…` path or JSON array.
+ */
+export function parseCommentImagePaths(
+  stored: string | null | undefined,
+): string[] {
+  if (!stored) return [];
+  const trimmed = stored.trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(trimmed) as unknown;
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter((p): p is string => typeof p === "string" && isLocalUploadPath(p))
+        .slice(0, CHECKLIST_MAX_COMMENT_IMAGES);
+    } catch {
+      return [];
+    }
+  }
+  return isLocalUploadPath(trimmed) ? [trimmed] : [];
+}
+
+/** Persist paths: one photo stays a plain path; 2+ become a JSON array string. */
+export function serializeCommentImagePaths(paths: string[]): string | null {
+  const clean = paths
+    .filter((p) => isLocalUploadPath(p))
+    .slice(0, CHECKLIST_MAX_COMMENT_IMAGES);
+  if (clean.length === 0) return null;
+  if (clean.length === 1) return clean[0]!;
+  return JSON.stringify(clean);
+}
+
+/** True when API body value is empty, a single upload path, or a JSON path array. */
+export function isValidCommentImagePathValue(
+  value: string | null | undefined,
+): boolean {
+  if (value == null || value === "") return true;
+  if (isLocalUploadPath(value)) return true;
+  if (!value.trim().startsWith("[")) return false;
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    if (!Array.isArray(parsed)) return false;
+    if (parsed.length > CHECKLIST_MAX_COMMENT_IMAGES) return false;
+    return parsed.every(
+      (p) => typeof p === "string" && isLocalUploadPath(p),
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Normalize inbound commentImagePath (single or JSON) for DB write. */
+export function normalizeCommentImagePathForStorage(
+  value: string | null | undefined,
+): string | null {
+  if (value == null || value === "") return null;
+  return serializeCommentImagePaths(parseCommentImagePaths(value));
+}
+
 export type ChecklistTaskDto = {
   id: string;
   storeId: string;
   title: string;
   note: string | null;
   comment: string | null;
+  /** First photo path (legacy / convenience). Prefer commentImagePaths. */
   commentImagePath: string | null;
+  /** All comment photos (parsed from storage). */
+  commentImagePaths: string[];
   recurrence: ChecklistRecurrence;
   dueDate: string | null;
   weekday: number | null;
@@ -461,13 +528,15 @@ export function toChecklistTaskDto(input: {
           displayName: input.assigneeUser.displayName,
         }
       : null;
+  const commentImagePaths = parseCommentImagePaths(input.commentImagePath);
   return {
     id: input.id,
     storeId: input.storeId,
     title: input.title,
     note: input.note,
     comment: input.comment ?? null,
-    commentImagePath: input.commentImagePath ?? null,
+    commentImagePath: commentImagePaths[0] ?? null,
+    commentImagePaths,
     recurrence,
     dueDate: input.dueDate,
     weekday: input.weekday,

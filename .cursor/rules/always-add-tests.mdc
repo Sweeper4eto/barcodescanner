@@ -1,0 +1,23 @@
+---
+description: Mandatory tests whenever new functionality is developed or product behavior changes
+alwaysApply: true
+---
+
+# Always add tests (mandatory)
+
+When you develop **new functionality** or change app behavior, **do not finish** until tests cover the change.
+
+## Required
+
+1. Add or update tests in the same task (unit and/or integration and/or e2e as appropriate).
+2. Prefer: pure logic → `tests/*.test.ts`; API/DB/auth → integration; user-visible flow → Playwright `e2e/`.
+3. Bug fixes need a regression test.
+4. Run the relevant tests before calling the work done (or note why they could not run).
+
+## Skip only for
+
+- i18n-only copy with no logic change
+- Pure refactors that keep existing tests green
+- Docs / todos / admin-only notes with no product behavior change
+
+Follow `.cursor/skills/always-add-tests/SKILL.md` for detail.

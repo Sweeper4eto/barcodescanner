@@ -21,10 +21,13 @@ import {
   appFooterButtonGrid,
   appFormInput,
 } from "@/lib/app-ui";
-import type {
-  ChecklistAssigneeDto,
-  ChecklistRecurrence,
-  ChecklistTaskDto,
+import {
+  CHECKLIST_MAX_COMMENT_IMAGES,
+  parseCommentImagePaths,
+  serializeCommentImagePaths,
+  type ChecklistAssigneeDto,
+  type ChecklistRecurrence,
+  type ChecklistTaskDto,
 } from "@/lib/checklist";
 
 export const CHECKLIST_ASSIGNEE_EVERYONE = "everyone";
@@ -33,10 +36,10 @@ export type ChecklistDraft = {
   title: string;
   note: string;
   comment: string;
-  /** Existing uploaded path, or null to clear. */
-  commentImagePath: string | null;
-  /** Fresh capture waiting to upload on save. */
-  commentImageDataUrl: string | null;
+  /** Already uploaded paths. */
+  commentImagePaths: string[];
+  /** Fresh captures waiting to upload on save. */
+  commentImageDataUrls: string[];
   recurrence: ChecklistRecurrence;
   dueDate: string;
   weekday: number;
@@ -44,6 +47,12 @@ export type ChecklistDraft = {
   saveAsFavourite: boolean;
   /** `everyone` or a user id. */
   assigneeUserId: string;
+};
+
+type CommentPhotoDraft = {
+  comment: string;
+  commentImagePaths: string[];
+  commentImageDataUrls: string[];
 };
 
 type Props = {
@@ -56,17 +65,9 @@ type Props = {
   canComplete?: boolean;
   onClose: () => void;
   onSave?: (draft: ChecklistDraft) => Promise<void>;
-  /** Staff (and owner) saving only the comment field (+ optional photo). */
-  onSaveComment?: (draft: {
-    comment: string;
-    commentImagePath: string | null;
-    commentImageDataUrl: string | null;
-  }) => Promise<void>;
-  onToggleDone?: (draft?: {
-    comment: string;
-    commentImagePath: string | null;
-    commentImageDataUrl: string | null;
-  }) => Promise<void>;
+  /** Staff (and owner) saving only the comment field (+ optional photos). */
+  onSaveComment?: (draft: CommentPhotoDraft) => Promise<void>;
+  onToggleDone?: (draft?: CommentPhotoDraft) => Promise<void>;
   onRemove?: () => void;
 };
 
@@ -75,8 +76,8 @@ function emptyDraft(): ChecklistDraft {
     title: "",
     note: "",
     comment: "",
-    commentImagePath: null,
-    commentImageDataUrl: null,
+    commentImagePaths: [],
+    commentImageDataUrls: [],
     recurrence: "daily",
     dueDate: "",
     weekday: 0,
@@ -87,12 +88,16 @@ function emptyDraft(): ChecklistDraft {
 }
 
 function fromTask(task: ChecklistTaskDto): ChecklistDraft {
+  const paths =
+    task.commentImagePaths?.length
+      ? task.commentImagePaths
+      : parseCommentImagePaths(task.commentImagePath);
   return {
     title: task.title,
     note: task.note ?? "",
     comment: task.comment ?? "",
-    commentImagePath: task.commentImagePath ?? null,
-    commentImageDataUrl: null,
+    commentImagePaths: paths,
+    commentImageDataUrls: [],
     recurrence: task.recurrence,
     dueDate: task.dueDate ?? "",
     weekday: task.weekday ?? 0,
@@ -151,8 +156,13 @@ export function ChecklistTaskSheet({
     setAddingPhoto(false);
   }, [initial, mode]);
 
-  const commentPhotoPreview =
-    draft.commentImageDataUrl || draft.commentImagePath;
+  const commentPhotoPreviews = [
+    ...draft.commentImagePaths,
+    ...draft.commentImageDataUrls,
+  ];
+  const canAddCommentPhoto =
+    commentEditable &&
+    commentPhotoPreviews.length < CHECKLIST_MAX_COMMENT_IMAGES;
 
   const recurrenceOptions = [
     { value: "daily" as const, label: t("checklists.recurrenceDaily") },
@@ -193,8 +203,8 @@ export function ChecklistTaskSheet({
     try {
       await onSaveComment({
         comment: draft.comment.trim(),
-        commentImagePath: draft.commentImagePath,
-        commentImageDataUrl: draft.commentImageDataUrl,
+        commentImagePaths: draft.commentImagePaths,
+        commentImageDataUrls: draft.commentImageDataUrls,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : t("errors.networkError"));
@@ -210,8 +220,8 @@ export function ChecklistTaskSheet({
     try {
       await onToggleDone({
         comment: draft.comment.trim(),
-        commentImagePath: draft.commentImagePath,
-        commentImageDataUrl: draft.commentImageDataUrl,
+        commentImagePaths: draft.commentImagePaths,
+        commentImageDataUrls: draft.commentImageDataUrls,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : t("errors.networkError"));
@@ -453,45 +463,66 @@ export function ChecklistTaskSheet({
                 <p className="mb-1.5 text-sm font-semibold text-foreground">
                   {t("checklists.photo")}
                 </p>
-                {commentPhotoPreview ? (
-                  <ProductImage
-                    src={commentPhotoPreview}
-                    alt={t("checklists.commentPhoto")}
-                    zoomOnDoubleTap
-                    className="aspect-[4/3] w-full rounded-xl object-cover"
-                    placeholderClassName="aspect-[4/3] w-full rounded-xl text-xs"
-                  />
-                ) : null}
-                {commentEditable ? (
-                  <div className="mt-2 flex flex-col gap-2">
-                    <button
-                      type="button"
-                      className={`${appButtonNeutralFull} border-dashed`}
-                      disabled={saving}
-                      onClick={() => setAddingPhoto(true)}
-                    >
-                      <CameraIcon className="size-4" />
-                      {commentPhotoPreview
-                        ? t("checklists.changeCommentPhoto")
-                        : t("checklists.addCommentPhoto")}
-                    </button>
-                    {commentPhotoPreview ? (
-                      <button
-                        type="button"
-                        className={appButtonNeutral}
-                        disabled={saving}
-                        onClick={() =>
-                          setDraft((prev) => ({
-                            ...prev,
-                            commentImagePath: null,
-                            commentImageDataUrl: null,
-                          }))
-                        }
-                      >
-                        {t("checklists.removeCommentPhoto")}
-                      </button>
-                    ) : null}
+                {commentPhotoPreviews.length > 0 ? (
+                  <div className="flex flex-col gap-2">
+                    {commentPhotoPreviews.map((src, index) => {
+                      const isPending =
+                        index >= draft.commentImagePaths.length;
+                      const pendingIndex =
+                        index - draft.commentImagePaths.length;
+                      return (
+                        <div key={`${src.slice(0, 48)}-${index}`} className="space-y-2">
+                          <ProductImage
+                            src={src}
+                            alt={t("checklists.commentPhoto")}
+                            zoomOnDoubleTap
+                            className="aspect-[4/3] w-full rounded-xl object-cover"
+                            placeholderClassName="aspect-[4/3] w-full rounded-xl text-xs"
+                          />
+                          {commentEditable ? (
+                            <button
+                              type="button"
+                              className={appButtonNeutral}
+                              disabled={saving}
+                              onClick={() =>
+                                setDraft((prev) => {
+                                  if (isPending) {
+                                    return {
+                                      ...prev,
+                                      commentImageDataUrls:
+                                        prev.commentImageDataUrls.filter(
+                                          (_url, i) => i !== pendingIndex,
+                                        ),
+                                    };
+                                  }
+                                  return {
+                                    ...prev,
+                                    commentImagePaths:
+                                      prev.commentImagePaths.filter(
+                                        (_path, i) => i !== index,
+                                      ),
+                                  };
+                                })
+                              }
+                            >
+                              {t("checklists.removeCommentPhoto")}
+                            </button>
+                          ) : null}
+                        </div>
+                      );
+                    })}
                   </div>
+                ) : null}
+                {canAddCommentPhoto ? (
+                  <button
+                    type="button"
+                    className={`${appButtonNeutralFull} mt-2 border-dashed`}
+                    disabled={saving}
+                    onClick={() => setAddingPhoto(true)}
+                  >
+                    <CameraIcon className="size-4" />
+                    {t("checklists.addCommentPhoto")}
+                  </button>
                 ) : null}
               </div>
             </div>
@@ -576,12 +607,21 @@ export function ChecklistTaskSheet({
               forceInAppCamera
               captureOnPreviewTap
               confirmMode="instant"
-              keepOldPicture={Boolean(commentPhotoPreview)}
+              keepOldPicture={commentPhotoPreviews.length > 0}
               onCapture={(dataUrl) => {
-                setDraft((prev) => ({
-                  ...prev,
-                  commentImageDataUrl: dataUrl,
-                }));
+                setDraft((prev) => {
+                  const total =
+                    prev.commentImagePaths.length +
+                    prev.commentImageDataUrls.length;
+                  if (total >= CHECKLIST_MAX_COMMENT_IMAGES) return prev;
+                  return {
+                    ...prev,
+                    commentImageDataUrls: [
+                      ...prev.commentImageDataUrls,
+                      dataUrl,
+                    ],
+                  };
+                });
                 setAddingPhoto(false);
                 setError(null);
               }}
@@ -594,13 +634,17 @@ export function ChecklistTaskSheet({
   );
 }
 
-/** Upload draft photo if needed; returns path to persist (or null). */
+/** Upload pending photos and return stored value (single path, JSON array, or null). */
 export async function resolveChecklistCommentImagePath(draft: {
-  commentImagePath: string | null;
-  commentImageDataUrl: string | null;
+  commentImagePaths: string[];
+  commentImageDataUrls: string[];
 }): Promise<string | null> {
-  if (draft.commentImageDataUrl) {
-    return uploadImage(draft.commentImageDataUrl);
+  const uploaded: string[] = [];
+  for (const dataUrl of draft.commentImageDataUrls) {
+    uploaded.push(await uploadImage(dataUrl));
   }
-  return draft.commentImagePath;
+  return serializeCommentImagePaths([
+    ...draft.commentImagePaths,
+    ...uploaded,
+  ]);
 }

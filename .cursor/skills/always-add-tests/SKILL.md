@@ -1,16 +1,17 @@
 ---
 name: always-add-tests
 description: >-
-  Always add or update tests when changing app behavior. Covers unit, integration,
-  and frontend/UI tests. Use when implementing features, fixing bugs, changing
-  APIs, components, hooks, or user flows.
+  Always add or update tests when developing new functionality or changing app
+  behavior. Mandatory for new features, bug fixes, APIs, components, hooks, and
+  user flows. Use whenever implementing, extending, or fixing product code.
 ---
 
 # Always add tests
 
-## Rule
+## Rule (mandatory)
 
-When you change product behavior, **do not finish** until tests cover the change.
+When you develop **new functionality** or change product behavior, **do not finish**
+until tests cover the change. Shipping without tests is incomplete work.
 
 Add or update all layers that apply:
 
@@ -20,7 +21,7 @@ Add or update all layers that apply:
 
 ## What counts as “must test”
 
-- New feature or user flow
+- New feature or user flow (always)
 - Bug fix (include a regression test)
 - API / auth / permission change
 - i18n-only copy: skip unless logic changed

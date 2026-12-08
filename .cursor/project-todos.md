@@ -8,6 +8,7 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 
 ## Ops (not product features)
 
+- [ ] **Admin minimart Place pin black map** — local fix: no tile redraw / no smooth scroll on Place pin; needs deploy to verify on prod
 - [x] **Admin broadcast push** — Admin → What's new: free-text EN/BG push to owners+staff / owners / staff only
 - [x] **login_failed audit** — restored to master; admin audit logs failed logins (usernames tried).
 - [x] **Homepage branch** — merged to `master` (`e33db5c`); redeploy prod for homepage + revert.
@@ -15,6 +16,7 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 
 ## Build next (todo — important only)
 
+- [x] **Checklist multi comment photos** — Add photo stays below; up to 5 per task
 - [x] **Home icon hub (gradient)** — local only for now; long-press rearrange, free 9 slots/page, drop=save
 - [x] **Per-account new UI switch** — Admin → account toggle; new regs default ON; classic still available off
 - [x] **App UI token unify** — buttons/toggles/spinners/header glow/paddings across `/app/*`
@@ -25,7 +27,7 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 - [x] **Document scan name priority** — OCR name from photo wins; barcode/DB name only if OCR empty
 - [x] **Document scan lot/batch** — extract Партида/Лот/Серия/Емисия → `InventoryEntry.lot`
 - [x] **Document upload PDF/Excel** — Upload → Picture or File; PDF/CSV/Excel OCR via Gemini
-- [x] **Checklists MVP** — per location; daily/weekly/monthly/once; list = working items; favourites = catalog to pull from; mark done + 6‑mo retention; home glow
+- [x] **Checklists MVP** — per location; daily/weekly/monthly/once; list = working items; favourites = catalog to pull from; mark done + 12‑mo retention; home glow
 - [x] **Checklists polish + re-enable** — `CHECKLISTS_FEATURE_ENABLED=true`; hub badge + page-1 default slot; activity/uncheck/owner mark-done
 - [x] **Tasks assignee** — Everyone or one store user; staff see only shared + own
 - [x] **Store manager role** — owner-like in assigned stores only; no billing; HQ owner sees all
@@ -44,6 +46,8 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 - [ ] **42.** Electronic price tags (ESL sync)
 - [ ] **74.** Share list via QR
 - [x] **Temperature monitoring logs** — checklist-like °C дневник (always-daily, no periods/assignees); local only (not pushed)
+- [x] **Temp hub staff lock** — disabled icon until fridge/freezer exists; owner/manager add; staff fill only
+- [x] **Temp point UX** — kind dropdown, °C steppers; comment+photo only on measure
 - [ ] Hygiene checklists (templates / multi-row — after MVP)
 - [ ] DDD protocols archive
 - [ ] BABH / inspector read-only access

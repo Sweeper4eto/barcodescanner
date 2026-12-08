@@ -26,6 +26,12 @@ import {
   MINIMART_MAP_TILE_SUBDOMAINS,
   MINIMART_MAP_TILE_URL,
 } from "@/lib/minimart-map-tiles";
+import {
+  minimartLeafletMapOptions,
+  minimartMapRefreshShouldRedrawTiles,
+  minimartTileLayerBehaviorOptions,
+  type MinimartMapRefreshReason,
+} from "@/lib/minimart-map-stability";
 
 const adminActionButtonClass =
   "rounded-xl border border-primary bg-transparent px-4 py-2 text-sm font-medium text-primary disabled:opacity-50";
@@ -131,12 +137,18 @@ export function MinimartLocatorPanel() {
   const placePinAtRef = useRef<(lat: number, lng: number) => void>(() => undefined);
   const detailsRef = useRef<HTMLDivElement>(null);
 
-  const refreshMapVisuals = useCallback(() => {
-    const map = mapInstance.current;
-    if (!map) return;
-    map.invalidateSize({ animate: false });
-    tileLayerRef.current?.redraw();
-  }, []);
+  const refreshMapVisuals = useCallback(
+    (reason: MinimartMapRefreshReason = "size") => {
+      const map = mapInstance.current;
+      if (!map) return;
+      map.invalidateSize({ animate: false });
+      // redraw() clears every tile; on Place pin that left a black pane.
+      if (minimartMapRefreshShouldRedrawTiles(reason)) {
+        tileLayerRef.current?.redraw();
+      }
+    },
+    [],
+  );
 
   const selected = useMemo(
     () => stores.find((s) => s.id === selectedId) ?? null,
@@ -282,14 +294,8 @@ export function MinimartLocatorPanel() {
       });
       setPlaceMode(false);
       setMessage(t("admin.minimartPinPlaced"));
-      // Scroll after the map recenters so Leaflet tiles are not painted mid-scroll.
-      window.setTimeout(() => {
-        refreshMapVisuals();
-        detailsRef.current?.scrollIntoView({
-          behavior: "smooth",
-          block: "start",
-        });
-      }, 120);
+      // Do not smooth-scroll here: scroll + setView blanked the tile pane.
+      window.requestAnimationFrame(() => refreshMapVisuals("pin-placed"));
     },
     [refreshMapVisuals, t],
   );
@@ -317,15 +323,15 @@ export function MinimartLocatorPanel() {
           "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
       });
 
-      const map = L.map(mapRef.current, {
-        center: [42.7, 25.4],
-        zoom: 7,
-        preferCanvas: true,
-      });
+      const map = L.map(
+        mapRef.current,
+        minimartLeafletMapOptions([42.7, 25.4], 7),
+      );
       canvasRendererRef.current = L.canvas({ padding: 0.5 });
       const tileLayer = L.tileLayer(MINIMART_MAP_TILE_URL, {
         attribution: MINIMART_MAP_TILE_ATTRIBUTION,
         maxZoom: MINIMART_MAP_MAX_ZOOM,
+        ...minimartTileLayerBehaviorOptions(),
         ...(MINIMART_MAP_TILE_SUBDOMAINS
           ? { subdomains: MINIMART_MAP_TILE_SUBDOMAINS }
           : {}),
@@ -342,7 +348,6 @@ export function MinimartLocatorPanel() {
       setMapReady(true);
       const refreshSize = () => {
         map.invalidateSize({ animate: false });
-        tileLayer.redraw();
       };
       // Layout can settle after admin chrome mounts; refresh size a few times.
       window.requestAnimationFrame(() => {
@@ -350,14 +355,25 @@ export function MinimartLocatorPanel() {
         window.setTimeout(refreshSize, 120);
         window.setTimeout(refreshSize, 400);
       });
-      // Parent height can appear after first paint (tab switch / fonts).
+      // Debounce: place-mode ring must not spam invalidateSize.
+      let roTimer: number | null = null;
       const ro =
         typeof ResizeObserver !== "undefined"
-          ? new ResizeObserver(() => refreshSize())
+          ? new ResizeObserver(() => {
+              if (roTimer != null) window.clearTimeout(roTimer);
+              roTimer = window.setTimeout(refreshSize, 100);
+            })
           : null;
       if (mapRef.current && ro) ro.observe(mapRef.current);
-      (map as unknown as { __minimartRo?: ResizeObserver | null }).__minimartRo =
-        ro;
+      const mapExtra = map as unknown as {
+        __minimartRo?: ResizeObserver | null;
+        __minimartClearRoTimer?: () => void;
+      };
+      mapExtra.__minimartRo = ro;
+      mapExtra.__minimartClearRoTimer = () => {
+        if (roTimer != null) window.clearTimeout(roTimer);
+        roTimer = null;
+      };
     }
 
     void ensureMap().catch((error) => {
@@ -373,8 +389,10 @@ export function MinimartLocatorPanel() {
       const map = mapInstance.current as
         | (import("leaflet").Map & {
             __minimartRo?: ResizeObserver | null;
+            __minimartClearRoTimer?: () => void;
           })
         | null;
+      map?.__minimartClearRoTimer?.();
       map?.__minimartRo?.disconnect();
       map?.remove();
       mapInstance.current = null;
@@ -425,8 +443,8 @@ export function MinimartLocatorPanel() {
           setSelectedId(store.id);
           queueMicrotask(() => {
             detailsRef.current?.scrollIntoView({
-              behavior: "smooth",
-              block: "start",
+              behavior: "auto",
+              block: "nearest",
             });
           });
         });
@@ -448,10 +466,10 @@ export function MinimartLocatorPanel() {
       const bounds = L.latLngBounds(
         stores.map((s) => [s.lat, s.lng] as [number, number]),
       );
-      map.fitBounds(bounds.pad(0.12));
+      map.fitBounds(bounds.pad(0.12), { animate: false });
       fittedRef.current = true;
     }
-    requestAnimationFrame(() => refreshMapVisuals());
+    requestAnimationFrame(() => refreshMapVisuals("stores"));
   }, [stores, selectedId, isNewPin, mapReady, refreshMapVisuals]);
 
   // One DOM marker for the selected/new pin (draggable). Keeps 4k pins on canvas.
@@ -504,15 +522,15 @@ export function MinimartLocatorPanel() {
   }, [draft, selectedId, statusLabel, mapReady]);
 
   useEffect(() => {
+    if (!toolsOpen) return;
     const map = mapInstance.current;
     if (!map) return;
     const id = window.requestAnimationFrame(() => {
-      refreshMapVisuals();
-      // Place-mode border can settle a frame later.
-      window.setTimeout(refreshMapVisuals, 80);
+      refreshMapVisuals("tools");
+      window.setTimeout(() => refreshMapVisuals("tools"), 80);
     });
     return () => window.cancelAnimationFrame(id);
-  }, [placeMode, toolsOpen, draft, refreshMapVisuals]);
+  }, [toolsOpen, refreshMapVisuals]);
 
   useEffect(() => {
     const map = mapInstance.current;
@@ -521,7 +539,7 @@ export function MinimartLocatorPanel() {
     map.setView([draft.lat, draft.lng], Math.max(map.getZoom(), 14), {
       animate: false,
     });
-    refreshMapVisuals();
+    refreshMapVisuals("draft");
   }, [draft?.lat, draft?.lng, refreshMapVisuals]);
 
   async function syncFromMinimart() {
@@ -840,13 +858,13 @@ export function MinimartLocatorPanel() {
       </div>
 
       <div
-        className={`overflow-hidden rounded-2xl border ${
-          placeMode ? "border-primary" : "border-card-border"
+        className={`overflow-hidden rounded-2xl border border-card-border ${
+          placeMode ? "ring-2 ring-inset ring-primary" : ""
         }`}
       >
         <div
           ref={mapRef}
-          className={`minimart-leaflet-map h-[min(55vh,22rem)] min-h-[16rem] w-full bg-[#0a0a0b] sm:h-[28rem] lg:h-[32rem] ${
+          className={`minimart-leaflet-map h-[min(55vh,22rem)] min-h-[16rem] w-full bg-[#1c1917] sm:h-[28rem] lg:h-[32rem] ${
             placeMode ? "cursor-crosshair" : ""
           }`}
         />

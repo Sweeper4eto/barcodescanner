@@ -48,7 +48,29 @@ export async function GET(request: Request) {
           searchTextIncludes(client.additionalInfo, q),
       );
 
-  return NextResponse.json({ clients: filtered });
+  // Billable live locations: active stores with a fee, later filtered to
+  // accounts that are active + paymentsRequired on the admin dashboard.
+  const billableStoreGroups = await db.store.groupBy({
+    by: ["clientId"],
+    where: {
+      active: true,
+      monthlyFee: { gt: 0 },
+      ...(filtered.length > 0
+        ? { clientId: { in: filtered.map((client) => client.id) } }
+        : { clientId: { in: [] } }),
+    },
+    _count: { _all: true },
+  });
+  const billableStoreCountByClient = new Map(
+    billableStoreGroups.map((row) => [row.clientId, row._count._all]),
+  );
+
+  return NextResponse.json({
+    clients: filtered.map((client) => ({
+      ...client,
+      activeStoreCount: billableStoreCountByClient.get(client.id) ?? 0,
+    })),
+  });
 }
 
 const clientSchema = z.object({

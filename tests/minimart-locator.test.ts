@@ -14,6 +14,11 @@ import {
   MINIMART_MAP_TILE_SUBDOMAINS,
   MINIMART_MAP_TILE_URL,
 } from "../src/lib/minimart-map-tiles";
+import {
+  minimartLeafletMapOptions,
+  minimartMapRefreshShouldRedrawTiles,
+  minimartTileLayerBehaviorOptions,
+} from "../src/lib/minimart-map-stability";
 
 test("mapAslStoreToUpsert maps ASL payload fields", () => {
   const parsed = aslStoreSchema.parse({
@@ -110,4 +115,24 @@ test("minimart map uses Esri Topo by default without a Carto key", () => {
     assert.equal(MINIMART_MAP_TILE_SUBDOMAINS, undefined);
     assert.ok(MINIMART_MAP_MAX_ZOOM >= 18);
   }
+});
+
+test("Place pin / draft UI must not force a full tile redraw", () => {
+  assert.equal(minimartMapRefreshShouldRedrawTiles("place-mode"), false);
+  assert.equal(minimartMapRefreshShouldRedrawTiles("draft"), false);
+  assert.equal(minimartMapRefreshShouldRedrawTiles("tools"), false);
+  assert.equal(minimartMapRefreshShouldRedrawTiles("pin-placed"), false);
+  assert.equal(minimartMapRefreshShouldRedrawTiles("stores"), false);
+  assert.equal(minimartMapRefreshShouldRedrawTiles("size"), true);
+});
+
+test("minimart Leaflet map disables fade/zoom animations that blank the pane", () => {
+  const options = minimartLeafletMapOptions([42.7, 25.4], 7);
+  assert.equal(options.fadeAnimation, false);
+  assert.equal(options.zoomAnimation, false);
+  assert.equal(options.markerZoomAnimation, false);
+  assert.equal(options.preferCanvas, true);
+  const tiles = minimartTileLayerBehaviorOptions();
+  assert.equal(tiles.updateWhenZooming, false);
+  assert.equal(tiles.opacity, 1);
 });

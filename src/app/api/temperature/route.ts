@@ -8,15 +8,19 @@ import {
   temperatureDisabledResponse,
 } from "@/lib/temperature-access";
 import {
+  formatTemperaturePointTitle,
+  isValidCommentImagePathValue,
   isValidTemperatureYmd,
+  nextTemperaturePointIndex,
+  normalizeCommentImagePathForStorage,
   normalizeTemperatureRange,
   purgeTemperatureRetention,
+  resolveTemperaturePointKind,
   temperatureCalendarYmd,
   toTemperaturePointDto,
 } from "@/lib/temperature";
 import { db } from "@/lib/db";
 import { userCanAccessRetailStore } from "@/lib/store-access";
-import { isLocalUploadPath } from "@/lib/upload";
 import { apiT } from "@/i18n";
 
 const createSchema = z.object({
@@ -30,10 +34,7 @@ const createSchema = z.object({
     .string()
     .nullable()
     .optional()
-    .refine(
-      (value) => value == null || value === "" || isLocalUploadPath(value),
-      "invalid image path",
-    ),
+    .refine(isValidCommentImagePathValue, "invalid image path"),
 });
 
 export async function GET(request: Request) {
@@ -163,10 +164,29 @@ export async function POST(request: Request) {
     );
   }
 
-  const title = parsed.data.title.trim();
+  const kind = resolveTemperaturePointKind(parsed.data.title);
+  if (!kind) {
+    return NextResponse.json(
+      { error: apiT(request, "errors.invalidData") },
+      { status: 400 },
+    );
+  }
+  const existing = await db.temperaturePoint.findMany({
+    where: { storeId: parsed.data.storeId, active: true },
+    select: { title: true },
+  });
+  const title = formatTemperaturePointTitle(
+    kind,
+    nextTemperaturePointIndex(
+      existing.map((row) => row.title),
+      kind,
+    ),
+  );
   const note = parsed.data.note?.trim() || null;
   const comment = parsed.data.comment?.trim() || null;
-  const commentImagePath = parsed.data.commentImagePath?.trim() || null;
+  const commentImagePath = normalizeCommentImagePathForStorage(
+    parsed.data.commentImagePath,
+  );
 
   const row = await db.temperaturePoint.create({
     data: {

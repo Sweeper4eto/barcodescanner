@@ -297,8 +297,8 @@ export default function ChecklistsPage() {
     task: ChecklistTaskDto,
     extras?: {
       comment?: string;
-      commentImagePath?: string | null;
-      commentImageDataUrl?: string | null;
+      commentImagePaths?: string[];
+      commentImageDataUrls?: string[];
     },
   ) {
     if (!viewingToday) return;
@@ -314,8 +314,8 @@ export default function ChecklistsPage() {
     next: boolean,
     extras?: {
       comment?: string;
-      commentImagePath?: string | null;
-      commentImageDataUrl?: string | null;
+      commentImagePaths?: string[];
+      commentImageDataUrls?: string[];
     },
   ) {
     setTasks((prev) =>
@@ -336,8 +336,11 @@ export default function ChecklistsPage() {
       const body: Record<string, unknown> = { completed: next };
       if (extras) {
         const imagePath = await resolveChecklistCommentImagePath({
-          commentImagePath: extras.commentImagePath ?? task.commentImagePath,
-          commentImageDataUrl: extras.commentImageDataUrl ?? null,
+          commentImagePaths:
+            extras.commentImagePaths ??
+            task.commentImagePaths ??
+            (task.commentImagePath ? [task.commentImagePath] : []),
+          commentImageDataUrls: extras.commentImageDataUrls ?? [],
         });
         if (extras.comment !== undefined) body.comment = extras.comment || null;
         body.commentImagePath = imagePath;
@@ -435,8 +438,8 @@ export default function ChecklistsPage() {
 
   async function saveComment(draft: {
     comment: string;
-    commentImagePath: string | null;
-    commentImageDataUrl: string | null;
+    commentImagePaths: string[];
+    commentImageDataUrls: string[];
   }) {
     if (!sheet || sheet.mode === "create") return;
     const taskId = sheet.task.id;

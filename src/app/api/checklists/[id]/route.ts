@@ -16,23 +16,21 @@ import {
   canViewChecklistTask,
   checklistCalendarYmd,
   checklistPeriodBounds,
+  isValidCommentImagePathValue,
   normalizeChecklistFields,
+  normalizeCommentImagePathForStorage,
   pickChecklistPeriodCompletion,
   toChecklistTaskDto,
 } from "@/lib/checklist";
 import { db } from "@/lib/db";
 import { userCanAccessRetailStore } from "@/lib/store-access";
-import { isLocalUploadPath } from "@/lib/upload";
 import { apiT } from "@/i18n";
 
 const commentImagePathSchema = z
   .string()
   .nullable()
   .optional()
-  .refine(
-    (value) => value == null || value === "" || isLocalUploadPath(value),
-    "invalid image path",
-  );
+  .refine(isValidCommentImagePathValue, "invalid image path");
 
 const ownerPatchSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
@@ -162,7 +160,7 @@ export async function PATCH(
     const nextComment = parsed.data.comment?.trim() || null;
     const nextImage =
       parsed.data.commentImagePath !== undefined
-        ? parsed.data.commentImagePath?.trim() || null
+        ? normalizeCommentImagePathForStorage(parsed.data.commentImagePath)
         : loaded.task.commentImagePath;
     await db.checklistTask.update({
       where: { id },
@@ -233,7 +231,7 @@ export async function PATCH(
       : loaded.task.comment;
   const nextImage =
     data.commentImagePath !== undefined
-      ? data.commentImagePath?.trim() || null
+      ? normalizeCommentImagePathForStorage(data.commentImagePath)
       : loaded.task.commentImagePath;
   let nextAssignee = loaded.task.assigneeUserId;
   if (data.assigneeUserId !== undefined) {
@@ -261,9 +259,7 @@ export async function PATCH(
           ? data.comment?.trim() || null
           : undefined,
       commentImagePath:
-        data.commentImagePath !== undefined
-          ? data.commentImagePath?.trim() || null
-          : undefined,
+        data.commentImagePath !== undefined ? nextImage : undefined,
       recurrence: fields.recurrence,
       dueDate: fields.dueDate,
       weekday: fields.weekday,

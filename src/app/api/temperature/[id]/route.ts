@@ -12,24 +12,26 @@ import {
   temperatureDisabledResponse,
 } from "@/lib/temperature-access";
 import {
+  formatTemperaturePointTitle,
+  isValidCommentImagePathValue,
   isValidTemperatureYmd,
+  nextTemperaturePointIndex,
+  normalizeCommentImagePathForStorage,
   normalizeTemperatureRange,
+  parseTemperaturePointTitle,
+  resolveTemperaturePointKind,
   temperatureCalendarYmd,
   toTemperaturePointDto,
 } from "@/lib/temperature";
 import { db } from "@/lib/db";
 import { userCanAccessRetailStore } from "@/lib/store-access";
-import { isLocalUploadPath } from "@/lib/upload";
 import { apiT } from "@/i18n";
 
 const commentImagePathSchema = z
   .string()
   .nullable()
   .optional()
-  .refine(
-    (value) => value == null || value === "" || isLocalUploadPath(value),
-    "invalid image path",
-  );
+  .refine(isValidCommentImagePathValue, "invalid image path");
 
 const ownerPatchSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
@@ -149,10 +151,39 @@ export async function PATCH(
       );
     }
 
-    const title = parsed.data.title?.trim();
+    let nextTitle: string | undefined;
+    if (parsed.data.title !== undefined) {
+      const kind = resolveTemperaturePointKind(parsed.data.title);
+      if (!kind) {
+        return NextResponse.json(
+          { error: apiT(request, "errors.invalidData") },
+          { status: 400 },
+        );
+      }
+      const current = parseTemperaturePointTitle(loaded.point.title);
+      if (current?.kind === kind) {
+        nextTitle = formatTemperaturePointTitle(kind, current.index);
+      } else {
+        const siblings = await db.temperaturePoint.findMany({
+          where: {
+            storeId: loaded.point.storeId,
+            active: true,
+            id: { not: id },
+          },
+          select: { title: true },
+        });
+        nextTitle = formatTemperaturePointTitle(
+          kind,
+          nextTemperaturePointIndex(
+            siblings.map((row) => row.title),
+            kind,
+          ),
+        );
+      }
+    }
     const changes = [
-      title !== undefined
-        ? auditFieldChange("title", loaded.point.title, title)
+      nextTitle !== undefined
+        ? auditFieldChange("title", loaded.point.title, nextTitle)
         : null,
       parsed.data.note !== undefined
         ? auditFieldChange("note", loaded.point.note, parsed.data.note)
@@ -176,7 +207,7 @@ export async function PATCH(
     await db.temperaturePoint.update({
       where: { id },
       data: {
-        ...(title !== undefined ? { title } : {}),
+        ...(nextTitle !== undefined ? { title: nextTitle } : {}),
         ...(parsed.data.note !== undefined
           ? { note: parsed.data.note?.trim() || null }
           : {}),
@@ -188,7 +219,9 @@ export async function PATCH(
           : {}),
         ...(parsed.data.commentImagePath !== undefined
           ? {
-              commentImagePath: parsed.data.commentImagePath?.trim() || null,
+              commentImagePath: normalizeCommentImagePathForStorage(
+                parsed.data.commentImagePath,
+              ),
             }
           : {}),
         ...(parsed.data.active !== undefined
@@ -202,7 +235,7 @@ export async function PATCH(
       session,
       "temperature_updated",
       auditTemperatureUpdated({
-        title: title ?? loaded.point.title,
+        title: nextTitle ?? loaded.point.title,
         storeName: loaded.store.name,
         changes,
       }),
@@ -224,10 +257,12 @@ export async function PATCH(
     data: {
       comment: parsed.data.comment?.trim() || null,
       ...(parsed.data.commentImagePath !== undefined
-        ? {
-            commentImagePath: parsed.data.commentImagePath?.trim() || null,
-          }
-        : {}),
+          ? {
+              commentImagePath: normalizeCommentImagePathForStorage(
+                parsed.data.commentImagePath,
+              ),
+            }
+          : {}),
     },
   });
 

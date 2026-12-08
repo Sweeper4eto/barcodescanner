@@ -1,11 +1,102 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  TEMPERATURE_RETENTION_MONTHS,
+  formatTemperaturePointTitle,
+  isTemperatureHubLocked,
+  nextTemperaturePointIndex,
   normalizeReadingCelsius,
   normalizeTemperatureRange,
+  parseTemperaturePointTitle,
+  resolveTemperaturePointKind,
+  stepCelsiusValue,
+  temperaturePointKindDefaults,
   temperatureRangeStatus,
+  temperatureRetentionCutoffYmd,
   toTemperaturePointDto,
 } from "../src/lib/temperature";
+
+test("resolveTemperaturePointKind maps ids and legacy EN/BG labels", () => {
+  assert.equal(resolveTemperaturePointKind("fridge"), "fridge");
+  assert.equal(resolveTemperaturePointKind("fridge#3"), "fridge");
+  assert.equal(
+    resolveTemperaturePointKind("Refrigerated display"),
+    "chilled_display",
+  );
+  assert.equal(
+    resolveTemperaturePointKind("Хладилна витрина"),
+    "chilled_display",
+  );
+  assert.equal(resolveTemperaturePointKind("Фризер"), "freezer");
+  assert.equal(resolveTemperaturePointKind("Custom cold room"), null);
+});
+
+test("temperature point titles number same kinds 1/2/3", () => {
+  assert.deepEqual(parseTemperaturePointTitle("fridge"), {
+    kind: "fridge",
+    index: 1,
+  });
+  assert.deepEqual(parseTemperaturePointTitle("fridge#2"), {
+    kind: "fridge",
+    index: 2,
+  });
+  assert.equal(formatTemperaturePointTitle("freezer", 1), "freezer#1");
+  assert.equal(
+    nextTemperaturePointIndex(["fridge#1", "freezer#1", "fridge#2"], "fridge"),
+    3,
+  );
+  assert.equal(nextTemperaturePointIndex(["fridge"], "fridge"), 2);
+  assert.equal(nextTemperaturePointIndex([], "chilled_display"), 1);
+});
+
+test("temperature point kind defaults cover chilled and frozen bands", () => {
+  assert.deepEqual(temperaturePointKindDefaults("fridge"), {
+    minCelsius: 0,
+    maxCelsius: 4,
+  });
+  assert.deepEqual(temperaturePointKindDefaults("chilled_display"), {
+    minCelsius: 0,
+    maxCelsius: 4,
+  });
+  assert.deepEqual(temperaturePointKindDefaults("freezer"), {
+    minCelsius: -25,
+    maxCelsius: -18,
+  });
+});
+
+test("stepCelsiusValue bumps by half degrees from empty or typed values", () => {
+  assert.equal(stepCelsiusValue("", 1), "0.5");
+  assert.equal(stepCelsiusValue("3", -1), "2.5");
+  assert.equal(stepCelsiusValue("-18", -1), "-18.5");
+  assert.equal(stepCelsiusValue("40", 1, 0.5, -40, 40), "40");
+});
+
+test("temperature hub stays open for managers; staff wait for points", () => {
+  assert.equal(
+    isTemperatureHubLocked({ canManage: true, hasPoints: false }),
+    false,
+  );
+  assert.equal(
+    isTemperatureHubLocked({ canManage: true, hasPoints: true }),
+    false,
+  );
+  assert.equal(
+    isTemperatureHubLocked({ canManage: false, hasPoints: false }),
+    true,
+  );
+  assert.equal(
+    isTemperatureHubLocked({ canManage: false, hasPoints: true }),
+    false,
+  );
+});
+
+test("temperature retention matches checklists at 12 months", () => {
+  assert.equal(TEMPERATURE_RETENTION_MONTHS, 12);
+  assert.equal(
+    temperatureRetentionCutoffYmd(new Date("2026-11-08T12:00:00.000Z")),
+    "2025-11-08",
+  );
+});
 
 test("normalizeTemperatureRange accepts min/max and rejects inverted", () => {
   assert.deepEqual(normalizeTemperatureRange({ minCelsius: 2, maxCelsius: 8 }), {
@@ -108,4 +199,30 @@ test("toTemperaturePointDto maps day reading onto completed fields", () => {
   assert.equal(dto.celsius, 9.1);
   assert.equal(dto.rangeStatus, "high");
   assert.equal(dto.completedBy?.username, "ivan");
+  assert.deepEqual(dto.commentImagePaths, []);
+});
+
+test("toTemperaturePointDto parses multiple comment photos", () => {
+  const dto = toTemperaturePointDto({
+    id: "p2",
+    storeId: "s1",
+    title: "freezer",
+    note: null,
+    minCelsius: -25,
+    maxCelsius: -18,
+    comment: "ok",
+    commentImagePath: JSON.stringify([
+      "/uploads/one.jpg",
+      "/uploads/two.jpg",
+    ]),
+    active: true,
+    createdAt: new Date("2026-12-01T00:00:00.000Z"),
+    updatedAt: new Date("2026-12-01T00:00:00.000Z"),
+    dayReading: null,
+  });
+  assert.equal(dto.commentImagePath, "/uploads/one.jpg");
+  assert.deepEqual(dto.commentImagePaths, [
+    "/uploads/one.jpg",
+    "/uploads/two.jpg",
+  ]);
 });

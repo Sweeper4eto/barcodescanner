@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="bg">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Minimart map options</title>
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: system-ui, sans-serif;
+      }
+      body {
+        margin: 0;
+        background: #0a0a0b;
+        color: #e8e8ea;
+      }
+      header {
+        padding: 16px 20px 8px;
+        max-width: 1100px;
+        margin: 0 auto;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 1.25rem;
+      }
+      p {
+        margin: 0;
+        color: #9a9aa3;
+        font-size: 0.9rem;
+        line-height: 1.4;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 14px;
+        padding: 12px 20px 28px;
+        max-width: 1100px;
+        margin: 0 auto;
+      }
+      .card {
+        border: 1px solid #2a2a30;
+        border-radius: 14px;
+        overflow: hidden;
+        background: #121216;
+      }
+      .card h2 {
+        margin: 0;
+        padding: 10px 12px 2px;
+        font-size: 0.95rem;
+      }
+      .card .meta {
+        padding: 0 12px 8px;
+        font-size: 0.78rem;
+        color: #8b8b96;
+        min-height: 2.4em;
+      }
+      .map {
+        height: 240px;
+        background: #0a0a0b;
+      }
+      .pick {
+        display: block;
+        width: 100%;
+        border: 0;
+        border-top: 1px solid #2a2a30;
+        background: #16161c;
+        color: #9fe870;
+        font-weight: 650;
+        font-size: 0.85rem;
+        padding: 10px 12px;
+        cursor: pointer;
+      }
+      .pick:hover {
+        background: #1c1c24;
+      }
+      .badge {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        border: 1px solid #3a3a44;
+        color: #b0b0ba;
+        font-size: 0.7rem;
+        font-weight: 600;
+      }
+      .badge.ok {
+        border-color: #3d6b2e;
+        color: #9fe870;
+      }
+      .badge.warn {
+        border-color: #6b5a2e;
+        color: #e8c96a;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Варианти за Minimart картата</h1>
+      <p>
+        Sofia zoom. Кликни „Искам тази“ и кажи номера/името в чата. Без API
+        ключ, освен ако не е отбелязано.
+      </p>
+    </header>
+    <div class="grid" id="grid"></div>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+      const center = [42.6977, 23.3219];
+      const zoom = 12;
+
+      const options = [
+        {
+          id: "esri-dark",
+          title: "1. Esri Dark Gray",
+          note: "Сегашният fallback. Тъмен, по-сивкав, по-малко детайл.",
+          badge: "сега",
+          badgeClass: "warn",
+          url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+          attr: "Esri",
+          maxZoom: 16,
+        },
+        {
+          id: "esri-street",
+          title: "2. Esri Street",
+          note: "Класическа улична карта. Ясна, светла/цветна.",
+          badge: "без ключ",
+          badgeClass: "ok",
+          url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+          attr: "Esri",
+          maxZoom: 19,
+        },
+        {
+          id: "esri-topo",
+          title: "3. Esri Topo",
+          note: "Топографска. Повече релеф и контекст извън града.",
+          badge: "без ключ",
+          badgeClass: "ok",
+          url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
+          attr: "Esri",
+          maxZoom: 19,
+        },
+        {
+          id: "esri-imagery",
+          title: "4. Esri Satellite",
+          note: "Сателит. Добре за ориентация по покриви/паркинги.",
+          badge: "без ключ",
+          badgeClass: "ok",
+          url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+          attr: "Esri",
+          maxZoom: 19,
+        },
+        {
+          id: "osm",
+          title: "5. OpenStreetMap",
+          note: "Стандартна светла OSM. Много позната.",
+          badge: "без ключ",
+          badgeClass: "ok",
+          url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+          attr: "OpenStreetMap",
+          maxZoom: 19,
+          subdomains: "abc",
+        },
+        {
+          id: "opentopo",
+          title: "6. OpenTopoMap",
+          note: "Релеф + туристически вид. По-„хартиен“ вид.",
+          badge: "без ключ",
+          badgeClass: "ok",
+          url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
+          attr: "OpenTopoMap",
+          maxZoom: 17,
+          subdomains: "abc",
+        },
+        {
+          id: "carto-dark",
+          title: "7. CARTO Dark Matter",
+          note: "Старата тъмна карта. Трябва API ключ, иначе watermark.",
+          badge: "трябва ключ",
+          badgeClass: "warn",
+          url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+          attr: "CARTO",
+          maxZoom: 19,
+          subdomains: "abcd",
+        },
+        {
+          id: "carto-voyager",
+          title: "8. CARTO Voyager",
+          note: "Цветна/мека. Също иска CARTO ключ.",
+          badge: "трябва ключ",
+          badgeClass: "warn",
+          url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+          attr: "CARTO",
+          maxZoom: 19,
+          subdomains: "abcd",
+        },
+      ];
+
+      const grid = document.getElementById("grid");
+
+      for (const opt of options) {
+        const card = document.createElement("article");
+        card.className = "card";
+        card.innerHTML = `
+          <h2>${opt.title}<span class="badge ${opt.badgeClass}">${opt.badge}</span></h2>
+          <div class="meta">${opt.note}</div>
+          <div class="map" id="map-${opt.id}"></div>
+          <button class="pick" type="button" data-id="${opt.id}">Искам тази</button>
+        `;
+        grid.appendChild(card);
+
+        const map = L.map(`map-${opt.id}`, {
+          zoomControl: false,
+          attributionControl: true,
+        }).setView(center, zoom);
+
+        const layerOpts = {
+          attribution: opt.attr,
+          maxZoom: opt.maxZoom,
+        };
+        if (opt.subdomains) layerOpts.subdomains = opt.subdomains;
+        L.tileLayer(opt.url, layerOpts).addTo(map);
+        L.circleMarker(center, {
+          radius: 6,
+          color: "#9fe870",
+          fillColor: "#9fe870",
+          fillOpacity: 0.9,
+          weight: 1,
+        }).addTo(map);
+
+        setTimeout(() => map.invalidateSize(), 50);
+      }
+
+      grid.addEventListener("click", (event) => {
+        const btn = event.target.closest("button.pick");
+        if (!btn) return;
+        const id = btn.getAttribute("data-id");
+        const opt = options.find((o) => o.id === id);
+        document.title = `Избрано: ${opt.title}`;
+        alert(`Запомни за чата: ${opt.title}`);
+      });
+    </script>
+  </body>
+</html>

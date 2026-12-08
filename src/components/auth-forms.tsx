@@ -16,8 +16,13 @@ import {
 } from "react";
 import { BrandName } from "@/components/brand-name";
 import { LanguageSwitch } from "@/components/language-switch";
+import { RegistrationCodeRequiredDialog } from "@/components/registration-code-required-dialog";
 import { markPwaInstallOffered, shouldOfferPwaInstall } from "@/lib/pwa-install";
 import { passwordNoSuggestProps } from "@/lib/password-field";
+import {
+  getRegistrationCodeIssue,
+  shouldShowRegistrationClosedDialog,
+} from "@/lib/registration-code-public";
 import {
   ORG_NAME_MAX,
   PASSWORD_MAX,
@@ -707,6 +712,7 @@ export function RegisterForm() {
   const [organizationName, setOrganizationName] = useState("");
   const [registrationCode, setRegistrationCode] = useState("");
   const [error, setError] = useState("");
+  const [codeRequiredOpen, setCodeRequiredOpen] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<
     Partial<
       Record<
@@ -830,17 +836,29 @@ export function RegisterForm() {
     if (usernameKey) nextFieldErrors.username = t(usernameKey);
     if (emailKey) nextFieldErrors.email = t(emailKey);
     if (passwordKey) nextFieldErrors.password = t(passwordKey);
-    if (!nextCode) {
-      nextFieldErrors.registrationCode = t("auth.registrationCodeRequired");
-    } else if (!/^\d+$/.test(nextCode)) {
-      nextFieldErrors.registrationCode = t("auth.registrationCodeDigitsOnly");
-    } else if (nextCode.length !== 8) {
-      nextFieldErrors.registrationCode = t("auth.registrationCodeInvalid");
-    }
     if (!nextConfirm) {
       nextFieldErrors.confirmPassword = t("auth.passwordRequired");
     } else if (!passwordsMatch(nextPassword, nextConfirm)) {
       nextFieldErrors.confirmPassword = t("auth.passwordMismatch");
+    }
+
+    const codeIssue = getRegistrationCodeIssue(nextCode);
+    if (codeIssue === "missing") {
+      nextFieldErrors.registrationCode = t("auth.registrationCodeRequired");
+    } else if (codeIssue === "digits") {
+      nextFieldErrors.registrationCode = t("auth.registrationCodeDigitsOnly");
+    } else if (codeIssue === "length") {
+      nextFieldErrors.registrationCode = t("auth.registrationCodeInvalid");
+    }
+
+    const otherFieldKeys = Object.keys(nextFieldErrors).filter(
+      (key) => key !== "registrationCode",
+    );
+    const otherFieldsValid = otherFieldKeys.length === 0;
+    if (
+      shouldShowRegistrationClosedDialog(otherFieldsValid, nextCode)
+    ) {
+      setCodeRequiredOpen(true);
     }
 
     if (Object.keys(nextFieldErrors).length > 0) {
@@ -867,7 +885,16 @@ export function RegisterForm() {
     setLoading(false);
 
     if (!response.ok) {
-      setError(data.error ?? t("auth.registerError"));
+      const errorText = data.error ?? t("auth.registerError");
+      setError(errorText);
+      if (
+        errorText === t("auth.registrationCodeInvalid") ||
+        errorText === t("auth.registrationCodeUsed") ||
+        errorText === t("auth.registrationCodeRequired") ||
+        errorText === t("auth.registrationCodeDigitsOnly")
+      ) {
+        setCodeRequiredOpen(true);
+      }
       return;
     }
 
@@ -877,6 +904,11 @@ export function RegisterForm() {
   }
 
   return (
+    <>
+    <RegistrationCodeRequiredDialog
+      open={codeRequiredOpen}
+      onClose={() => setCodeRequiredOpen(false)}
+    />
     <form className="space-y-3.5" autoComplete="off" onSubmit={onSubmit} noValidate>
       <AccountTypeSwitch
         value={accountType}
@@ -1043,5 +1075,6 @@ export function RegisterForm() {
         </Link>
       </p>
     </form>
+    </>
   );
 }

@@ -1,12 +1,19 @@
 import { randomInt } from "node:crypto";
 import type { MessageKey } from "@/i18n";
 import { db } from "@/lib/db";
+import {
+  REGISTRATION_CODE_LENGTH,
+  normalizeRegistrationCode,
+} from "@/lib/registration-code-public";
 
-export const REGISTRATION_CODE_LENGTH = 8;
-
-export function normalizeRegistrationCode(code: string): string {
-  return code.trim().replace(/\s+/g, "");
-}
+export {
+  REGISTRATION_CODE_LENGTH,
+  REGISTRATION_SUPPORT_EMAIL,
+  REGISTRATION_SUPPORT_PHONE_DISPLAY,
+  REGISTRATION_SUPPORT_PHONE_TEL,
+  isRegistrationCodeMissing,
+  normalizeRegistrationCode,
+} from "@/lib/registration-code-public";
 
 export function validateRegistrationCodeFormat(
   code: string,

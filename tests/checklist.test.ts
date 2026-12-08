@@ -15,9 +15,13 @@ import {
   checklistWeekdayIndex,
   completionInChecklistPeriod,
   isChecklistTaskDueOn,
+  isValidCommentImagePathValue,
   normalizeChecklistFields,
+  normalizeCommentImagePathForStorage,
+  parseCommentImagePaths,
   pickChecklistPeriodCompletion,
   purgeChecklistRetention,
+  serializeCommentImagePaths,
   toChecklistTaskDto,
 } from "../src/lib/checklist";
 
@@ -36,11 +40,11 @@ test("addCalendarDaysYmd crosses month boundaries", () => {
   assert.equal(addCalendarDaysYmd("2026-11-08", 0), "2026-11-08");
 });
 
-test("checklistRetentionCutoffYmd is 6 months back", () => {
+test("checklistRetentionCutoffYmd is 12 months back", () => {
   const cutoff = checklistRetentionCutoffYmd(
     new Date("2026-11-08T12:00:00.000Z"),
   );
-  assert.equal(cutoff, "2026-05-08");
+  assert.equal(cutoff, "2025-11-08");
 });
 
 test("daily tasks are always due when active", () => {
@@ -206,6 +210,76 @@ test("toChecklistTaskDto marks due/completed for period", () => {
   assert.equal(dto.note, "Wipe shelves");
   assert.equal(dto.comment, "Done left side");
   assert.equal(dto.commentImagePath, null);
+  assert.deepEqual(dto.commentImagePaths, []);
+});
+
+test("parseCommentImagePaths supports legacy single path and JSON arrays", () => {
+  assert.deepEqual(parseCommentImagePaths(null), []);
+  assert.deepEqual(parseCommentImagePaths("/uploads/a.jpg"), ["/uploads/a.jpg"]);
+  assert.deepEqual(
+    parseCommentImagePaths(JSON.stringify(["/uploads/a.jpg", "/uploads/b.png"])),
+    ["/uploads/a.jpg", "/uploads/b.png"],
+  );
+  assert.deepEqual(parseCommentImagePaths("not-a-path"), []);
+  assert.deepEqual(parseCommentImagePaths('["https://evil.example/x"]'), []);
+});
+
+test("serializeCommentImagePaths keeps one path plain and multi as JSON", () => {
+  assert.equal(serializeCommentImagePaths([]), null);
+  assert.equal(serializeCommentImagePaths(["/uploads/a.jpg"]), "/uploads/a.jpg");
+  assert.equal(
+    serializeCommentImagePaths(["/uploads/a.jpg", "/uploads/b.png"]),
+    JSON.stringify(["/uploads/a.jpg", "/uploads/b.png"]),
+  );
+});
+
+test("comment image path validation and normalize round-trip", () => {
+  assert.equal(isValidCommentImagePathValue(null), true);
+  assert.equal(isValidCommentImagePathValue("/uploads/a.jpg"), true);
+  assert.equal(
+    isValidCommentImagePathValue(
+      JSON.stringify(["/uploads/a.jpg", "/uploads/b.png"]),
+    ),
+    true,
+  );
+  assert.equal(isValidCommentImagePathValue("/tmp/x.jpg"), false);
+  assert.equal(
+    normalizeCommentImagePathForStorage(
+      JSON.stringify(["/uploads/a.jpg", "/uploads/b.png"]),
+    ),
+    JSON.stringify(["/uploads/a.jpg", "/uploads/b.png"]),
+  );
+  assert.equal(
+    normalizeCommentImagePathForStorage("/uploads/a.jpg"),
+    "/uploads/a.jpg",
+  );
+});
+
+test("toChecklistTaskDto exposes multiple comment photos", () => {
+  const dto = toChecklistTaskDto({
+    id: "t2",
+    storeId: "s1",
+    title: "Photo proof",
+    note: null,
+    comment: "See photos",
+    commentImagePath: JSON.stringify([
+      "/uploads/one.jpg",
+      "/uploads/two.jpg",
+    ]),
+    recurrence: "daily",
+    dueDate: null,
+    weekday: null,
+    monthDay: null,
+    active: true,
+    createdAt: new Date("2026-12-01T00:00:00.000Z"),
+    updatedAt: new Date("2026-12-01T00:00:00.000Z"),
+    todayYmd: "2026-12-02",
+  });
+  assert.equal(dto.commentImagePath, "/uploads/one.jpg");
+  assert.deepEqual(dto.commentImagePaths, [
+    "/uploads/one.jpg",
+    "/uploads/two.jpg",
+  ]);
 });
 
 test("checklistPeriodBounds for daily is the day itself", () => {
@@ -240,7 +314,7 @@ test("purgeChecklistRetention deletes old completions and once/inactive tasks", 
   assert.equal(result.completions, 2);
   assert.equal(result.tasks, 1);
   assert.deepEqual(deleted.completions, {
-    where: { dueDate: { lt: "2026-05-08" } },
+    where: { dueDate: { lt: "2025-11-08" } },
   });
   assert.ok(deleted.tasks);
 });

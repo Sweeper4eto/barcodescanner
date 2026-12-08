@@ -2,6 +2,12 @@ import { randomBytes } from "node:crypto";
 import { access, mkdir, readdir, readFile, rename, unlink, writeFile } from "fs/promises";
 import path from "path";
 import type { MessageKey } from "@/i18n";
+import {
+  isLocalUploadPath,
+  isSafeUploadFilename,
+} from "@/lib/upload-path";
+
+export { isLocalUploadPath, isSafeUploadFilename };
 
 /** Max size for user uploads (multipart file or data URL). Keep in sync with camera-capture picker check. */
 export const MAX_UPLOAD_FILE_BYTES = 12 * 1024 * 1024;
@@ -28,22 +34,10 @@ function resolveUploadDir(): string {
 
 const UPLOAD_DIR = resolveUploadDir();
 
-const IMAGE_NAME =
-  /^[a-zA-Z0-9._-]+\.(jpg|jpeg|png|webp|gif)$/;
-
 export class UploadError extends Error {
   constructor(public readonly errorKey: MessageKey) {
     super(errorKey);
   }
-}
-
-export function isSafeUploadFilename(filename: string): boolean {
-  return filename === path.basename(filename) && IMAGE_NAME.test(filename);
-}
-
-export function isLocalUploadPath(value: string | null | undefined): boolean {
-  if (!value || !value.startsWith("/uploads/")) return false;
-  return isSafeUploadFilename(value.slice("/uploads/".length));
 }
 
 async function fileExists(filePath: string): Promise<boolean> {

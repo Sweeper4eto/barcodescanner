@@ -4,18 +4,180 @@
  */
 
 import {
+  CHECKLIST_MAX_COMMENT_IMAGES,
   CHECKLIST_RETENTION_MONTHS,
   CHECKLIST_TIME_ZONE,
   addCalendarDaysYmd,
   checklistCalendarYmd,
   checklistRetentionCutoffYmd,
+  parseCommentImagePaths,
+} from "@/lib/checklist";
+
+export {
+  CHECKLIST_MAX_COMMENT_IMAGES as TEMPERATURE_MAX_COMMENT_IMAGES,
+  isValidCommentImagePathValue,
+  normalizeCommentImagePathForStorage,
+  parseCommentImagePaths,
+  serializeCommentImagePaths,
 } from "@/lib/checklist";
 
 /** Kill-switch: hide hub/menu + block page/API until ready. */
-export const TEMPERATURE_FEATURE_ENABLED = false;
+export const TEMPERATURE_FEATURE_ENABLED = true;
 
 export const TEMPERATURE_TIME_ZONE = CHECKLIST_TIME_ZONE;
 export const TEMPERATURE_RETENTION_MONTHS = CHECKLIST_RETENTION_MONTHS;
+
+/**
+ * Home hub: staff see a disabled °C tile until the store has at least one
+ * fridge/freezer point. Owners and store managers can always open it to add.
+ */
+export function isTemperatureHubLocked(input: {
+  canManage: boolean;
+  hasPoints: boolean;
+}): boolean {
+  if (input.canManage) return false;
+  return !input.hasPoints;
+}
+
+/** Preset equipment kinds for the °C log “Point” dropdown. */
+export const TEMPERATURE_POINT_KIND_IDS = [
+  "chilled_display",
+  "fridge",
+  "freezer",
+] as const;
+
+export type TemperaturePointKindId =
+  (typeof TEMPERATURE_POINT_KIND_IDS)[number];
+
+/**
+ * Stored `title` is `kindId#n` (e.g. fridge#2). Legacy rows may still hold a
+ * bare kind id or an EN/BG label.
+ */
+const TEMPERATURE_POINT_KIND_ALIASES: Record<
+  TemperaturePointKindId,
+  readonly string[]
+> = {
+  chilled_display: [
+    "chilled_display",
+    "Refrigerated display",
+    "Хладилна витрина",
+  ],
+  fridge: ["fridge", "Fridge", "Хладилник"],
+  freezer: ["freezer", "Freezer", "Фризер"],
+};
+
+export type TemperaturePointRef = {
+  kind: TemperaturePointKindId;
+  /** 1-based index among points of this kind at the store. */
+  index: number;
+};
+
+export function isTemperaturePointKindId(
+  value: string,
+): value is TemperaturePointKindId {
+  return (TEMPERATURE_POINT_KIND_IDS as readonly string[]).includes(value);
+}
+
+function resolveKindFromAlias(
+  value: string,
+): TemperaturePointKindId | null {
+  if (isTemperaturePointKindId(value)) return value;
+  const lower = value.toLowerCase();
+  for (const id of TEMPERATURE_POINT_KIND_IDS) {
+    for (const alias of TEMPERATURE_POINT_KIND_ALIASES[id]) {
+      if (alias === value || alias.toLowerCase() === lower) return id;
+    }
+  }
+  return null;
+}
+
+/** Parse stored title → kind + index (defaults to 1). */
+export function parseTemperaturePointTitle(
+  title: string | null | undefined,
+): TemperaturePointRef | null {
+  const trimmed = title?.trim();
+  if (!trimmed) return null;
+
+  const hashed = /^(chilled_display|fridge|freezer)#(\d+)$/.exec(trimmed);
+  if (hashed) {
+    const index = Number(hashed[2]);
+    if (!Number.isFinite(index) || index < 1) return null;
+    return { kind: hashed[1] as TemperaturePointKindId, index };
+  }
+
+  const bare = resolveKindFromAlias(trimmed);
+  if (bare) return { kind: bare, index: 1 };
+
+  for (const id of TEMPERATURE_POINT_KIND_IDS) {
+    for (const alias of TEMPERATURE_POINT_KIND_ALIASES[id]) {
+      const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const numbered = new RegExp(`^${escaped}\\s*#?(\\d+)$`, "i").exec(
+        trimmed,
+      );
+      if (numbered) {
+        const index = Number(numbered[1]);
+        if (Number.isFinite(index) && index >= 1) {
+          return { kind: id, index };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/** Persist kind + index as `fridge#2`. */
+export function formatTemperaturePointTitle(
+  kind: TemperaturePointKindId,
+  index: number,
+): string {
+  const n = Math.max(1, Math.floor(index));
+  return `${kind}#${n}`;
+}
+
+/** Next free 1-based index for this kind among existing titles. */
+export function nextTemperaturePointIndex(
+  existingTitles: readonly string[],
+  kind: TemperaturePointKindId,
+): number {
+  let max = 0;
+  for (const title of existingTitles) {
+    const ref = parseTemperaturePointTitle(title);
+    if (ref?.kind === kind) max = Math.max(max, ref.index);
+  }
+  return max + 1;
+}
+
+/** Map stored title (id, id#n, or old locale label) → kind, or null if custom. */
+export function resolveTemperaturePointKind(
+  title: string | null | undefined,
+): TemperaturePointKindId | null {
+  return parseTemperaturePointTitle(title)?.kind ?? null;
+}
+
+/** Typical BABH/HACCP bands applied when picking a kind. */
+export function temperaturePointKindDefaults(
+  kind: TemperaturePointKindId,
+): { minCelsius: number; maxCelsius: number } {
+  if (kind === "freezer") {
+    return { minCelsius: -25, maxCelsius: -18 };
+  }
+  return { minCelsius: 0, maxCelsius: 4 };
+}
+
+/** Step a typed °C string by ±step (empty starts at 0). */
+export function stepCelsiusValue(
+  current: string,
+  direction: 1 | -1,
+  step = 0.5,
+  min = -40,
+  max = 40,
+): string {
+  const parsed = Number(String(current).trim().replace(",", "."));
+  const base = Number.isFinite(parsed) ? parsed : 0;
+  const next = Math.round((base + direction * step) * 10) / 10;
+  const clamped = Math.min(max, Math.max(min, next));
+  return Number.isInteger(clamped) ? String(clamped) : clamped.toFixed(1);
+}
 
 export type TemperatureRangeStatus = "ok" | "high" | "low" | "unchecked";
 
@@ -33,7 +195,10 @@ export type TemperaturePointDto = {
   minCelsius: number | null;
   maxCelsius: number | null;
   comment: string | null;
+  /** First photo path (legacy / convenience). Prefer commentImagePaths. */
   commentImagePath: string | null;
+  /** All measure photos (parsed from storage). */
+  commentImagePaths: string[];
   active: boolean;
   createdAt: string;
   updatedAt: string;
@@ -52,7 +217,7 @@ export function temperatureCalendarYmd(
   return checklistCalendarYmd(date, timeZone);
 }
 
-/** Readings older than this YMD are purged (same 6-month window as checklists). */
+/** Readings older than this YMD are purged (same 12-month window as checklists). */
 export function temperatureRetentionCutoffYmd(
   now: Date = new Date(),
   timeZone: string = TEMPERATURE_TIME_ZONE,
@@ -139,6 +304,7 @@ export function toTemperaturePointDto(input: {
 }): TemperaturePointDto {
   const completed = Boolean(input.dayReading);
   const celsius = input.dayReading?.celsius ?? null;
+  const commentImagePaths = parseCommentImagePaths(input.commentImagePath);
   return {
     id: input.id,
     storeId: input.storeId,
@@ -147,7 +313,8 @@ export function toTemperaturePointDto(input: {
     minCelsius: input.minCelsius,
     maxCelsius: input.maxCelsius,
     comment: input.comment,
-    commentImagePath: input.commentImagePath,
+    commentImagePath: commentImagePaths[0] ?? null,
+    commentImagePaths,
     active: input.active,
     createdAt: input.createdAt.toISOString(),
     updatedAt: input.updatedAt.toISOString(),
@@ -172,7 +339,7 @@ type DbLike = {
   };
 };
 
-/** Drop readings older than retention (same 6-month window as checklists). */
+/** Drop readings older than retention (same 12-month window as checklists). */
 export async function purgeTemperatureRetention(db: DbLike): Promise<void> {
   const cutoff = temperatureRetentionCutoffYmd();
   await db.temperatureReading.deleteMany({

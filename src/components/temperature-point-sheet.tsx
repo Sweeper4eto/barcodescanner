@@ -1,22 +1,37 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CancelButton } from "@/components/cancel-button";
+import { CameraCapture, uploadImage } from "@/components/camera-capture";
+import { CelsiusStepper } from "@/components/celsius-stepper";
 import { ConfirmButton } from "@/components/confirm-button";
-import { CheckIcon } from "@/components/app-nav-icons";
+import { CameraIcon, CheckIcon } from "@/components/app-nav-icons";
 import { HubTemperatureIcon } from "@/components/home-hub-icons";
+import { MenuSelect } from "@/components/menu-select";
 import { MobilePageHeader } from "@/components/mobile-page-header";
+import { ProductImage } from "@/components/product-image";
 import { useT } from "@/components/i18n-provider";
 import { useViewportInsets } from "@/hooks/use-viewport-insets";
 import {
   appButtonDanger,
+  appButtonNeutral,
   appButtonNeutralFull,
   appButtonPrimaryFull,
   appContentMaxW,
   appFooterButtonGrid,
   appFormInput,
 } from "@/lib/app-ui";
-import type { TemperaturePointDto } from "@/lib/temperature";
+import {
+  TEMPERATURE_MAX_COMMENT_IMAGES,
+  TEMPERATURE_POINT_KIND_IDS,
+  parseCommentImagePaths,
+  parseTemperaturePointTitle,
+  resolveTemperaturePointKind,
+  serializeCommentImagePaths,
+  temperaturePointKindDefaults,
+  type TemperaturePointDto,
+  type TemperaturePointKindId,
+} from "@/lib/temperature";
 
 export type TemperatureDraft = {
   title: string;
@@ -25,6 +40,15 @@ export type TemperatureDraft = {
   maxCelsius: string;
   comment: string;
   celsius: string;
+  commentImagePaths: string[];
+  commentImageDataUrls: string[];
+};
+
+type MeasureDraft = {
+  comment: string;
+  celsius: string;
+  commentImagePaths: string[];
+  commentImageDataUrls: string[];
 };
 
 type Props = {
@@ -34,10 +58,12 @@ type Props = {
   canComplete?: boolean;
   onClose: () => void;
   onSave?: (draft: TemperatureDraft) => Promise<void>;
-  onSaveComment?: (draft: { comment: string }) => Promise<void>;
-  onToggleDone?: (draft: { comment: string; celsius: string }) => Promise<void>;
+  onSaveComment?: (draft: MeasureDraft) => Promise<void>;
+  onToggleDone?: (draft: MeasureDraft) => Promise<void>;
   onRemove?: () => void;
 };
+
+const CUSTOM_KIND = "__custom__";
 
 function emptyDraft(): TemperatureDraft {
   return {
@@ -47,12 +73,19 @@ function emptyDraft(): TemperatureDraft {
     maxCelsius: "",
     comment: "",
     celsius: "",
+    commentImagePaths: [],
+    commentImageDataUrls: [],
   };
 }
 
 function draftFromPoint(point: TemperaturePointDto): TemperatureDraft {
+  const kind = resolveTemperaturePointKind(point.title);
+  const paths =
+    point.commentImagePaths?.length
+      ? point.commentImagePaths
+      : parseCommentImagePaths(point.commentImagePath);
   return {
-    title: point.title,
+    title: kind ?? point.title,
     note: point.note ?? "",
     minCelsius:
       point.minCelsius != null && Number.isFinite(point.minCelsius)
@@ -67,7 +100,27 @@ function draftFromPoint(point: TemperaturePointDto): TemperatureDraft {
       point.celsius != null && Number.isFinite(point.celsius)
         ? String(point.celsius)
         : "",
+    commentImagePaths: paths,
+    commentImageDataUrls: [],
   };
+}
+
+function kindLabel(
+  kind: TemperaturePointKindId,
+  t: ReturnType<typeof useT>["t"],
+): string {
+  if (kind === "chilled_display") return t("temperature.kindChilledDisplay");
+  if (kind === "fridge") return t("temperature.kindFridge");
+  return t("temperature.kindFreezer");
+}
+
+function displayPointTitle(
+  title: string,
+  t: ReturnType<typeof useT>["t"],
+): string {
+  const ref = parseTemperaturePointTitle(title);
+  if (!ref) return title;
+  return `${kindLabel(ref.kind, t)} ${ref.index}`;
 }
 
 export function TemperaturePointSheet({
@@ -88,19 +141,63 @@ export function TemperaturePointSheet({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [addingPhoto, setAddingPhoto] = useState(false);
 
   useEffect(() => {
     setDraft(initial ? draftFromPoint(initial) : emptyDraft());
     setError(null);
+    setAddingPhoto(false);
   }, [initial, mode]);
 
   const checked = Boolean(initial?.completed);
+  const setupMode = mode === "create" || mode === "edit";
+  const measureMode = mode !== "create";
+  const canEditSetup = isOwner || mode === "create";
+  const photoPreviews = [
+    ...draft.commentImagePaths,
+    ...draft.commentImageDataUrls,
+  ];
+  const canAddPhoto =
+    photoPreviews.length < TEMPERATURE_MAX_COMMENT_IMAGES;
+
+  const kindOptions = useMemo(() => {
+    const base = TEMPERATURE_POINT_KIND_IDS.map((id) => ({
+      value: id as string,
+      label: kindLabel(id, t),
+    }));
+    const kind = resolveTemperaturePointKind(draft.title);
+    if (draft.title.trim() && !kind) {
+      return [
+        ...base,
+        { value: CUSTOM_KIND, label: draft.title.trim() },
+      ];
+    }
+    return base;
+  }, [draft.title, t]);
+
+  const selectedKind = useMemo(() => {
+    const kind = resolveTemperaturePointKind(draft.title);
+    if (kind) return kind;
+    if (draft.title.trim()) return CUSTOM_KIND;
+    return "";
+  }, [draft.title]);
+
   const title =
     mode === "create"
       ? t("temperature.newPoint")
       : mode === "edit"
         ? t("temperature.editPoint")
         : t("temperature.pointDetails");
+
+  function applyKind(kind: TemperaturePointKindId) {
+    const defaults = temperaturePointKindDefaults(kind);
+    setDraft((prev) => ({
+      ...prev,
+      title: kind,
+      minCelsius: String(defaults.minCelsius),
+      maxCelsius: String(defaults.maxCelsius),
+    }));
+  }
 
   async function handleSave() {
     if (!onSave) return;
@@ -124,7 +221,12 @@ export function TemperaturePointSheet({
     setSaving(true);
     setError(null);
     try {
-      await onSaveComment({ comment: draft.comment });
+      await onSaveComment({
+        comment: draft.comment,
+        celsius: draft.celsius,
+        commentImagePaths: draft.commentImagePaths,
+        commentImageDataUrls: draft.commentImageDataUrls,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : t("errors.invalidData"));
     } finally {
@@ -137,7 +239,12 @@ export function TemperaturePointSheet({
     setSaving(true);
     setError(null);
     try {
-      await onToggleDone({ comment: draft.comment, celsius: draft.celsius });
+      await onToggleDone({
+        comment: draft.comment,
+        celsius: draft.celsius,
+        commentImagePaths: draft.commentImagePaths,
+        commentImageDataUrls: draft.commentImageDataUrls,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : t("errors.invalidData"));
     } finally {
@@ -162,22 +269,23 @@ export function TemperaturePointSheet({
         </div>
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pb-4">
-          {isOwner || mode === "create" ? (
+          {canEditSetup && setupMode ? (
             <>
-              <label className="block">
-                <span className="mb-1 block text-sm font-semibold text-foreground">
-                  {t("temperature.title")}
-                </span>
-                <input
-                  className={appFormInput}
-                  value={draft.title}
-                  onChange={(e) =>
-                    setDraft((prev) => ({ ...prev, title: e.target.value }))
+              <MenuSelect
+                label={t("temperature.type")}
+                value={selectedKind}
+                options={kindOptions}
+                placeholder={t("temperature.kindPlaceholder")}
+                onChange={(value) => {
+                  if (
+                    value === "chilled_display" ||
+                    value === "fridge" ||
+                    value === "freezer"
+                  ) {
+                    applyKind(value);
                   }
-                  maxLength={200}
-                  autoFocus={mode === "create"}
-                />
-              </label>
+                }}
+              />
               <label className="block">
                 <span className="mb-1 block text-sm font-semibold text-foreground">
                   {t("temperature.note")}
@@ -192,104 +300,174 @@ export function TemperaturePointSheet({
                   placeholder={t("temperature.notePlaceholder")}
                 />
               </label>
-              <div className="grid grid-cols-2 gap-2">
-                <label className="block">
-                  <span className="mb-1 block text-sm font-semibold text-foreground">
-                    {t("temperature.minCelsius")}
-                  </span>
-                  <input
-                    className={appFormInput}
-                    inputMode="decimal"
-                    value={draft.minCelsius}
-                    onChange={(e) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        minCelsius: e.target.value,
-                      }))
-                    }
-                    placeholder="2"
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-sm font-semibold text-foreground">
-                    {t("temperature.maxCelsius")}
-                  </span>
-                  <input
-                    className={appFormInput}
-                    inputMode="decimal"
-                    value={draft.maxCelsius}
-                    onChange={(e) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        maxCelsius: e.target.value,
-                      }))
-                    }
-                    placeholder="8"
-                  />
-                </label>
+              <div className="rounded-2xl border border-card-border bg-zinc-950/40 p-3">
+                <p className="mb-2 text-sm font-semibold text-foreground">
+                  {t("temperature.rangeSection")}
+                </p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <p className="mb-1.5 text-sm font-semibold text-foreground">
+                      {t("temperature.minCelsius")}
+                    </p>
+                    <CelsiusStepper
+                      value={draft.minCelsius}
+                      onChange={(minCelsius) =>
+                        setDraft((prev) => ({ ...prev, minCelsius }))
+                      }
+                      aria-label={t("temperature.minCelsius")}
+                      placeholder="0"
+                    />
+                  </div>
+                  <div>
+                    <p className="mb-1.5 text-sm font-semibold text-foreground">
+                      {t("temperature.maxCelsius")}
+                    </p>
+                    <CelsiusStepper
+                      value={draft.maxCelsius}
+                      onChange={(maxCelsius) =>
+                        setDraft((prev) => ({ ...prev, maxCelsius }))
+                      }
+                      aria-label={t("temperature.maxCelsius")}
+                      placeholder="4"
+                    />
+                  </div>
+                </div>
+                <p className="mt-2 text-xs text-muted">
+                  {t("temperature.rangeHint")}
+                </p>
               </div>
-              <p className="text-xs text-muted">{t("temperature.rangeHint")}</p>
             </>
           ) : (
-            <>
-              <div>
-                <p className="text-sm font-semibold text-foreground">
-                  {initial?.title}
-                </p>
-                <p className="mt-1 text-sm text-muted">
-                  {initial?.note?.trim() || t("temperature.noDescription")}
-                </p>
-                {(initial?.minCelsius != null || initial?.maxCelsius != null) && (
-                  <p className="mt-1 text-sm text-muted">
-                    {t("temperature.rangeLabel", {
-                      min:
-                        initial.minCelsius != null
-                          ? String(initial.minCelsius)
-                          : "–",
-                      max:
-                        initial.maxCelsius != null
-                          ? String(initial.maxCelsius)
-                          : "–",
-                    })}
-                  </p>
-                )}
-              </div>
-              <p className="text-xs text-muted">
-                {t("temperature.commentStaffHint")}
+            <div className="rounded-2xl border border-card-border bg-zinc-950/40 p-3">
+              <p className="text-sm font-semibold text-foreground">
+                {initial ? displayPointTitle(initial.title, t) : ""}
               </p>
-            </>
+              <p className="mt-1 text-sm text-muted">
+                {initial?.note?.trim() || t("temperature.noDescription")}
+              </p>
+              {(initial?.minCelsius != null || initial?.maxCelsius != null) && (
+                <p className="mt-1 text-sm text-muted">
+                  {t("temperature.rangeLabel", {
+                    min:
+                      initial.minCelsius != null
+                        ? String(initial.minCelsius)
+                        : "–",
+                    max:
+                      initial.maxCelsius != null
+                        ? String(initial.maxCelsius)
+                        : "–",
+                  })}
+                </p>
+              )}
+            </div>
           )}
 
-          <label className="block">
-            <span className="mb-1 block text-sm font-semibold text-foreground">
-              {t("temperature.celsius")}
-            </span>
-            <input
-              className={appFormInput}
-              inputMode="decimal"
-              value={draft.celsius}
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, celsius: e.target.value }))
-              }
-              placeholder={t("temperature.celsiusPlaceholder")}
-              disabled={!canComplete && !checked}
-            />
-          </label>
+          {measureMode ? (
+            <>
+              <div>
+                <p className="mb-1.5 text-sm font-semibold text-foreground">
+                  {t("temperature.celsius")}
+                </p>
+                <CelsiusStepper
+                  value={draft.celsius}
+                  onChange={(celsius) =>
+                    setDraft((prev) => ({ ...prev, celsius }))
+                  }
+                  aria-label={t("temperature.celsius")}
+                  placeholder={t("temperature.celsiusPlaceholder")}
+                  disabled={!canComplete && !checked}
+                />
+              </div>
 
-          <label className="block">
-            <span className="mb-1 block text-sm font-semibold text-foreground">
-              {t("temperature.comment")}
-            </span>
-            <textarea
-              className={`${appFormInput} min-h-16`}
-              value={draft.comment}
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, comment: e.target.value }))
-              }
-              maxLength={2000}
-              placeholder={t("temperature.commentPlaceholder")}
-            />
-          </label>
+              <label className="block">
+                <span className="mb-1 block text-sm font-semibold text-foreground">
+                  {t("temperature.comment")}
+                </span>
+                <textarea
+                  className={`${appFormInput} min-h-16`}
+                  value={draft.comment}
+                  onChange={(e) =>
+                    setDraft((prev) => ({ ...prev, comment: e.target.value }))
+                  }
+                  maxLength={2000}
+                  placeholder={t("temperature.commentPlaceholder")}
+                />
+              </label>
+              {!isOwner ? (
+                <p className="text-xs text-muted">
+                  {t("temperature.commentStaffHint")}
+                </p>
+              ) : null}
+
+              <div>
+                <p className="mb-1.5 text-sm font-semibold text-foreground">
+                  {t("temperature.photo")}
+                </p>
+                {photoPreviews.length > 0 ? (
+                  <div className="flex flex-col gap-2">
+                    {photoPreviews.map((src, index) => {
+                      const isPending =
+                        index >= draft.commentImagePaths.length;
+                      const pendingIndex =
+                        index - draft.commentImagePaths.length;
+                      return (
+                        <div
+                          key={`${src.slice(0, 48)}-${index}`}
+                          className="space-y-2"
+                        >
+                          <ProductImage
+                            src={src}
+                            alt={t("temperature.commentPhoto")}
+                            zoomOnDoubleTap
+                            className="aspect-[4/3] w-full rounded-xl object-cover"
+                            placeholderClassName="aspect-[4/3] w-full rounded-xl text-xs"
+                          />
+                          <button
+                            type="button"
+                            className={appButtonNeutral}
+                            disabled={saving}
+                            onClick={() =>
+                              setDraft((prev) => {
+                                if (isPending) {
+                                  return {
+                                    ...prev,
+                                    commentImageDataUrls:
+                                      prev.commentImageDataUrls.filter(
+                                        (_url, i) => i !== pendingIndex,
+                                      ),
+                                  };
+                                }
+                                return {
+                                  ...prev,
+                                  commentImagePaths:
+                                    prev.commentImagePaths.filter(
+                                      (_path, i) => i !== index,
+                                    ),
+                                };
+                              })
+                            }
+                          >
+                            {t("temperature.removeCommentPhoto")}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : null}
+                {canAddPhoto ? (
+                  <button
+                    type="button"
+                    className={`${appButtonNeutralFull} mt-2 border-dashed`}
+                    disabled={saving}
+                    onClick={() => setAddingPhoto(true)}
+                  >
+                    <CameraIcon className="size-4" />
+                    {t("temperature.addCommentPhoto")}
+                  </button>
+                ) : null}
+              </div>
+            </>
+          ) : null}
 
           {error ? (
             <p className="text-sm text-danger" role="alert">
@@ -299,7 +477,7 @@ export function TemperaturePointSheet({
         </div>
 
         <div className="shrink-0 space-y-2 border-t border-card-border pt-3 pb-3">
-          {mode !== "create" && canComplete ? (
+          {measureMode && canComplete ? (
             <button
               type="button"
               disabled={saving}
@@ -313,7 +491,7 @@ export function TemperaturePointSheet({
             </button>
           ) : null}
 
-          {isOwner || mode === "create" ? (
+          {canEditSetup && setupMode ? (
             <div className={appFooterButtonGrid}>
               <ConfirmButton
                 type="button"
@@ -355,6 +533,56 @@ export function TemperaturePointSheet({
           ) : null}
         </div>
       </div>
+
+      {addingPhoto ? (
+        <div className="fixed inset-0 z-[70] flex select-none flex-col overflow-y-auto bg-background px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))]">
+          <div className="mx-auto flex w-full max-w-md flex-col gap-3">
+            <p className="text-center text-sm font-medium text-foreground select-none">
+              {t("temperature.addCommentPhoto")}
+            </p>
+            <CameraCapture
+              autoStart
+              forceInAppCamera
+              captureOnPreviewTap
+              confirmMode="instant"
+              keepOldPicture={photoPreviews.length > 0}
+              onCapture={(dataUrl) => {
+                setDraft((prev) => {
+                  const total =
+                    prev.commentImagePaths.length +
+                    prev.commentImageDataUrls.length;
+                  if (total >= TEMPERATURE_MAX_COMMENT_IMAGES) return prev;
+                  return {
+                    ...prev,
+                    commentImageDataUrls: [
+                      ...prev.commentImageDataUrls,
+                      dataUrl,
+                    ],
+                  };
+                });
+                setAddingPhoto(false);
+                setError(null);
+              }}
+              onCancel={() => setAddingPhoto(false)}
+            />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
+}
+
+/** Upload pending photos; returns stored value (path, JSON array, or null). */
+export async function resolveTemperatureCommentImagePath(draft: {
+  commentImagePaths: string[];
+  commentImageDataUrls: string[];
+}): Promise<string | null> {
+  const uploaded: string[] = [];
+  for (const dataUrl of draft.commentImageDataUrls) {
+    uploaded.push(await uploadImage(dataUrl));
+  }
+  return serializeCommentImagePaths([
+    ...draft.commentImagePaths,
+    ...uploaded,
+  ]);
 }

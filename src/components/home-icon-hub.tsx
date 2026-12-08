@@ -23,6 +23,7 @@ import {
 } from "@/components/home-hub-icons";
 import { useT } from "@/components/i18n-provider";
 import type { MessageKey } from "@/i18n";
+import { isTemperatureHubLocked } from "@/lib/temperature";
 import {
   HOME_LAUNCHER_MAX_PAGES,
   HOME_LAUNCHER_SLOTS_PER_PAGE,
@@ -132,6 +133,8 @@ type HomeIconHubProps = {
   username: string;
   storeId: string;
   availability: HomeLauncherAvailability;
+  /** Owner or store manager: may open °C log with zero points to add fridges. */
+  canManageTemperature?: boolean;
   disabled?: boolean;
 };
 
@@ -151,6 +154,7 @@ export function HomeIconHub({
   username,
   storeId,
   availability,
+  canManageTemperature = false,
   disabled = false,
 }: HomeIconHubProps) {
   const { t } = useT();
@@ -165,6 +169,10 @@ export function HomeIconHub({
   );
   const [checklistDueCount, setChecklistDueCount] = useState(0);
   const [temperatureDueCount, setTemperatureDueCount] = useState(0);
+  /** Staff: false until badge says the store has fridge/freezer points. */
+  const [temperatureHasPoints, setTemperatureHasPoints] = useState(
+    canManageTemperature,
+  );
   const [page, setPage] = useState(0);
   const [rearranging, setRearranging] = useState(false);
   const [draggingSlot, setDraggingSlot] = useState<number | null>(null);
@@ -643,6 +651,7 @@ export function HomeIconHub({
   useEffect(() => {
     if (!availability.temperature || !storeId) {
       setTemperatureDueCount(0);
+      setTemperatureHasPoints(canManageTemperature);
       return;
     }
     let cancelled = false;
@@ -653,18 +662,28 @@ export function HomeIconHub({
           { credentials: "same-origin", cache: "no-store" },
         );
         if (!res.ok || cancelled) return;
-        const data = (await res.json()) as { dueIncomplete?: number };
+        const data = (await res.json()) as {
+          dueIncomplete?: number;
+          hasPoints?: boolean;
+        };
         if (!cancelled) {
-          setTemperatureDueCount(Math.max(0, Number(data.dueIncomplete) || 0));
+          const hasPoints = Boolean(data.hasPoints);
+          setTemperatureHasPoints(hasPoints);
+          setTemperatureDueCount(
+            hasPoints ? Math.max(0, Number(data.dueIncomplete) || 0) : 0,
+          );
         }
       } catch {
-        if (!cancelled) setTemperatureDueCount(0);
+        if (!cancelled) {
+          setTemperatureDueCount(0);
+          if (!canManageTemperature) setTemperatureHasPoints(false);
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [availability.temperature, storeId]);
+  }, [availability.temperature, storeId, canManageTemperature]);
 
   useEffect(() => {
     setPortalReady(true);
@@ -1016,7 +1035,15 @@ export function HomeIconHub({
                 ) : (
                   (() => {
                     const def = defs[moduleId];
-                    const locked = Boolean(def.locked) || isHomeModuleLocked(moduleId);
+                    const temperatureLocked =
+                      moduleId === "temperature" &&
+                      isTemperatureHubLocked({
+                        canManage: canManageTemperature,
+                        hasPoints: temperatureHasPoints,
+                      });
+                    const comingSoonLocked =
+                      Boolean(def.locked) || isHomeModuleLocked(moduleId);
+                    const locked = comingSoonLocked || temperatureLocked;
                     const dueCount =
                       moduleId === "checklists"
                         ? checklistDueCount
@@ -1043,6 +1070,11 @@ export function HomeIconHub({
                         ? ""
                         : " transition-transform active:scale-[0.97]"
                     }`;
+                    const lockedTitle = temperatureLocked
+                      ? t("app.hubTemperatureLocked")
+                      : comingSoonLocked
+                        ? t("app.hubComingSoon")
+                        : undefined;
 
                     return (
                       <>
@@ -1059,14 +1091,13 @@ export function HomeIconHub({
                           aria-label={
                             attention && dueAriaKey
                               ? t(dueAriaKey, { count: dueCount })
-                              : undefined
+                              : lockedTitle
                           }
                           title={
-                            locked
-                              ? t("app.hubComingSoon")
-                              : attention && dueAriaKey
-                                ? t(dueAriaKey, { count: dueCount })
-                                : undefined
+                            lockedTitle ??
+                            (attention && dueAriaKey
+                              ? t(dueAriaKey, { count: dueCount })
+                              : undefined)
                           }
                           onPointerDown={(e) =>
                             onTilePointerDown(absolute, moduleId, e)

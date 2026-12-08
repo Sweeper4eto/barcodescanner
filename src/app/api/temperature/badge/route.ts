@@ -53,5 +53,9 @@ export async function GET(request: Request) {
 
   const dueIncomplete = points.filter((p) => p.readings.length === 0).length;
 
-  return NextResponse.json({ dueIncomplete, todayYmd });
+  return NextResponse.json({
+    dueIncomplete,
+    todayYmd,
+    hasPoints: points.length > 0,
+  });
 }

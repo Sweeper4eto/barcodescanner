@@ -13,7 +13,9 @@ import {
   checklistCalendarYmd,
   checklistCompletionWindowStartYmd,
   checklistVisibilityWhere,
+  isValidCommentImagePathValue,
   normalizeChecklistFields,
+  normalizeCommentImagePathForStorage,
   pickChecklistPeriodCompletion,
   purgeChecklistRetention,
   toChecklistFavouriteDto,
@@ -21,7 +23,6 @@ import {
 } from "@/lib/checklist";
 import { db } from "@/lib/db";
 import { userCanAccessRetailStore } from "@/lib/store-access";
-import { isLocalUploadPath } from "@/lib/upload";
 import { apiT } from "@/i18n";
 
 const createSchema = z.object({
@@ -33,10 +34,7 @@ const createSchema = z.object({
     .string()
     .nullable()
     .optional()
-    .refine(
-      (value) => value == null || value === "" || isLocalUploadPath(value),
-      "invalid image path",
-    ),
+    .refine(isValidCommentImagePathValue, "invalid image path"),
   recurrence: z.enum(["daily", "weekly", "monthly", "once"]),
   dueDate: z
     .string()
@@ -206,7 +204,9 @@ export async function POST(request: Request) {
   const title = parsed.data.title.trim();
   const note = parsed.data.note?.trim() || null;
   const comment = parsed.data.comment?.trim() || null;
-  const commentImagePath = parsed.data.commentImagePath?.trim() || null;
+  const commentImagePath = normalizeCommentImagePathForStorage(
+    parsed.data.commentImagePath,
+  );
   const assigneeResolved = await resolveChecklistAssigneeUserId(
     parsed.data.storeId,
     parsed.data.assigneeUserId,

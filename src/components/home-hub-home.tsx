@@ -235,6 +235,7 @@ export function HomeHubHome() {
               username={username}
               storeId={storeId}
               availability={availability}
+              canManageTemperature={isOwner}
             />
           </div>
         ) : bootstrapped &&

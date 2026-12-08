@@ -1655,6 +1655,54 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Скан на документ: самотно 0/1 в колоната Годност се приема за празно (без измислени дати като 31.01.2001).",
     href: "/app/add-document",
   },
+  {
+    key: "2026-12-checklist-temp-retention-12mo",
+    titleEn:
+      "Checklists and temperature logs keep history for 12 months (was 6).",
+    titleBg:
+      "Чеклистите и температурните дневници пазят историята 12 месеца (преди беше 6).",
+    href: "/app/checklists",
+  },
+  {
+    key: "2026-12-checklist-multi-comment-photos",
+    titleEn:
+      "Checklist comments: add more than one photo; Add photo stays below after each shot.",
+    titleBg:
+      "Коментари в чеклист: може да добавяте повече от една снимка; бутонът Добави снимка остава отдолу след всяка.",
+    href: "/app/checklists",
+  },
+  {
+    key: "2026-12-temperature-hub-staff-locked",
+    titleEn:
+      "Temp. log: staff see a disabled Home icon until an owner or manager adds a fridge or freezer; then everyone can fill daily readings.",
+    titleBg:
+      "°C дневник: служителите виждат изключена икона на Начало, докато собственик или мениджър добави хладилник или фризер; след това всички попълват дневните замервания.",
+    href: "/app/temperature",
+  },
+  {
+    key: "2026-12-temperature-point-kinds-photo",
+    titleEn:
+      "Temp. log: pick type (fridge / display / freezer), adjust °C with steppers, and add one or more photos with the daily reading.",
+    titleBg:
+      "°C дневник: избирате тип (витрина / хладилник / фризер), (°C) със стрелки, а при замерване коментар и повече от една снимка.",
+    href: "/app/temperature",
+  },
+  {
+    key: "2026-12-temperature-day-calendar",
+    titleEn:
+      "Temp. log: open the small calendar next to the week strip to jump to any day.",
+    titleBg:
+      "°C дневник: малък календар до седмицата за бърз избор на конкретен ден.",
+    href: "/app/temperature",
+  },
+  {
+    key: "2026-12-register-closed-code-popup",
+    titleEn:
+      "Register: without a code, a popup explains invite-only signup and how to reach expire365 by phone or email.",
+    titleBg:
+      "Регистрация: без код се показва прозорец, че достъпът е със код, плюс телефон и имейл за expire365.",
+    href: "/register",
+  },
 ];
 
 

@@ -336,6 +336,38 @@ async function dismissOverlays(page: Page) {
   }
 }
 
+/** Varied SKUs so the expiry list does not look like one repeated product. */
+const DEMO_SHELF_ITEMS: { name: string; days: number; qty: number }[] = [
+  { name: "Хляб Добруджа 650г", days: 0, qty: 4 },
+  { name: "Кисело мляко Верея 2%", days: 1, qty: 12 },
+  { name: "Прясно мляко Верея 3.6%", days: 2, qty: 8 },
+  { name: "Кефир Боряна 400г", days: 3, qty: 6 },
+  { name: "Шунка Наше Птиче", days: 4, qty: 3 },
+  { name: "Кашкавал Балкан 400г", days: 6, qty: 5 },
+  { name: "Яйца размер M / 10 бр.", days: 8, qty: 2 },
+  { name: "Сирене БДС кофа 400г", days: 12, qty: 7 },
+  { name: "Масло Президент 250г", days: 15, qty: 4 },
+  { name: "Кисело зеле Дерони", days: 18, qty: 9 },
+  { name: "Лютеница Олинеза 520г", days: 25, qty: 11 },
+  { name: "Кока-Кола 2л", days: 40, qty: 14 },
+];
+
+async function clearStoreInventory(
+  ctx: Awaited<ReturnType<typeof playwrightRequest.newContext>>,
+  storeId: string,
+) {
+  const listed = await ctx.get(
+    `/api/inventory?storeId=${encodeURIComponent(storeId)}&limit=50`,
+  );
+  if (!listed.ok()) return;
+  const body = (await listed.json()) as { entries?: { id: string }[] };
+  const ids = (body.entries ?? []).map((e) => e.id);
+  if (ids.length === 0) return;
+  await ctx.post("/api/inventory/bulk-remove", {
+    data: { storeId, entryIds: ids, asWriteOff: false },
+  });
+}
+
 async function seedInventory(
   baseURL: string,
   username: string,
@@ -349,13 +381,15 @@ async function seedInventory(
     });
     if (!login.ok()) throw new Error(`seed login failed: ${await login.text()}`);
 
-    const items = [
-      { barcode: uniqueBarcode(), name: "Мляко Верея 3.6%", days: 2, qty: 8 },
-      { barcode: uniqueBarcode(), name: "Хляб Добруджа", days: 1, qty: 10 },
-      { barcode: uniqueBarcode(), name: "Сирене БДС", days: 14, qty: 6 },
-    ];
-    for (const item of items) {
-      const product = await createProductViaApi(ctx, item.barcode, item.name);
+    // Drop previous demo rows so re-records do not pile up duplicates.
+    await clearStoreInventory(ctx, storeId);
+
+    for (const item of DEMO_SHELF_ITEMS) {
+      const product = await createProductViaApi(
+        ctx,
+        uniqueBarcode(),
+        item.name,
+      );
       const inv = await ctx.post("/api/inventory", {
         data: {
           storeId,
@@ -393,8 +427,7 @@ async function ensureDemoUser(): Promise<{
     };
     const store = meJson.user.stores[0];
     if (!store) throw new Error("Demo user has no store");
-    // Refresh a few products so the list looks full
-    await seedInventory(BASE, existingUser, password, store.id).catch(() => undefined);
+    await seedInventory(BASE, existingUser, password, store.id);
     await ctx.dispose();
     return { username: existingUser, password, storeId: store.id };
   }
@@ -539,12 +572,17 @@ async function main() {
 
     // ── Expiry list via hub tile “Годност” ─────────────────
     console.log("Expiry");
-    await page.goto(`${BASE}/app?storeId=${demo.storeId}`, {
-      waitUntil: "domcontentloaded",
-    });
-    await ensureCursor(page);
-    await dismissOverlays(page);
-    await pause(1200);
+    // Already on /app after login; avoid a second goto (often ERR_ABORTED).
+    if (!page.url().includes("/app")) {
+      await page
+        .goto(`${BASE}/app?storeId=${demo.storeId}`, {
+          waitUntil: "domcontentloaded",
+        })
+        .catch(() => undefined);
+      await ensureCursor(page);
+      await dismissOverlays(page);
+      await pause(1200);
+    }
 
     const expiryTile = page
       .locator("button.home-hub-tile")
@@ -554,20 +592,31 @@ async function main() {
       await clickSlow(page, expiryTile);
     } else {
       // Fallback if tile missing
-      await page.goto(`${BASE}/app/expiry?storeId=${demo.storeId}`, {
-        waitUntil: "domcontentloaded",
-      });
+      await page
+        .goto(`${BASE}/app/expiry?storeId=${demo.storeId}`, {
+          waitUntil: "domcontentloaded",
+        })
+        .catch(() => undefined);
       await ensureCursor(page);
     }
     await dismissOverlays(page);
     await page.waitForURL(/\/app\/expiry/, { timeout: 15_000 }).catch(() => undefined);
     await pause(2200);
-    await scrollSlow(page, 220);
+    // Show a mixed shelf (different names + urgency colors), then settle.
+    await scrollSlow(page, 280);
+    await pause(900);
+    await scrollSlow(page, 280);
+    await pause(900);
+    await scrollSlow(page, -420);
+    await pause(1000);
 
-    // Open item details
+    // Open item details (near-term dairy is easy to spot)
     const card = page
       .locator("button, a, [role='button']")
-      .filter({ hasText: /Мляко|Хляб|Сирене|Верея|Добруджа/i })
+      .filter({
+        hasText:
+          /Кисело мляко|Прясно мляко|Хляб Добруджа|Кефир|Кашкавал|Сирене|Шунка/i,
+      })
       .first();
     if (!(await card.count())) {
       throw new Error("No expiry item found to open");

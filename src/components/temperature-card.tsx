@@ -3,7 +3,10 @@
 import { useT } from "@/components/i18n-provider";
 import { CheckIcon } from "@/components/app-nav-icons";
 import { HubTemperatureIcon } from "@/components/home-hub-icons";
-import type { TemperaturePointDto } from "@/lib/temperature";
+import {
+  parseTemperaturePointTitle,
+  type TemperaturePointDto,
+} from "@/lib/temperature";
 
 type Props = {
   point: TemperaturePointDto;
@@ -40,6 +43,17 @@ export function TemperatureCard({
   const range = rangeCaption(point);
   const warn =
     point.rangeStatus === "high" || point.rangeStatus === "low";
+  const ref = parseTemperaturePointTitle(point.title);
+  const kindName = ref
+    ? ref.kind === "chilled_display"
+      ? t("temperature.kindChilledDisplay")
+      : ref.kind === "fridge"
+        ? t("temperature.kindFridge")
+        : t("temperature.kindFreezer")
+    : null;
+  const titleLabel = kindName
+    ? `${kindName} ${ref!.index}`
+    : point.title;
 
   return (
     <article
@@ -81,14 +95,14 @@ export function TemperatureCard({
           </div>
           <div className="min-w-0 flex-1 overflow-hidden">
             <p
-              title={point.title}
+              title={titleLabel}
               className={`line-clamp-2 break-words text-sm font-semibold leading-tight ${
                 checked
                   ? "text-foreground/70 line-through"
                   : "text-foreground"
               }`}
             >
-              {point.title}
+              {titleLabel}
             </p>
             {checked && point.completedBy ? (
               <p className="mt-0.5 truncate text-[10px] leading-tight text-muted">

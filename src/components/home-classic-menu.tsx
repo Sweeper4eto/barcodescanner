@@ -11,10 +11,17 @@ import { WhatsNewDialog } from "@/components/whats-new-dialog";
 import { useT } from "@/components/i18n-provider";
 import { useAppSession } from "@/components/app-session-provider";
 import { CHECKLISTS_FEATURE_ENABLED } from "@/lib/checklist";
-import { TEMPERATURE_FEATURE_ENABLED } from "@/lib/temperature";
+import {
+  TEMPERATURE_FEATURE_ENABLED,
+  isTemperatureHubLocked,
+} from "@/lib/temperature";
 import { HubTemperatureIcon } from "@/components/home-hub-icons";
 import { logoutSession } from "@/lib/client-session";
-import { getStoredStoreId, setStoredStoreId, clearStoredStoreId } from "@/lib/store-selection";
+import {
+  getStoredStoreId,
+  setStoredStoreId,
+  clearStoredStoreId,
+} from "@/lib/store-selection";
 
 type Store = { id: string; name: string; active: boolean };
 
@@ -182,28 +189,57 @@ function HomeLinkCard({
   href,
   title,
   icon,
+  disabled = false,
+  disabledHint,
 }: {
   href: string;
   title: string;
   icon: ReactNode;
+  disabled?: boolean;
+  disabledHint?: string;
 }) {
-  return (
-    <Link
-      href={href}
-      className="mb-2 flex items-center gap-3 rounded-2xl border border-card-border bg-transparent px-3 py-2.5 transition-colors hover:border-primary/40"
-    >
+  const className =
+    "mb-2 flex items-center gap-3 rounded-2xl border border-card-border bg-transparent px-3 py-2.5 transition-colors" +
+    (disabled
+      ? " cursor-not-allowed opacity-45"
+      : " hover:border-primary/40");
+  const inner = (
+    <>
       <span
         aria-hidden
-        className="flex size-9 shrink-0 items-center justify-center rounded-full border border-primary/45 text-primary"
+        className={`flex size-9 shrink-0 items-center justify-center rounded-full border ${
+          disabled
+            ? "border-card-border text-muted"
+            : "border-primary/45 text-primary"
+        }`}
       >
         {icon}
       </span>
       <span className="min-w-0 flex-1 text-left text-sm font-semibold leading-snug text-foreground">
         {title}
       </span>
-      <span aria-hidden className="shrink-0 text-primary">
+      <span
+        aria-hidden
+        className={`shrink-0 ${disabled ? "text-muted" : "text-primary"}`}
+      >
         <ChevronIcon />
       </span>
+    </>
+  );
+  if (disabled) {
+    return (
+      <div
+        className={className}
+        aria-disabled="true"
+        title={disabledHint}
+      >
+        {inner}
+      </div>
+    );
+  }
+  return (
+    <Link href={href} className={className}>
+      {inner}
     </Link>
   );
 }
@@ -222,6 +258,8 @@ export function HomeClassicMenu() {
   const [bootstrapped, setBootstrapped] = useState(false);
   const [sessionMissing, setSessionMissing] = useState(false);
   const [whatsNewSettled, setWhatsNewSettled] = useState(false);
+  const [storeId, setStoreId] = useState("");
+  const [temperatureHasPoints, setTemperatureHasPoints] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -278,9 +316,12 @@ export function HomeClassicMenu() {
       const nextId = valid?.id ?? list[0]?.id ?? "";
       if (nextId) {
         setStoredStoreId(nextId, username);
+        setStoreId(nextId);
       } else {
         clearStoredStoreId(username);
+        setStoreId("");
       }
+      if (managerLike) setTemperatureHasPoints(true);
       setBootstrapped(true);
 
       void refreshSession();
@@ -309,6 +350,43 @@ export function HomeClassicMenu() {
     };
   }, [router, refreshSession]);
 
+  useEffect(() => {
+    if (
+      !TEMPERATURE_FEATURE_ENABLED ||
+      !bootstrapped ||
+      homeUser ||
+      sessionMissing ||
+      !storeId ||
+      isOwner
+    ) {
+      if (isOwner) setTemperatureHasPoints(true);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/temperature/badge?storeId=${encodeURIComponent(storeId)}`,
+          { credentials: "same-origin", cache: "no-store" },
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { hasPoints?: boolean };
+        if (!cancelled) setTemperatureHasPoints(Boolean(data.hasPoints));
+      } catch {
+        if (!cancelled) setTemperatureHasPoints(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    bootstrapped,
+    homeUser,
+    sessionMissing,
+    storeId,
+    isOwner,
+  ]);
+
   async function logout() {
     await logoutSession();
     router.push("/login");
@@ -317,6 +395,10 @@ export function HomeClassicMenu() {
 
   const greetingTemplate = t("app.greeting", { username: "\u0000" });
   const [greetingBefore, greetingAfter = ""] = greetingTemplate.split("\u0000");
+  const temperatureLocked = isTemperatureHubLocked({
+    canManage: isOwner,
+    hasPoints: temperatureHasPoints,
+  });
 
   return (
     <div className={`${appPageClassName} flex flex-col`}>
@@ -403,6 +485,8 @@ export function HomeClassicMenu() {
             href="/app/temperature"
             title={t("app.hubTemperature")}
             icon={<HubTemperatureIcon className="size-5" />}
+            disabled={temperatureLocked}
+            disabledHint={t("app.hubTemperatureLocked")}
           />
         ) : null}
 
