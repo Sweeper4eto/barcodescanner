@@ -1703,6 +1703,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Регистрация: без код се показва прозорец, че достъпът е със код, плюс телефон и имейл за expire365.",
     href: "/register",
   },
+  {
+    key: "2026-12-doc-godnost-do-label",
+    titleEn:
+      "Document scan: when a line has Годно до / best before, that date is used (not the PD or production date next to the lot).",
+    titleBg:
+      "Скан на документ: когато редът има Годно до, се взима тази дата (не PD / производствената до партидата).",
+    href: "/app/add-document",
+  },
 ];
 
 

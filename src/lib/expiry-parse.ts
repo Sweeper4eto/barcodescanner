@@ -596,6 +596,49 @@ function hasLotPrefixBefore(raw: string, index: number): boolean {
   );
 }
 
+/**
+ * True when a date is tied to manufacture / production (PD:, MFD, произв.),
+ * not Godnost. Univista-style lines: "PD:23.06.2026 … Годно до: 2027-06-23".
+ */
+function hasProductionPrefixBefore(raw: string, index: number): boolean {
+  const before = raw.slice(Math.max(0, index - 24), index);
+  return /(?:^|[^A-Za-zА-Яа-яЁё])(?:PD|MFD|MFG|PROD(?:UCTION)?|ПРОИЗВ(?:ЕД(?:ЕН|ЕН)?(?:О|А)?)?)\s*[:.\-]?\s*$/i.test(
+    before,
+  );
+}
+
+/** Labels that introduce the real use-by / best-before date. */
+const GODNOST_LABEL_RE =
+  /годно(?:ст)?\s*до|годен\s*до|best\s*before|use\s*by|exp(?:iry)?(?:\s*date)?|\bbb\b|използвай\s*(?:до|преди)/giu;
+
+/**
+ * Dates that sit after an explicit Godnost / use-by label.
+ * Prefer these over PD / manufacture dates on the same line.
+ */
+export function extractGodnostLabeledExpiryYmds(
+  value: string | null | undefined,
+): string[] {
+  if (!value) return [];
+  const raw = value.trim();
+  if (!raw) return [];
+
+  const found = new Set<string>();
+  for (const match of raw.matchAll(GODNOST_LABEL_RE)) {
+    const start = (match.index ?? 0) + match[0].length;
+    const rest = raw.slice(start);
+    const cut = rest.search(
+      /\b(?:партида|пар\.|лот|lot|batch|pd\s*:|mfd|mfg|prod|произв)/iu,
+    );
+    const window = (cut >= 0 ? rest.slice(0, cut) : rest).slice(0, 56);
+    for (const ymd of extractDocumentExpiryYmds(window, {
+      allowProductionPrefixed: true,
+    })) {
+      found.add(ymd);
+    }
+  }
+  return [...found];
+}
+
 function hasDigitBefore(raw: string, index: number): boolean {
   return index > 0 && /\d/.test(raw.charAt(index - 1));
 }
@@ -652,18 +695,26 @@ function looksLikeNumericDateBlob(raw: string): boolean {
   return /^\d{1,4}[./\-]\d{1,2}(?:[./\-]\d{1,4})?$/.test(raw.trim());
 }
 
+type ExtractDocumentExpiryOptions = {
+  /** When false (default), skip PD:/manufacture-prefixed dates. */
+  allowProductionPrefixed?: boolean;
+};
+
 /**
  * NORMAL PATH: find every visible calendar date in a string
  * (DD.MM.YYYY, ISO, month.year, spoken). Lot-prefixed digit runs are skipped
  * so "L11122026" is not read here (that is an exception fallback).
  * Dates after / or \ (e.g. L123/15.06.2027) are normal calendar matches.
+ * PD:/manufacture-prefixed dates are skipped unless allowProductionPrefixed.
  */
 export function extractDocumentExpiryYmds(
   value: string | null | undefined,
+  options?: ExtractDocumentExpiryOptions,
 ): string[] {
   if (!value) return [];
   const raw = value.trim();
   if (!raw) return [];
+  const allowProduction = options?.allowProductionPrefixed === true;
 
   const found = new Set<string>();
 
@@ -673,6 +724,7 @@ export function extractDocumentExpiryYmds(
   for (const match of raw.matchAll(isoRe)) {
     const index = match.index ?? 0;
     if (hasLotPrefixBefore(raw, index)) continue;
+    if (!allowProduction && hasProductionPrefixBefore(raw, index)) continue;
     const ymd = formatYmd(Number(match[1]), Number(match[2]), Number(match[3]));
     if (!ymd) continue;
     found.add(ymd);
@@ -685,6 +737,7 @@ export function extractDocumentExpiryYmds(
     const index = match.index ?? 0;
     const end = index + match[0].length;
     if (hasLotPrefixBefore(raw, index)) continue;
+    if (!allowProduction && hasProductionPrefixBefore(raw, index)) continue;
     // Avoid "27-07-30" inside "2027-07-30".
     if (hasDigitBefore(raw, index)) continue;
     if (isoSpans.some((span) => index < span.end && end > span.start)) continue;
@@ -716,16 +769,79 @@ export function extractDocumentExpiryYmds(
   return [];
 }
 
+/**
+ * Prefer a clear date only when Godnost is indicated.
+ *
+ * Main rule: two (or more) clear calendar dates + a Godnost / use-by label
+ * ("Годно до", "Годен до", Best before, Use by, Използвай до|преди, BB, …)
+ * → take the clear date(s) after that label (latest if several labeled).
+ *
+ * Without a Godnost label: use non-production clear dates; if several remain,
+ * furthest wins as a weak fallback (not the primary rule).
+ * Production-only (PD:) dates are skipped unless they sit after a Godnost label.
+ */
+export function pickPreferredDocumentExpiryYmd(
+  value: string | null | undefined,
+): string | null {
+  if (!value) return null;
+  const raw = value.trim();
+  if (!raw) return null;
+
+  const labeled = extractGodnostLabeledExpiryYmds(raw);
+  if (labeled.length > 0) return pickLatestExpiryYmd(labeled);
+
+  return pickLatestExpiryYmd(extractDocumentExpiryYmds(raw));
+}
+
 /** Parse common EU/BG date strings into YYYY-MM-DD (latest if several). */
 export function parseDocumentExpiry(
   value: string | null | undefined,
 ): string | null {
-  return pickLatestExpiryYmd(extractDocumentExpiryYmds(value));
+  return pickPreferredDocumentExpiryYmd(value);
+}
+
+/**
+ * True when `isoYmd` looks like a US day/month swap of a single Bulgarian DMY date.
+ * Example: printed 12.01.2026 → 2026-01-12 vs model ISO 2026-12-01.
+ */
+export function isLikelyDayMonthSwapIso(
+  isoYmd: string | null | undefined,
+  dmyYmd: string | null | undefined,
+): boolean {
+  if (!isoYmd || !dmyYmd) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoYmd) || !/^\d{4}-\d{2}-\d{2}$/.test(dmyYmd)) {
+    return false;
+  }
+  const [py, pm, pd] = dmyYmd.split("-").map(Number);
+  const [iy, im, id] = isoYmd.split("-").map(Number);
+  if (py !== iy || pm == null || pd == null || im == null || id == null) {
+    return false;
+  }
+  if (pm === pd) return false;
+  return im === pd && id === pm;
+}
+
+/** Clear calendar dates from a printed cell (including ISO; excluding lot digit runs). */
+export function extractClearPrintedExpiryYmds(
+  value: string | null | undefined,
+): string[] {
+  if (!value) return [];
+  const raw = value.trim();
+  if (!raw) return [];
+  if (isNonDateGodnostPlaceholder(raw)) return [];
+
+  const labeled = extractGodnostLabeledExpiryYmds(raw);
+  if (labeled.length > 0) return labeled;
+
+  return extractDocumentExpiryYmds(raw);
 }
 
 /**
  * NORMAL PATH: printed Godnost cell.
- * Never treat as US month/day. If several dates appear, keep the furthest future.
+ * Never treat as US month/day.
+ * With a Godnost label + clear date after it → that date.
+ * Pure ISO-only cells return null here so resolveDocumentExpiry can apply the swap guard
+ * against expiryDate; multi-date / labeled cells still resolve here.
  * Pure lot codes with no visible calendar date return null (exception path may run later).
  */
 export function parsePrintedExpiry(
@@ -736,9 +852,9 @@ export function parsePrintedExpiry(
   if (!raw) return null;
 
   // Reject ISO-only printed cells — those belong in expiryDate (day/month swap guard).
-  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
 
-  return pickLatestExpiryYmd(extractDocumentExpiryYmds(raw));
+  return pickLatestExpiryYmd(extractClearPrintedExpiryYmds(raw));
 }
 
 /**

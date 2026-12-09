@@ -467,6 +467,44 @@ describe("resolveDocumentExpiry", () => {
     );
   });
 
+  it("Univista-style: clear date + Годно до label wins over PD production date", () => {
+    assert.equal(
+      parseDocumentExpiry(
+        "Партида: PD:23.06.2026 AL06 Годно до: 2027-06-23 К-во: 24.00",
+      ),
+      "2027-06-23",
+    );
+    assert.equal(
+      resolveDocumentExpiry(
+        null,
+        "Партида: PD:14.08.2026 L08 Годно до: 2027-08-14",
+        "PD:14.08.2026 L08",
+      ),
+      "2027-08-14",
+    );
+    assert.equal(
+      resolveDocumentExpiry(
+        null,
+        "Партида: 10052026 Годно до: 2027-05-09 К-во: 6.00",
+        "10052026",
+      ),
+      "2027-05-09",
+    );
+    assert.equal(
+      resolveDocumentExpiry(
+        null,
+        "Партида: PD:30.04.2026 Годно до: 2028-04-29",
+        "PD:30.04.2026",
+      ),
+      "2028-04-29",
+    );
+    // PD alone must not become expiry when Годно до is present with ISO.
+    assert.equal(
+      parsePrintedExpiry("PD:23.06.2026 Годно до: 2027-06-23"),
+      "2027-06-23",
+    );
+  });
+
   it("still ignores lot-looking dates after a real expiry", () => {
     assert.equal(
       parseDocumentExpiry("23.06.2027 L11.12.2026"),
