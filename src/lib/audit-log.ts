@@ -310,6 +310,9 @@ export type AuditLogQuery = {
   accountKind?: AuditAccountKind;
   clientId?: string;
   username?: string;
+  /** Preferred: match AuditLog.storeId (inventory/checklist writes set this). */
+  storeId?: string;
+  /** Legacy / details fallback: match `store "Name"` in details text. */
   store?: string;
   ip?: string;
   dateFrom?: string;
@@ -325,6 +328,25 @@ export type AuditLogQuery = {
 /** Match store name as written in audit details (`store "Name"`). */
 export function auditStoreDetailsNeedle(storeName: string): string {
   return `store "${storeName.trim()}"`;
+}
+
+/**
+ * Store filter clause: prefer storeId (reliable), also match details text for
+ * older rows that only embedded `store "Name"` without storeId.
+ */
+export function buildAuditStoreWhere(
+  storeId?: string | null,
+  storeName?: string | null,
+): Prisma.AuditLogWhereInput | null {
+  const id = storeId?.trim() || "";
+  const name = storeName?.trim() || "";
+  if (!id && !name) return null;
+
+  const parts: Prisma.AuditLogWhereInput[] = [];
+  if (id) parts.push({ storeId: id });
+  if (name) parts.push({ details: { contains: auditStoreDetailsNeedle(name) } });
+  if (parts.length === 1) return parts[0]!;
+  return { OR: parts };
 }
 
 export function buildAuditLogWhere(query: AuditLogQuery): Prisma.AuditLogWhereInput {
@@ -358,9 +380,9 @@ export function buildAuditLogWhere(query: AuditLogQuery): Prisma.AuditLogWhereIn
     and.push({ username: { equals: username } });
   }
 
-  const store = query.store?.trim();
-  if (store) {
-    and.push({ details: { contains: auditStoreDetailsNeedle(store) } });
+  const storeWhere = buildAuditStoreWhere(query.storeId, query.store);
+  if (storeWhere) {
+    and.push(storeWhere);
   }
 
   const ip = query.ip?.trim();

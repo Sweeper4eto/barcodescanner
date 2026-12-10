@@ -8,6 +8,7 @@ import {
   queryAuditLog,
   serializeAuditEntries,
 } from "@/lib/audit-log";
+import { db } from "@/lib/db";
 import { apiT } from "@/i18n";
 
 const FILTERS: AuditFilter[] = [
@@ -42,6 +43,17 @@ export async function GET(request: Request) {
 
     const includeOptions = searchParams.get("options") === "1";
     const clientId = searchParams.get("clientId") ?? undefined;
+    const storeId = searchParams.get("storeId")?.trim() || undefined;
+    const storeNameParam = searchParams.get("store")?.trim() || undefined;
+    // Prefer storeId; resolve name so legacy rows without storeId still match details.
+    let storeName = storeNameParam;
+    if (storeId && !storeName) {
+      const storeRow = await db.store.findUnique({
+        where: { id: storeId },
+        select: { name: true },
+      });
+      storeName = storeRow?.name;
+    }
     const [result, options] = await Promise.all([
       queryAuditLog({
         filter,
@@ -49,7 +61,8 @@ export async function GET(request: Request) {
         accountKind,
         clientId,
         username: searchParams.get("username") ?? undefined,
-        store: searchParams.get("store") ?? undefined,
+        storeId,
+        store: storeName,
         ip: searchParams.get("ip") ?? undefined,
         dateFrom: searchParams.get("dateFrom") ?? undefined,
         dateTo: searchParams.get("dateTo") ?? undefined,

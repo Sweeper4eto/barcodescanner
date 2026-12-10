@@ -108,7 +108,7 @@ export default function TeamActivityPage() {
   const [forbidden, setForbidden] = useState(false);
   const [filter, setFilter] = useState<ActivityFilter>("all");
   const [username, setUsername] = useState(ALL);
-  const [storeName, setStoreName] = useState(ALL);
+  const [storeId, setStoreId] = useState(ALL);
   const [usernames, setUsernames] = useState<string[]>([]);
   const [stores, setStores] = useState<StoreOption[]>([]);
   const [search, setSearch] = useState("");
@@ -139,7 +139,7 @@ export default function TeamActivityPage() {
     () => [
       { value: ALL, label: t("team.activityAllStores") },
       ...stores.map((store) => ({
-        value: store.name,
+        value: store.id,
         label: store.active
           ? store.name
           : `${store.name} (${t("team.inactive")})`,
@@ -193,7 +193,7 @@ export default function TeamActivityPage() {
         });
         if (query) params.set("q", query);
         if (username !== ALL) params.set("username", username);
-        if (storeName !== ALL) params.set("store", storeName);
+        if (storeId !== ALL) params.set("storeId", storeId);
         if (dateFrom) params.set("dateFrom", dateFrom);
         if (dateTo) params.set("dateTo", dateTo);
 
@@ -234,7 +234,7 @@ export default function TeamActivityPage() {
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [filter, page, pageSize, query, username, storeName, dateFrom, dateTo, t],
+    [filter, page, pageSize, query, username, storeId, dateFrom, dateTo, t],
   );
 
   useEffect(() => {
@@ -493,9 +493,9 @@ export default function TeamActivityPage() {
               <MenuSelect
                 size="compact"
                 label={t("team.activityStoreFilter")}
-                value={storeName}
+                value={storeId}
                 onChange={(value) => {
-                  setStoreName(value);
+                  setStoreId(value);
                   setPage(1);
                 }}
                 options={storeOptions}

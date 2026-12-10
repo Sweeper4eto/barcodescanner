@@ -74,7 +74,7 @@ export function AuditLogPanel() {
   const [filter, setFilter] = useState<AuditFilter>("all");
   const [clientId, setClientId] = useState(ALL);
   const [username, setUsername] = useState(ALL);
-  const [storeName, setStoreName] = useState(ALL);
+  const [storeId, setStoreId] = useState(ALL);
   const [storeSearch, setStoreSearch] = useState("");
   const [ip, setIp] = useState("");
   const [clients, setClients] = useState<ClientOption[]>([]);
@@ -118,19 +118,19 @@ export function AuditLogPanel() {
           (store) =>
             store.name.toLowerCase().includes(needle) ||
             store.clientName.toLowerCase().includes(needle) ||
-            store.name === storeName,
+            store.id === storeId,
         )
       : stores;
     return [
       { value: ALL, label: t("admin.auditAllStores") },
       ...filtered.map((store) => ({
-        value: store.name,
+        value: store.id,
         label: store.active
           ? `${store.name} · ${store.clientName}`
           : `${store.name} · ${store.clientName} (${t("team.inactive")})`,
       })),
     ];
-  }, [stores, storeSearch, storeName, t]);
+  }, [stores, storeSearch, storeId, t]);
 
   const usernameOptions = useMemo(
     () => [
@@ -160,7 +160,7 @@ export function AuditLogPanel() {
       if (query) params.set("q", query);
       if (clientId !== ALL) params.set("clientId", clientId);
       if (username !== ALL) params.set("username", username);
-      if (storeName !== ALL) params.set("store", storeName);
+      if (storeId !== ALL) params.set("storeId", storeId);
       if (ip.trim()) params.set("ip", ip.trim());
       if (dateFrom) params.set("dateFrom", dateFrom);
       if (dateTo) params.set("dateTo", dateTo);
@@ -220,7 +220,7 @@ export function AuditLogPanel() {
     query,
     clientId,
     username,
-    storeName,
+    storeId,
     ip,
     dateFrom,
     dateTo,
@@ -244,14 +244,14 @@ export function AuditLogPanel() {
 
   useEffect(() => {
     if (
-      storeName !== ALL &&
+      storeId !== ALL &&
       stores.length > 0 &&
-      !stores.some((store) => store.name === storeName)
+      !stores.some((store) => store.id === storeId)
     ) {
-      setStoreName(ALL);
+      setStoreId(ALL);
       setPage(1);
     }
-  }, [stores, storeName]);
+  }, [stores, storeId]);
 
   useEffect(() => {
     if (clientId !== ALL && clients.length > 0 && !clients.some((c) => c.id === clientId)) {
@@ -272,7 +272,7 @@ export function AuditLogPanel() {
     setFilter("all");
     setClientId(ALL);
     setUsername(ALL);
-    setStoreName(ALL);
+    setStoreId(ALL);
     setStoreSearch("");
     setIp("");
     setSearch("");
@@ -289,7 +289,7 @@ export function AuditLogPanel() {
     setAccountKind(next);
     setClientId(ALL);
     setUsername(ALL);
-    setStoreName(ALL);
+    setStoreId(ALL);
     setStoreSearch("");
     setPage(1);
   }
@@ -390,7 +390,7 @@ export function AuditLogPanel() {
             onChange={(next) => {
               setClientId(next);
               setUsername(ALL);
-              setStoreName(ALL);
+              setStoreId(ALL);
               setStoreSearch("");
               setPage(1);
             }}
@@ -421,12 +421,12 @@ export function AuditLogPanel() {
             />
             <MenuSelect
               label={t("admin.auditStoreFilter")}
-              value={storeName}
+              value={storeId}
               options={storeOptions}
               sortByLabel
               pinnedValues={[ALL]}
               onChange={(next) => {
-                setStoreName(next);
+                setStoreId(next);
                 setPage(1);
               }}
             />
