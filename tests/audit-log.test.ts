@@ -8,6 +8,7 @@ import {
   OWNER_ACTIVITY_EVENTS,
   auditDetailsHasPositiveWriteOff,
   auditStoreDetailsNeedle,
+  auditStoreDetailsNeedles,
   buildAuditLogWhere,
   buildAuditStoreWhere,
 } from "../src/lib/audit-log";
@@ -17,18 +18,33 @@ test("auditStoreDetailsNeedle matches audit detail format", () => {
   assert.equal(auditStoreDetailsNeedle("  Main  "), 'store "Main"');
 });
 
+test("auditStoreDetailsNeedles keeps trailing-space variant for padded store names", () => {
+  assert.deepEqual(auditStoreDetailsNeedles("Сити 7 "), [
+    'store "Сити 7"',
+    'store "Сити 7 "',
+  ]);
+  assert.deepEqual(auditStoreDetailsNeedles("Сити 1"), [
+    'store "Сити 1"',
+    'store "Сити 1 "',
+  ]);
+});
+
 test("buildAuditStoreWhere prefers storeId and keeps details fallback", () => {
   assert.deepEqual(buildAuditStoreWhere("store_1", "Сити 7"), {
     OR: [
       { storeId: "store_1" },
       { details: { contains: 'store "Сити 7"' } },
+      { details: { contains: 'store "Сити 7 "' } },
     ],
   });
   assert.deepEqual(buildAuditStoreWhere("store_1", null), {
     storeId: "store_1",
   });
   assert.deepEqual(buildAuditStoreWhere(null, "1030"), {
-    details: { contains: 'store "1030"' },
+    OR: [
+      { details: { contains: 'store "1030"' } },
+      { details: { contains: 'store "1030 "' } },
+    ],
   });
   assert.equal(buildAuditStoreWhere(null, null), null);
 });
@@ -43,7 +59,12 @@ test("buildAuditLogWhere filters by username store and ip", () => {
   assert.deepEqual(where, {
     AND: [
       { username: { equals: "dayana" } },
-      { details: { contains: 'store "1030"' } },
+      {
+        OR: [
+          { details: { contains: 'store "1030"' } },
+          { details: { contains: 'store "1030 "' } },
+        ],
+      },
       { ipAddress: { contains: "149.62" } },
     ],
   });
@@ -61,6 +82,25 @@ test("buildAuditLogWhere matches store by storeId or details text", () => {
         OR: [
           { storeId: "store_city7" },
           { details: { contains: 'store "Сити 7"' } },
+          { details: { contains: 'store "Сити 7 "' } },
+        ],
+      },
+    ],
+  });
+});
+
+test("padded Сити 7 store name still matches details after filter trim", () => {
+  const where = buildAuditLogWhere({
+    clientId: "client_city",
+    store: "Сити 7 ",
+  });
+  assert.deepEqual(where, {
+    AND: [
+      { user: { clientId: "client_city" } },
+      {
+        OR: [
+          { details: { contains: 'store "Сити 7"' } },
+          { details: { contains: 'store "Сити 7 "' } },
         ],
       },
     ],

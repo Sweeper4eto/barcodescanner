@@ -32,9 +32,14 @@ export async function GET(request: Request) {
   );
 }
 
+const storeNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Store name required");
+
 const storeSchema = z.object({
   clientId: z.string().min(1),
-  name: z.string().min(1),
+  name: storeNameSchema,
   address: z.string().optional(),
   phone: z.string().optional(),
   additionalInfo: z.string().optional(),
@@ -99,7 +104,7 @@ export async function POST(request: Request) {
 
 const patchSchema = z.object({
   id: z.string().min(1),
-  name: z.string().min(1).optional(),
+  name: storeNameSchema.optional(),
   address: z.string().optional(),
   phone: z.string().optional(),
   additionalInfo: z.string().optional(),

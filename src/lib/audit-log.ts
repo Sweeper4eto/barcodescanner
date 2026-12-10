@@ -325,9 +325,23 @@ export type AuditLogQuery = {
   eventsAllowlist?: AuditEvent[];
 };
 
-/** Match store name as written in audit details (`store "Name"`). */
+/**
+ * Match store name as written in audit details (`store "Name"`).
+ * Includes a trailing-space variant: some Store.name values were saved with
+ * padding (e.g. "Сити 7 "), and audit details copied that exact string.
+ * Trimming the filter needle alone would miss those rows.
+ */
+export function auditStoreDetailsNeedles(storeName: string): string[] {
+  const trimmed = storeName.trim();
+  if (!trimmed) return [];
+  const names = new Set<string>([trimmed, `${trimmed} `]);
+  if (storeName !== trimmed) names.add(storeName);
+  return [...names].map((name) => `store "${name}"`);
+}
+
+/** Primary details needle (trimmed name). Prefer auditStoreDetailsNeedles. */
 export function auditStoreDetailsNeedle(storeName: string): string {
-  return `store "${storeName.trim()}"`;
+  return auditStoreDetailsNeedles(storeName)[0] ?? `store "${storeName.trim()}"`;
 }
 
 /**
@@ -339,12 +353,14 @@ export function buildAuditStoreWhere(
   storeName?: string | null,
 ): Prisma.AuditLogWhereInput | null {
   const id = storeId?.trim() || "";
-  const name = storeName?.trim() || "";
-  if (!id && !name) return null;
+  const needles = storeName ? auditStoreDetailsNeedles(storeName) : [];
+  if (!id && needles.length === 0) return null;
 
   const parts: Prisma.AuditLogWhereInput[] = [];
   if (id) parts.push({ storeId: id });
-  if (name) parts.push({ details: { contains: auditStoreDetailsNeedle(name) } });
+  for (const needle of needles) {
+    parts.push({ details: { contains: needle } });
+  }
   if (parts.length === 1) return parts[0]!;
   return { OR: parts };
 }
