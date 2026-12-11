@@ -520,6 +520,7 @@ model AuditLog {
   @@index([occurredAt])
   @@index([event])
   @@index([username])
+  @@index([storeId])
   @@index([entityId, occurredAt])
   @@index([revertsAuditId])
 }

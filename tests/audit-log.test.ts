@@ -8,7 +8,6 @@ import {
   OWNER_ACTIVITY_EVENTS,
   auditDetailsHasPositiveWriteOff,
   auditStoreDetailsNeedle,
-  auditStoreDetailsNeedles,
   buildAuditLogWhere,
   buildAuditStoreWhere,
 } from "../src/lib/audit-log";
@@ -18,92 +17,35 @@ test("auditStoreDetailsNeedle matches audit detail format", () => {
   assert.equal(auditStoreDetailsNeedle("  Main  "), 'store "Main"');
 });
 
-test("auditStoreDetailsNeedles keeps trailing-space variant for padded store names", () => {
-  assert.deepEqual(auditStoreDetailsNeedles("Сити 7 "), [
-    'store "Сити 7"',
-    'store "Сити 7 "',
-  ]);
-  assert.deepEqual(auditStoreDetailsNeedles("Сити 1"), [
-    'store "Сити 1"',
-    'store "Сити 1 "',
-  ]);
+test("buildAuditStoreWhere uses storeId equality only (no details LIKE)", () => {
+  assert.deepEqual(buildAuditStoreWhere("store_1"), { storeId: "store_1" });
+  assert.equal(buildAuditStoreWhere(null), null);
+  assert.equal(buildAuditStoreWhere("  "), null);
 });
 
-test("buildAuditStoreWhere prefers storeId and keeps details fallback", () => {
-  assert.deepEqual(buildAuditStoreWhere("store_1", "Сити 7"), {
-    OR: [
-      { storeId: "store_1" },
-      { details: { contains: 'store "Сити 7"' } },
-      { details: { contains: 'store "Сити 7 "' } },
-    ],
-  });
-  assert.deepEqual(buildAuditStoreWhere("store_1", null), {
-    storeId: "store_1",
-  });
-  assert.deepEqual(buildAuditStoreWhere(null, "1030"), {
-    OR: [
-      { details: { contains: 'store "1030"' } },
-      { details: { contains: 'store "1030 "' } },
-    ],
-  });
-  assert.equal(buildAuditStoreWhere(null, null), null);
-});
-
-test("buildAuditLogWhere filters by username store and ip", () => {
+test("buildAuditLogWhere filters by username storeId and ip", () => {
   const where = buildAuditLogWhere({
     username: "dayana",
-    store: "1030",
+    storeId: "store_1030",
     ip: "149.62",
   });
 
   assert.deepEqual(where, {
     AND: [
       { username: { equals: "dayana" } },
-      {
-        OR: [
-          { details: { contains: 'store "1030"' } },
-          { details: { contains: 'store "1030 "' } },
-        ],
-      },
+      { storeId: "store_1030" },
       { ipAddress: { contains: "149.62" } },
     ],
   });
 });
 
-test("buildAuditLogWhere matches store by storeId or details text", () => {
+test("buildAuditLogWhere matches store by storeId only", () => {
   const where = buildAuditLogWhere({
     storeId: "store_city7",
-    store: "Сити 7",
   });
 
   assert.deepEqual(where, {
-    AND: [
-      {
-        OR: [
-          { storeId: "store_city7" },
-          { details: { contains: 'store "Сити 7"' } },
-          { details: { contains: 'store "Сити 7 "' } },
-        ],
-      },
-    ],
-  });
-});
-
-test("padded Сити 7 store name still matches details after filter trim", () => {
-  const where = buildAuditLogWhere({
-    clientId: "client_city",
-    store: "Сити 7 ",
-  });
-  assert.deepEqual(where, {
-    AND: [
-      { user: { clientId: "client_city" } },
-      {
-        OR: [
-          { details: { contains: 'store "Сити 7"' } },
-          { details: { contains: 'store "Сити 7 "' } },
-        ],
-      },
-    ],
+    AND: [{ storeId: "store_city7" }],
   });
 });
 
@@ -195,31 +137,53 @@ test("buildAuditLogWhere combines client and username", () => {
 test("buildAuditLogWhere applies event group; free text q is handled in queryAuditLog", () => {
   const where = buildAuditLogWhere({
     filter: "inventory",
-    q: "Milk",
+    q: "  Coca  ",
   });
-
-  assert.ok(where.AND);
-  const and = where.AND as Array<Record<string, unknown>>;
-  assert.ok(and.some((clause) => "event" in clause));
-  // Unicode-aware free-text match runs in queryAuditLog, not here.
-  // That matcher covers details + payloadJson (articul / lot).
-  assert.ok(!and.some((clause) => "OR" in clause));
+  assert.deepEqual(where, {
+    AND: [
+      {
+        event: {
+          in: [
+            "inventory_added",
+            "inventory_merged",
+            "inventory_removed",
+            "inventory_updated",
+            "inventory_price_reduced",
+            "inventory_price_restored",
+            "buy_list_added",
+            "buy_list_merged",
+            "buy_list_removed",
+            "buy_list_updated",
+            "checklist_created",
+            "checklist_updated",
+            "checklist_removed",
+            "checklist_completed",
+            "checklist_uncompleted",
+            "temperature_created",
+            "temperature_updated",
+            "temperature_removed",
+            "temperature_completed",
+            "temperature_uncompleted",
+            "activity_reverted",
+          ],
+        },
+      },
+    ],
+  });
 });
 
 test("inventory audit details with articul/lot are free-text searchable fragments", () => {
   const details = auditInventoryAdded({
-    productName: "Бургер",
-    barcode: "3800111",
-    quantity: 6,
-    storeName: "1060",
-    expiryDate: new Date("2026-12-01T00:00:00.000Z"),
-    articul: "900005058",
-    lot: "L261201",
+    productName: "Мляко",
+    barcode: "123",
+    quantity: 2,
+    storeName: "Сити 1",
+    expiryDate: new Date("2027-01-15T00:00:00.000Z"),
+    articul: "A-9",
+    lot: "L77",
   });
-  assert.match(details, /articul 900005058/);
-  assert.match(details, /lot L261201/);
-  assert.ok(details.toLowerCase().includes("5058"));
-  assert.ok(details.toLowerCase().includes("l261201"));
+  assert.match(details, /articul A-9/);
+  assert.match(details, /lot L77/);
 });
 
 test("buildAuditLogWhere intersects filter with owner activity allowlist", () => {

@@ -310,10 +310,11 @@ export type AuditLogQuery = {
   accountKind?: AuditAccountKind;
   clientId?: string;
   username?: string;
-  /** Preferred: match AuditLog.storeId (inventory/checklist writes set this). */
+  /**
+   * Match AuditLog.storeId only (indexed equality). Resolve store names to ids
+   * in the API — do not OR with details LIKE (full-table scan on large DBs).
+   */
   storeId?: string;
-  /** Legacy / details fallback: match `store "Name"` in details text. */
-  store?: string;
   ip?: string;
   dateFrom?: string;
   dateTo?: string;
@@ -325,44 +326,22 @@ export type AuditLogQuery = {
   eventsAllowlist?: AuditEvent[];
 };
 
-/**
- * Match store name as written in audit details (`store "Name"`).
- * Includes a trailing-space variant: some Store.name values were saved with
- * padding (e.g. "Сити 7 "), and audit details copied that exact string.
- * Trimming the filter needle alone would miss those rows.
- */
-export function auditStoreDetailsNeedles(storeName: string): string[] {
-  const trimmed = storeName.trim();
-  if (!trimmed) return [];
-  const names = new Set<string>([trimmed, `${trimmed} `]);
-  if (storeName !== trimmed) names.add(storeName);
-  return [...names].map((name) => `store "${name}"`);
-}
-
-/** Primary details needle (trimmed name). Prefer auditStoreDetailsNeedles. */
+/** Match store name as written in audit details (`store "Name"`). */
 export function auditStoreDetailsNeedle(storeName: string): string {
-  return auditStoreDetailsNeedles(storeName)[0] ?? `store "${storeName.trim()}"`;
+  return `store "${storeName.trim()}"`;
 }
 
 /**
- * Store filter clause: prefer storeId (reliable), also match details text for
- * older rows that only embedded `store "Name"` without storeId.
+ * Store filter: equality on AuditLog.storeId only.
+ * Never use details LIKE here — on ~200k+ audit rows that freezes SQLite
+ * and stalls the whole admin panel.
  */
 export function buildAuditStoreWhere(
   storeId?: string | null,
-  storeName?: string | null,
 ): Prisma.AuditLogWhereInput | null {
   const id = storeId?.trim() || "";
-  const needles = storeName ? auditStoreDetailsNeedles(storeName) : [];
-  if (!id && needles.length === 0) return null;
-
-  const parts: Prisma.AuditLogWhereInput[] = [];
-  if (id) parts.push({ storeId: id });
-  for (const needle of needles) {
-    parts.push({ details: { contains: needle } });
-  }
-  if (parts.length === 1) return parts[0]!;
-  return { OR: parts };
+  if (!id) return null;
+  return { storeId: id };
 }
 
 export function buildAuditLogWhere(query: AuditLogQuery): Prisma.AuditLogWhereInput {
@@ -396,7 +375,7 @@ export function buildAuditLogWhere(query: AuditLogQuery): Prisma.AuditLogWhereIn
     and.push({ username: { equals: username } });
   }
 
-  const storeWhere = buildAuditStoreWhere(query.storeId, query.store);
+  const storeWhere = buildAuditStoreWhere(query.storeId);
   if (storeWhere) {
     and.push(storeWhere);
   }

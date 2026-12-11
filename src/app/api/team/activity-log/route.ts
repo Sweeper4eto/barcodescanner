@@ -45,26 +45,15 @@ export async function GET(request: Request) {
     // Always scope to this owner's client — never trust a clientId from the query.
     const options = await getAuditFilterOptions({ clientId: owner.clientId });
     const allowedUsernames = new Set(options.usernames);
-    const storesById = new Map(
-      options.stores.map((store) => [store.id, store.name] as const),
-    );
-    // Legacy clients may still send store name; prefer storeId.
-    const allowedStoreNames = new Set(options.stores.map((store) => store.name));
+    const allowedStoreIds = new Set(options.stores.map((store) => store.id));
 
     const usernameRaw = searchParams.get("username")?.trim() ?? "";
     const username =
       usernameRaw && allowedUsernames.has(usernameRaw) ? usernameRaw : undefined;
 
     const storeIdRaw = searchParams.get("storeId")?.trim() ?? "";
-    const storeNameRaw = searchParams.get("store")?.trim() ?? "";
     const storeId =
-      storeIdRaw && storesById.has(storeIdRaw) ? storeIdRaw : undefined;
-    const store =
-      storeId != null
-        ? storesById.get(storeId)
-        : storeNameRaw && allowedStoreNames.has(storeNameRaw)
-          ? storeNameRaw
-          : undefined;
+      storeIdRaw && allowedStoreIds.has(storeIdRaw) ? storeIdRaw : undefined;
 
     const result = await queryAuditLog({
       filter,
@@ -72,7 +61,6 @@ export async function GET(request: Request) {
       eventsAllowlist: OWNER_ACTIVITY_EVENTS,
       username,
       storeId,
-      store,
       q: searchParams.get("q") ?? undefined,
       dateFrom: searchParams.get("dateFrom") ?? undefined,
       dateTo: searchParams.get("dateTo") ?? undefined,
