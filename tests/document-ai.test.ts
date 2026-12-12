@@ -467,6 +467,21 @@ describe("resolveDocumentExpiry", () => {
     );
   });
 
+  it("Arla-style stacked pack: Best before / Най-добър до under dual headers wins over production", () => {
+    const stamp = [
+      "Production date and lot number / Дата на производство и номер на партидата / Date de production et numero de lot:",
+      "Best before / Най-добър до / A consommer de preference avant le:",
+      "14.07.2026 L8",
+      "13.04.2027 195 14",
+    ].join("\n");
+    assert.equal(parseDocumentExpiry(stamp), "2027-04-13");
+    assert.equal(parsePrintedExpiry(stamp), "2027-04-13");
+    assert.equal(
+      parseDocumentExpiry("Най-добър до:\n14.07.2026 L8\n13.04.2027"),
+      "2027-04-13",
+    );
+  });
+
   it("Univista-style: clear date + Годно до label wins over PD production date", () => {
     assert.equal(
       parseDocumentExpiry(

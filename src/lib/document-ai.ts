@@ -321,8 +321,9 @@ DUPLICATE NAMES (normal on warehouse lists — do NOT "fix"):
 DATES (NORMAL PATH — always prefer this):
 - Godnost is usually DD.MM.YYYY (day first). Copy expiryPrinted exactly as printed (lot text after the date is OK).
 - Month+year only is also valid (MM.YYYY, MM.YY, MM/YY — e.g. 12.2026 or 12.26). Copy as printed; do not invent a day (server uses end of that month).
-- When the line has a Godnost indicator ("Годно до:" / "Годен до" / Best before / Use by / Използвай до|преди / BB) AND a clear calendar date after it, that date is the ONLY expiry. Put that date in expiryPrinted (keeping the label is OK). Do NOT put PD: / MFD / production / произв. dates in expiryPrinted.
+- When the line has a Godnost indicator ("Годно до:" / "Годен до" / "Най-добър до" / Best before / preferably before / Use by / Използвай до|преди / BB / à consommer…) AND a clear calendar date after it, that date is the ONLY expiry. Put that date in expiryPrinted (keeping the label is OK). Do NOT put PD: / MFD / production / произв. dates in expiryPrinted.
 - Example: "Партида: PD:23.06.2026 AL06 Годно до: 2027-06-23" → lot = "PD:23.06.2026 AL06" (or the batch value), expiryPrinted = "Годно до: 2027-06-23" (or just "2027-06-23"). Never use 23.06.2026 as expiry.
+- Stacked pack stamps (common on cheese/dairy): headers "Production date…" then "Best before / Най-добър до…" above TWO date lines (e.g. 14.07.2026 L8 then 13.04.2027). Copy the FULL stamp block into expiryPrinted (both dates + labels if short). Never return only the top/production line. Expiry is the Best before / lower / later calendar date.
 - Two clear dates alone are not enough: only treat a date as expiry when a Godnost indicator marks it (or it is the sole clear non-production Godnost cell).
 - If the Godnost cell is only 0, 1, "-", "." or blank (common warehouse placeholder) → expiryPrinted null. Do NOT invent a calendar date from that digit.
 - Same for Партида/lot: a lone 0/1/- is not a batch code → lot null.

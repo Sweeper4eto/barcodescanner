@@ -1711,6 +1711,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Скан на документ: когато редът има Годно до, се взима тази дата (не PD / производствената до партидата).",
     href: "/app/add-document",
   },
+  {
+    key: "2026-12-pack-stacked-best-before",
+    titleEn:
+      "Document scan: stacked pack dates (production above, best before / Най-добър до below) use the best-before date.",
+    titleBg:
+      "Скан на документ: при две дати една под друга (производство горе, Най-добър до / best before долу) се взима срокът на годност.",
+    href: "/app/add-document",
+  },
 ];
 
 

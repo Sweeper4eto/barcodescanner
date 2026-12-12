@@ -609,11 +609,19 @@ function hasProductionPrefixBefore(raw: string, index: number): boolean {
 
 /** Labels that introduce the real use-by / best-before date. */
 const GODNOST_LABEL_RE =
-  /годно(?:ст)?\s*до|годен\s*до|best\s*before|use\s*by|exp(?:iry)?(?:\s*date)?|\bbb\b|използвай\s*(?:до|преди)/giu;
+  /годно(?:ст)?\s*до|годен\s*до|най-?\s*доб(?:ър|ер)\s*до|best\s*before|preferably\s+before|use\s*by|exp(?:iry)?(?:\s*date)?|\bbb\b|използвай\s*(?:до|преди)|consommer(?:\s+de\s+pr[eé]f[eé]rence)?(?:\s+avant)?/giu;
+
+/**
+ * How far after a Godnost label to look for dates.
+ * Pack labels often put multilingual "Best before / Най-добър до / …" text
+ * between the label and the stacked calendar dates (~70+ chars).
+ */
+const GODNOST_DATE_WINDOW_CHARS = 280;
 
 /**
  * Dates that sit after an explicit Godnost / use-by label.
- * Prefer these over PD / manufacture dates on the same line.
+ * Prefer these over PD / manufacture dates on the same line or in a stacked
+ * block under dual Production + Best before headers.
  */
 export function extractGodnostLabeledExpiryYmds(
   value: string | null | undefined,
@@ -626,10 +634,13 @@ export function extractGodnostLabeledExpiryYmds(
   for (const match of raw.matchAll(GODNOST_LABEL_RE)) {
     const start = (match.index ?? 0) + match[0].length;
     const rest = raw.slice(start);
-    const cut = rest.search(
-      /\b(?:партида|пар\.|лот|lot|batch|pd\s*:|mfd|mfg|prod|произв)/iu,
+    // Only hard-stop on a new stamped production field, not bare "lot"/"prod"
+    // words inside multilingual headers that sit between the label and dates.
+    const cut = rest.search(/\b(?:pd\s*:|mfd\s*:|mfg\s*:)/iu);
+    const window = (cut >= 0 ? rest.slice(0, cut) : rest).slice(
+      0,
+      GODNOST_DATE_WINDOW_CHARS,
     );
-    const window = (cut >= 0 ? rest.slice(0, cut) : rest).slice(0, 56);
     for (const ymd of extractDocumentExpiryYmds(window, {
       allowProductionPrefixed: true,
     })) {
@@ -773,8 +784,9 @@ export function extractDocumentExpiryYmds(
  * Prefer a clear date only when Godnost is indicated.
  *
  * Main rule: two (or more) clear calendar dates + a Godnost / use-by label
- * ("Годно до", "Годен до", Best before, Use by, Използвай до|преди, BB, …)
- * → take the clear date(s) after that label (latest if several labeled).
+ * ("Годно до", "Годен до", "Най-добър до", Best before, Use by, BB, …)
+ * → take the clear date(s) after that label (latest if several labeled),
+ * including dates on following lines under multilingual pack headers.
  *
  * Without a Godnost label: use non-production clear dates; if several remain,
  * furthest wins as a weak fallback (not the primary rule).
