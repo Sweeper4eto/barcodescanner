@@ -1751,6 +1751,20 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Настройки: включвайте и изключвайте Статистика по локация (като другите модули).",
     href: "/app/settings",
   },
+  {
+    key: "2026-12-schedule-slider-touch",
+    titleEn:
+      "Schedule: shift handles are easier to grab on phones (larger touch area).",
+    titleBg:
+      "График: плъзгачите за смяна се хващат по-лесно на телефон (по-голяма зона за допир).",
+    href: "/app/schedule",
+  },
+  {
+    key: "2026-12-schedule-day-lock",
+    titleEn: "Schedule: finalized days show a lock on the weekday, not a tick.",
+    titleBg: "График: финализираните дни имат катинар на деня, не тикче.",
+    href: "/app/schedule",
+  },
 ];
 
 

@@ -10,6 +10,8 @@
   background: #1c1917;
   font: inherit;
   z-index: 0;
+  /* Radius/overflow belong on the outer chrome wrapper, not this node. */
+  border-radius: 0;
 }
 .minimart-leaflet-map .leaflet-tile-pane {
   /* Keep raster tiles visible above the dark container fill. */
@@ -20,6 +22,12 @@
 .minimart-leaflet-map .leaflet-tile-pane .minimart-basemap-tiles {
   opacity: 1 !important;
   visibility: visible !important;
+}
+/* Tailwind preflight sets img { max-width: 100% }. After zoom the tile
+   layer width computes to 0, so tiles become 0×256 and the map looks black. */
+.minimart-leaflet-map img.leaflet-tile {
+  max-width: none !important;
+  max-height: none !important;
 }
 .minimart-leaflet-map .leaflet-overlay-pane {
   z-index: 400;

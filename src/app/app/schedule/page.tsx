@@ -7,6 +7,7 @@ import { MobilePageHeader } from "@/components/mobile-page-header";
 import {
   ChevronBackIcon,
   ChevronRightIcon,
+  LockIcon,
   SaveDiskIcon,
 } from "@/components/app-nav-icons";
 import { useAppSession } from "@/components/app-session-provider";
@@ -19,7 +20,12 @@ import {
   appPageShell,
 } from "@/lib/app-ui";
 import { useBrowserBackStack } from "@/lib/browser-back";
-import { addDaysYmd, mondayOfWeek, parseYmd } from "@/lib/schedule";
+import {
+  addDaysYmd,
+  mondayOfWeek,
+  parseYmd,
+  scheduleDayMark,
+} from "@/lib/schedule";
 import {
   downloadScheduleWeekPng,
   openScheduleWeekPrint,
@@ -554,38 +560,35 @@ function SchedulePageInner() {
               const active = idx === dayIndex;
               const isToday = weekContainsToday && idx === todayDayIndex();
               const day = data?.days.find((d) => d.dayIndex === idx);
-              const dayDone = day?.status === "FINALIZED";
+              const mark = scheduleDayMark(day?.status, isToday, active);
               return (
                 <button
                   key={idx}
                   type="button"
                   onClick={() => setDayIndex(idx)}
-                  className={`flex flex-col items-center rounded-xl border px-0.5 py-1.5 ${
+                  className={`relative flex flex-col items-center rounded-xl border px-0.5 py-1.5 ${
                     active
                       ? "border-primary bg-selected text-primary"
                       : "border-card-border bg-transparent text-foreground"
                   }`}
                 >
+                  {mark === "lock" ? (
+                    <span className="absolute right-0.5 top-0.5 text-primary">
+                      <LockIcon className="size-2.5" />
+                    </span>
+                  ) : null}
                   <span className="text-[10px] font-medium capitalize leading-none text-muted">
                     {formatWeekdayShort(date, dateLocale)}
                   </span>
                   <span className="mt-1 text-sm font-semibold tabular-nums leading-none">
                     {date.getDate()}
                   </span>
-                  <span className="mt-1 flex h-2.5 items-center justify-center">
-                    {dayDone ? (
-                      <span className="text-[9px] font-semibold leading-none text-primary">
-                        ✓
-                      </span>
-                    ) : isToday && !active ? (
-                      <span
-                        className="size-1 rounded-full bg-primary"
-                        aria-hidden
-                      />
-                    ) : (
-                      <span className="size-1" aria-hidden />
-                    )}
-                  </span>
+                  {mark === "today-dot" ? (
+                    <span
+                      className="mt-1 size-1 rounded-full bg-primary"
+                      aria-hidden
+                    />
+                  ) : null}
                 </button>
               );
             })}

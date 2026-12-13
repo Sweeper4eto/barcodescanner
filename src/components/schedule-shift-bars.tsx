@@ -239,11 +239,14 @@ export function MemberShiftBar({
   const provisional = Boolean(editable && !assigned && !draft && show);
 
   return (
-    <div ref={trackRef} className="relative h-6 touch-none select-none rounded-md border border-card-border/70 bg-transparent">
+    <div
+      ref={trackRef}
+      className="relative h-8 touch-none select-none rounded-md border border-card-border/70 bg-transparent"
+    >
       {show ? (
         <div
           aria-hidden
-          className={`absolute top-0.5 bottom-0.5 z-[1] rounded-sm border border-primary ${
+          className={`absolute top-1 bottom-1 z-[1] rounded-sm border border-primary ${
             provisional
               ? "border-dashed bg-primary/15"
               : "bg-primary/35"
@@ -256,28 +259,41 @@ export function MemberShiftBar({
       ) : null}
       {editable && show ? (
         <>
+          {/*
+            Visible knob stays small; hit target is ~44px for iPhone thumbs.
+          */}
           <button
             type="button"
             disabled={disabled}
             aria-label="Start"
-            className="absolute top-1/2 z-[3] size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-primary bg-background disabled:opacity-50"
+            className="absolute top-1/2 z-[3] flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center touch-manipulation disabled:opacity-50"
             style={{ left: `${leftPct(show.startMin)}%` }}
             onPointerDown={handleStartDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-          />
+          >
+            <span
+              aria-hidden
+              className="pointer-events-none size-4 rounded-full border-2 border-primary bg-background shadow-[0_0_0_3px_rgb(0_0_0/0.35)]"
+            />
+          </button>
           <button
             type="button"
             disabled={disabled}
             aria-label="End"
-            className="absolute top-1/2 z-[3] size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-primary bg-background disabled:opacity-50"
+            className="absolute top-1/2 z-[3] flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center touch-manipulation disabled:opacity-50"
             style={{ left: `${leftPct(show.endMin)}%` }}
             onPointerDown={handleEndDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-          />
+          >
+            <span
+              aria-hidden
+              className="pointer-events-none size-4 rounded-full border-2 border-primary bg-background shadow-[0_0_0_3px_rgb(0_0_0/0.35)]"
+            />
+          </button>
         </>
       ) : null}
     </div>

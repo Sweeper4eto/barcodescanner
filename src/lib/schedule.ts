@@ -18,6 +18,18 @@ export function parseScheduleAccess(
 
 export type ScheduleMode = "auto" | "manual";
 export type ScheduleStatus = "DRAFT" | "FINALIZED";
+export type ScheduleDayMark = "lock" | "today-dot" | null;
+
+/** Compact weekday cell: lock overlay when finalized, not a third-row tick. */
+export function scheduleDayMark(
+  status: ScheduleStatus | undefined,
+  isToday: boolean,
+  selected: boolean,
+): ScheduleDayMark {
+  if (status === "FINALIZED") return "lock";
+  if (isToday && !selected) return "today-dot";
+  return null;
+}
 
 export type ShiftDraft = {
   userId: string;

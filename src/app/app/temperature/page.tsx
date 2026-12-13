@@ -578,10 +578,6 @@ export default function TemperaturePage() {
         <p className="mb-2 text-sm text-muted">
           {t("temperature.futureDayHint")}
         </p>
-      ) : selectedYmd !== todayYmd ? (
-        <p className="mb-2 text-sm text-muted">
-          {t("temperature.otherDayHint")}
-        </p>
       ) : null}
 
       {error ? (

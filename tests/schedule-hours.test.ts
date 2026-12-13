@@ -7,6 +7,7 @@ import {
   SCHEDULE_CLOSE_MIN,
   SCHEDULE_OPEN_MIN,
   SCHEDULE_SPAN_MIN,
+  scheduleDayMark,
   sumShiftMinutesInRange,
 } from "../src/lib/schedule";
 
@@ -75,5 +76,18 @@ describe("autoFillDay", () => {
     assert.equal(shifts[1]?.userId, "alice");
     assert.equal(shifts[0]?.startMin, SCHEDULE_OPEN_MIN);
     assert.equal(shifts[1]?.endMin, SCHEDULE_CLOSE_MIN);
+  });
+});
+
+describe("schedule day mark", () => {
+  test("finalized days use a lock, not a tick, even on today", () => {
+    assert.equal(scheduleDayMark("FINALIZED", true, false), "lock");
+    assert.equal(scheduleDayMark("FINALIZED", false, true), "lock");
+  });
+
+  test("draft today shows a dot only when the day is not selected", () => {
+    assert.equal(scheduleDayMark("DRAFT", true, false), "today-dot");
+    assert.equal(scheduleDayMark("DRAFT", true, true), null);
+    assert.equal(scheduleDayMark(undefined, false, false), null);
   });
 });

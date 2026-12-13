@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   aslStoreSchema,
   isMinimartVisitStatus,
@@ -16,9 +17,12 @@ import {
 } from "../src/lib/minimart-map-tiles";
 import {
   minimartLeafletMapOptions,
+  minimartLeafletMapRootClass,
+  minimartMapRefreshShouldNudgeView,
   minimartMapRefreshShouldRedrawTiles,
   minimartMapRefreshShouldRemountTiles,
   minimartPlaceModeChromeClass,
+  minimartPlaceModeShouldRefreshMap,
   minimartTileLayerBehaviorOptions,
 } from "../src/lib/minimart-map-stability";
 
@@ -128,19 +132,51 @@ test("Place pin / draft UI must never call tile redraw()", () => {
   assert.equal(minimartMapRefreshShouldRedrawTiles("size"), false);
 });
 
-test("Place pin remounts basemap tiles instead of redraw()", () => {
-  assert.equal(minimartMapRefreshShouldRemountTiles("place-mode"), true);
-  assert.equal(minimartMapRefreshShouldRemountTiles("pin-placed"), true);
-  assert.equal(minimartMapRefreshShouldRemountTiles("draft"), true);
-  assert.equal(minimartMapRefreshShouldRemountTiles("size"), true);
+test("Place pin never remounts basemap (stacked remounts blank the pane)", () => {
+  assert.equal(minimartMapRefreshShouldRemountTiles("place-mode"), false);
+  assert.equal(minimartMapRefreshShouldRemountTiles("pin-placed"), false);
+  assert.equal(minimartMapRefreshShouldRemountTiles("draft"), false);
+  assert.equal(minimartMapRefreshShouldRemountTiles("size"), false);
   assert.equal(minimartMapRefreshShouldRemountTiles("stores"), false);
   assert.equal(minimartMapRefreshShouldRemountTiles("tools"), false);
 });
 
-test("place-mode chrome stays outside Leaflet root (border only)", () => {
+test("Place pin never nudges setView (nudge blanks Esri tiles)", () => {
+  assert.equal(minimartMapRefreshShouldNudgeView("place-mode"), false);
+  assert.equal(minimartMapRefreshShouldNudgeView("pin-placed"), false);
+  assert.equal(minimartMapRefreshShouldNudgeView("draft"), false);
+  assert.equal(minimartMapRefreshShouldNudgeView("size"), false);
+  assert.equal(minimartMapRefreshShouldNudgeView("stores"), false);
+  assert.equal(minimartMapRefreshShouldNudgeView("tools"), false);
+});
+
+test("Place pin does not refresh the map instance", () => {
+  assert.equal(minimartPlaceModeShouldRefreshMap(), false);
+});
+
+test("place-mode chrome clips on the wrapper, not Leaflet root", () => {
   assert.match(minimartPlaceModeChromeClass(true), /border-primary/);
+  assert.match(minimartPlaceModeChromeClass(true), /overflow-hidden/);
+  assert.match(minimartPlaceModeChromeClass(true), /rounded-2xl/);
   assert.doesNotMatch(minimartPlaceModeChromeClass(true), /ring/);
   assert.match(minimartPlaceModeChromeClass(false), /border-card-border/);
+  const rootOn = minimartLeafletMapRootClass(true);
+  const rootOff = minimartLeafletMapRootClass(false);
+  assert.doesNotMatch(rootOn, /overflow/);
+  assert.doesNotMatch(rootOn, /rounded/);
+  assert.doesNotMatch(rootOn, /ring/);
+  assert.match(rootOn, /cursor-crosshair/);
+  assert.doesNotMatch(rootOff, /cursor-crosshair/);
+  assert.doesNotMatch(rootOff, /overflow/);
+});
+
+test("globals.css overrides Tailwind img max-width on Leaflet tiles", () => {
+  const css = readFileSync(
+    new URL("../src/app/globals.css", import.meta.url),
+    "utf8",
+  );
+  assert.match(css, /minimart-leaflet-map img\.leaflet-tile/);
+  assert.match(css, /max-width:\s*none\s*!important/);
 });
 
 test("minimart Leaflet map disables fade/zoom animations that blank the pane", () => {

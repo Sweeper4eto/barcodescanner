@@ -1260,7 +1260,6 @@ export const en = {
     pickDay: "Pick a day",
     monthPrev: "Previous month",
     monthNext: "Next month",
-    otherDayHint: "Browsing another day. You can still log or clear checks for that day.",
     futureDayHint: "Future day. Logging is only for today and past days.",
     todoEmpty: "Nothing left to check.",
     noDescription: "No description.",

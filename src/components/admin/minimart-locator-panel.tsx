@@ -28,7 +28,7 @@ import {
 } from "@/lib/minimart-map-tiles";
 import {
   minimartLeafletMapOptions,
-  minimartMapRefreshShouldRemountTiles,
+  minimartLeafletMapRootClass,
   minimartPlaceModeChromeClass,
   minimartTileLayerBehaviorOptions,
   type MinimartMapRefreshReason,
@@ -138,38 +138,14 @@ export function MinimartLocatorPanel() {
   const placePinAtRef = useRef<(lat: number, lng: number) => void>(() => undefined);
   const detailsRef = useRef<HTMLDivElement>(null);
 
-  const remountBasemap = useCallback(() => {
-    const map = mapInstance.current;
-    const L = leafletRef.current;
-    if (!map || !L) return;
-    const previous = tileLayerRef.current;
-    if (previous) {
-      map.removeLayer(previous);
-      tileLayerRef.current = null;
-    }
-    const tileLayer = L.tileLayer(MINIMART_MAP_TILE_URL, {
-      attribution: MINIMART_MAP_TILE_ATTRIBUTION,
-      maxZoom: MINIMART_MAP_MAX_ZOOM,
-      ...minimartTileLayerBehaviorOptions(),
-      ...(MINIMART_MAP_TILE_SUBDOMAINS
-        ? { subdomains: MINIMART_MAP_TILE_SUBDOMAINS }
-        : {}),
-    });
-    tileLayer.addTo(map);
-    tileLayerRef.current = tileLayer;
-  }, []);
-
   const refreshMapVisuals = useCallback(
     (reason: MinimartMapRefreshReason = "size") => {
+      void reason;
       const map = mapInstance.current;
       if (!map) return;
       map.invalidateSize({ animate: false });
-      // redraw() blanks the pane; remount the TileLayer instead.
-      if (minimartMapRefreshShouldRemountTiles(reason)) {
-        remountBasemap();
-      }
     },
-    [remountBasemap],
+    [],
   );
 
   const selected = useMemo(
@@ -316,10 +292,8 @@ export function MinimartLocatorPanel() {
       });
       setPlaceMode(false);
       setMessage(t("admin.minimartPinPlaced"));
-      // Do not smooth-scroll here: scroll + setView blanked the tile pane.
-      window.requestAnimationFrame(() => refreshMapVisuals("pin-placed"));
     },
-    [refreshMapVisuals, t],
+    [t],
   );
 
   useEffect(() => {
@@ -553,16 +527,6 @@ export function MinimartLocatorPanel() {
     return () => window.cancelAnimationFrame(id);
   }, [toolsOpen]);
 
-  // Place pin only changes chrome outside the Leaflet root; still refresh size.
-  useEffect(() => {
-    const map = mapInstance.current;
-    if (!map || !mapReady) return;
-    const id = window.requestAnimationFrame(() => {
-      refreshMapVisuals("place-mode");
-    });
-    return () => window.cancelAnimationFrame(id);
-  }, [placeMode, mapReady, refreshMapVisuals]);
-
   useEffect(() => {
     const map = mapInstance.current;
     if (!draft || !map) return;
@@ -570,11 +534,7 @@ export function MinimartLocatorPanel() {
     map.setView([draft.lat, draft.lng], Math.max(map.getZoom(), 14), {
       animate: false,
     });
-    const id = window.requestAnimationFrame(() => {
-      refreshMapVisuals("draft");
-    });
-    return () => window.cancelAnimationFrame(id);
-  }, [draft?.lat, draft?.lng, refreshMapVisuals]);
+  }, [draft?.lat, draft?.lng]);
 
   async function syncFromMinimart() {
     setSyncing(true);
@@ -898,9 +858,7 @@ export function MinimartLocatorPanel() {
       <div className={minimartPlaceModeChromeClass(placeMode)}>
         <div
           ref={mapRef}
-          className={`minimart-leaflet-map h-[min(55vh,22rem)] min-h-[16rem] w-full overflow-hidden rounded-[0.9rem] bg-[#1c1917] sm:h-[28rem] lg:h-[32rem] ${
-            placeMode ? "cursor-crosshair" : ""
-          }`}
+          className={minimartLeafletMapRootClass(placeMode)}
         />
       </div>
 

@@ -2,12 +2,14 @@
  * Leaflet options that keep the admin minimart basemap painted.
  *
  * Place pin used to blank the map because:
- * 1) tileLayer.redraw() cleared the pane mid-layout
- * 2) ring-inset / overflow on the Leaflet root shifted absolute tile panes
- * 3) smooth scroll + setView raced tile loading
+ * 1) tileLayer.redraw() / remove+add TileLayer cleared the pane
+ * 2) invalidateSize + setView on Place pin (chrome-only toggle)
+ * 3) overflow-hidden / rounded / ring on the Leaflet container node
+ * 4) Tailwind img { max-width: 100% } collapsing tiles after zoom (width 0)
+ * 5) smooth scroll + animated setView raced tile loading
  *
- * Rule: never put ring/transform/overflow toggles on the Leaflet container node.
- * Recover tiles by remounting the TileLayer, not redraw().
+ * Rule: never put overflow, radius, ring, or transform on the Leaflet root.
+ * Place pin must not call map methods. Clip/radius live on the outer wrapper.
  */
 
 export type MinimartMapRefreshReason =
@@ -22,16 +24,46 @@ export type MinimartMapRefreshReason =
 export function minimartMapRefreshShouldRedrawTiles(
   reason: MinimartMapRefreshReason,
 ): boolean {
-  // Remount path handles recovery; redraw() is the blanking bug.
   void reason;
   return false;
 }
 
-/** Place-mode chrome that is safe around Leaflet (not on the map root). */
+/** Removing the basemap layer blanks the pane; keep a single TileLayer. */
+export function minimartMapRefreshShouldRemountTiles(
+  reason: MinimartMapRefreshReason,
+): boolean {
+  void reason;
+  return false;
+}
+
+/** Extra setView while tiles exist blanks Esri; never nudge for chrome. */
+export function minimartMapRefreshShouldNudgeView(
+  reason: MinimartMapRefreshReason,
+): boolean {
+  void reason;
+  return false;
+}
+
+/** Place pin is a cursor + outer border. Do not touch the map instance. */
+export function minimartPlaceModeShouldRefreshMap(): boolean {
+  return false;
+}
+
+/** Clip and radius on the wrapper, never on the Leaflet root. */
 export function minimartPlaceModeChromeClass(placeMode: boolean): string {
   return placeMode
-    ? "rounded-2xl border border-primary"
-    : "rounded-2xl border border-card-border";
+    ? "overflow-hidden rounded-2xl border border-primary"
+    : "overflow-hidden rounded-2xl border border-card-border";
+}
+
+/** Leaflet init node: size + fill only. No overflow / rounded / ring. */
+export function minimartLeafletMapRootClass(placeMode: boolean): string {
+  return [
+    "minimart-leaflet-map h-[min(55vh,22rem)] min-h-[16rem] w-full bg-[#1c1917] sm:h-[28rem] lg:h-[32rem]",
+    placeMode ? "cursor-crosshair" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export function minimartLeafletMapOptions(
@@ -64,23 +96,9 @@ export function minimartTileLayerBehaviorOptions(): {
 } {
   return {
     opacity: 1,
-    // Load tiles during/after jumps (Place pin zooms to 14).
     updateWhenIdle: false,
     updateWhenZooming: true,
     keepBuffer: 6,
-    // Keep tiles above the dark container fill.
     className: "minimart-basemap-tiles",
   };
-}
-
-/** Reasons that should remount the basemap TileLayer after layout settles. */
-export function minimartMapRefreshShouldRemountTiles(
-  reason: MinimartMapRefreshReason,
-): boolean {
-  return (
-    reason === "place-mode" ||
-    reason === "pin-placed" ||
-    reason === "draft" ||
-    reason === "size"
-  );
 }
