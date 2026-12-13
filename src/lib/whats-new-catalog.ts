@@ -1719,6 +1719,38 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Скан на документ: при две дати една под друга (производство горе, Най-добър до / best before долу) се взима срокът на годност.",
     href: "/app/add-document",
   },
+  {
+    key: "2026-12-location-module-settings",
+    titleEn:
+      "Settings: turn Schedule, Tasks, and Temp. log on or off per location (owners and managers).",
+    titleBg:
+      "Настройки: включвайте График, Задачи и °C дневник по локация (собственици и мениджъри).",
+    href: "/app/settings",
+  },
+  {
+    key: "2026-12-home-hub-only",
+    titleEn:
+      "Home is always the icon hub. The classic list menu is gone for every account.",
+    titleBg:
+      "Началото е винаги с иконки. Старото списъчно меню вече го няма за всички акаунти.",
+    href: "/app",
+  },
+  {
+    key: "2026-12-home-settings-icon",
+    titleEn:
+      "Home: owners and managers get a Settings icon for per-location modules.",
+    titleBg:
+      "Начало: собственици и мениджъри имат икона Настройки за модулите по локация.",
+    href: "/app/settings",
+  },
+  {
+    key: "2026-12-settings-analytics-toggle",
+    titleEn:
+      "Settings: turn Statistics on or off per location (same as other modules).",
+    titleBg:
+      "Настройки: включвайте и изключвайте Статистика по локация (като другите модули).",
+    href: "/app/settings",
+  },
 ];
 
 

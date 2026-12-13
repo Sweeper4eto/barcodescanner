@@ -4,6 +4,7 @@ import {
   requireStoreManagerOrOwner,
 } from "@/lib/client-owner";
 import { isAccountOwner } from "@/lib/client-roles";
+import { db } from "@/lib/db";
 import { buildOwnerAnalyticsReport } from "@/lib/owner-analytics-query";
 import { apiT } from "@/i18n";
 
@@ -33,6 +34,16 @@ export async function GET(request: Request) {
         { status: 403 },
       );
     }
+    const store = await db.store.findUnique({
+      where: { id: storeId },
+      select: { moduleAnalytics: true },
+    });
+    if (store && store.moduleAnalytics === false) {
+      return NextResponse.json(
+        { error: apiT(request, "errors.entryNotFound") },
+        { status: 404 },
+      );
+    }
   } else if (!isAccountOwner(session.clientRole)) {
     if (managedStoreIds.length === 0) {
       return NextResponse.json(
@@ -42,6 +53,16 @@ export async function GET(request: Request) {
     }
     // Default to first managed store when no filter is provided.
     storeId = managedStoreIds[0];
+    const store = await db.store.findUnique({
+      where: { id: storeId },
+      select: { moduleAnalytics: true },
+    });
+    if (store && store.moduleAnalytics === false) {
+      return NextResponse.json(
+        { error: apiT(request, "errors.entryNotFound") },
+        { status: 404 },
+      );
+    }
   }
 
   try {

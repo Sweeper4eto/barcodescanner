@@ -152,12 +152,16 @@ async function resolveScheduleGate(storeId: string): Promise<{
   const store = await db.store.findUnique({
     where: { id: storeId },
     select: {
+      scheduleAccess: true,
       client: { select: { scheduleEnabled: true, scheduleAccess: true } },
     },
   });
   return {
     enabled: store?.client?.scheduleEnabled ?? true,
-    access: parseScheduleAccess(store?.client?.scheduleAccess),
+    // Prefer per-location setting; fall back to account field for older rows.
+    access: parseScheduleAccess(
+      store?.scheduleAccess ?? store?.client?.scheduleAccess,
+    ),
   };
 }
 

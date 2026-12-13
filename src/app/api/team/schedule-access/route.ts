@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireClientOwner } from "@/lib/client-owner";
+import {
+  listManagedStoreIds,
+  requireStoreManagerOrOwner,
+} from "@/lib/client-owner";
 import { db } from "@/lib/db";
 import { apiT } from "@/i18n";
 import {
@@ -8,10 +11,15 @@ import {
   parseScheduleAccess,
 } from "@/lib/schedule";
 
+/**
+ * Legacy Team schedule-access endpoint.
+ * Prefer PATCH /api/settings/modules with storeId. When storeId is omitted,
+ * updates the first managed store + account field.
+ */
 export async function GET(request: Request) {
   let session;
   try {
-    session = await requireClientOwner();
+    session = await requireStoreManagerOrOwner();
   } catch {
     return NextResponse.json(
       { error: apiT(request, "errors.forbidden") },
@@ -19,28 +27,56 @@ export async function GET(request: Request) {
     );
   }
 
+  const url = new URL(request.url);
+  const storeIdParam = url.searchParams.get("storeId")?.trim() ?? "";
+  const managedIds = await listManagedStoreIds(
+    session.userId,
+    session.clientId,
+    session.clientRole,
+  );
+  const storeId =
+    storeIdParam && managedIds.includes(storeIdParam)
+      ? storeIdParam
+      : managedIds[0];
+
   const client = await db.client.findUnique({
     where: { id: session.clientId },
     select: { scheduleEnabled: true, scheduleAccess: true },
   });
   const scheduleEnabled = client?.scheduleEnabled ?? true;
 
+  if (!storeId) {
+    return NextResponse.json({
+      scheduleEnabled,
+      scheduleAccess: scheduleEnabled
+        ? parseScheduleAccess(client?.scheduleAccess)
+        : "disabled",
+    });
+  }
+
+  const store = await db.store.findFirst({
+    where: { id: storeId, clientId: session.clientId },
+    select: { scheduleAccess: true },
+  });
+
   return NextResponse.json({
     scheduleEnabled,
     scheduleAccess: scheduleEnabled
-      ? parseScheduleAccess(client?.scheduleAccess)
+      ? parseScheduleAccess(store?.scheduleAccess ?? client?.scheduleAccess)
       : "disabled",
+    storeId,
   });
 }
 
 const bodySchema = z.object({
   scheduleAccess: z.enum(SCHEDULE_ACCESS_OPTIONS),
+  storeId: z.string().min(1).optional(),
 });
 
 export async function PATCH(request: Request) {
   let session;
   try {
-    session = await requireClientOwner();
+    session = await requireStoreManagerOrOwner();
   } catch {
     return NextResponse.json(
       { error: apiT(request, "errors.forbidden") },
@@ -67,6 +103,23 @@ export async function PATCH(request: Request) {
     );
   }
 
+  const managedIds = await listManagedStoreIds(
+    session.userId,
+    session.clientId,
+    session.clientRole,
+  );
+  const storeId =
+    parsed.data.storeId && managedIds.includes(parsed.data.storeId)
+      ? parsed.data.storeId
+      : managedIds[0];
+
+  if (storeId) {
+    await db.store.update({
+      where: { id: storeId },
+      data: { scheduleAccess: parsed.data.scheduleAccess },
+    });
+  }
+
   const updated = await db.client.update({
     where: { id: session.clientId },
     data: { scheduleAccess: parsed.data.scheduleAccess },
@@ -76,5 +129,6 @@ export async function PATCH(request: Request) {
   return NextResponse.json({
     scheduleEnabled: updated.scheduleEnabled,
     scheduleAccess: parseScheduleAccess(updated.scheduleAccess),
+    storeId: storeId ?? null,
   });
 }

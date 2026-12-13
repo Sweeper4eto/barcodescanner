@@ -91,11 +91,6 @@ model Client {
    */
   scheduleEnabled    Boolean   @default(true)
   /**
-   * When true, all users on this account get the new home hub UI (and related
-   * layout). New accounts default on; admin can still switch an account off.
-   */
-  newUiEnabled       Boolean   @default(true)
-  /**
    * Staff schedule visibility for this account (only when scheduleEnabled):
    * disabled | private (owner only via Team) | public (everyone, home entry).
    */
@@ -149,6 +144,17 @@ model Store {
   active         Boolean          @default(true)
   /** Monthly fee for this location (€). Client total = sum of active location fees. */
   monthlyFee     Float            @default(20)
+  /**
+   * Per-location staff schedule visibility (only when Client.scheduleEnabled):
+   * disabled | private (owner/manager) | public (everyone, home entry).
+   */
+  scheduleAccess String           @default("private")
+  /** When false, checklists hub/API are off for this location. */
+  moduleChecklists Boolean        @default(true)
+  /** When false, temperature hub/API are off for this location. */
+  moduleTemperature Boolean       @default(true)
+  /** When false, statistics hub/API are off for this location. */
+  moduleAnalytics Boolean         @default(true)
   userLinks      UserStore[]
   inventory      InventoryEntry[]
   buyList        BuyListEntry[]

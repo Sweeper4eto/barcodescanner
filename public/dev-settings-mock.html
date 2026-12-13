@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="bg">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Modules settings mock · Expire365</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #09090b;
+        --fg: #fafafa;
+        --muted: #a1a1aa;
+        --border: #3f3f46;
+        --primary: #34d399;
+        --selected: rgb(16 185 129 / 0.18);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: #000;
+        color: var(--fg);
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+          sans-serif;
+      }
+      .shell {
+        max-width: 28rem;
+        margin: 0 auto;
+        min-height: 100vh;
+        background: var(--bg);
+        position: relative;
+        padding: 1rem 0.75rem 2rem;
+        overflow: hidden;
+      }
+      .glow {
+        pointer-events: none;
+        position: absolute;
+        inset: 0 0 auto;
+        height: 10rem;
+        background: radial-gradient(
+          ellipse at 70% 0%,
+          rgb(52 211 153 / 0.14),
+          transparent 55%
+        );
+      }
+      .top {
+        position: relative;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0 0.5rem;
+        margin-bottom: 0.65rem;
+      }
+      .top h1 {
+        margin: 0;
+        font-size: 1.5rem;
+        font-weight: 600;
+      }
+      .top p {
+        margin: 0.3rem 0 0;
+        font-size: 0.8rem;
+        color: var(--muted);
+        line-height: 1.35;
+      }
+      .lang {
+        display: flex;
+        gap: 0.35rem;
+        flex-shrink: 0;
+      }
+      .lang button {
+        border: 1px solid var(--border);
+        background: transparent;
+        color: var(--fg);
+        border-radius: 0.75rem;
+        padding: 0.4rem 0.65rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .lang button.active {
+        border-color: var(--primary);
+        color: var(--primary);
+        background: var(--selected);
+      }
+      .section {
+        position: relative;
+        padding: 0 0.25rem;
+        margin-bottom: 0.85rem;
+      }
+      .list {
+        border: 1px solid var(--border);
+        border-radius: 1rem;
+        overflow: hidden;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.85rem 0.95rem;
+        border-bottom: 1px solid var(--border);
+      }
+      .row:last-child {
+        border-bottom: 0;
+      }
+      .tri-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.3rem;
+        flex-shrink: 0;
+      }
+      .tri-cap {
+        font-size: 0.65rem;
+        font-weight: 600;
+        color: var(--muted);
+        text-align: center;
+        line-height: 1.2;
+        max-width: 4.5rem;
+        white-space: nowrap;
+      }
+      .tri-wrap[data-pos="1"] .tri-cap,
+      .tri-wrap[data-pos="2"] .tri-cap {
+        color: var(--primary);
+      }
+      .label {
+        font-size: 0.875rem;
+        font-weight: 600;
+      }
+      .hint {
+        margin-top: 0.15rem;
+        font-size: 0.75rem;
+        color: var(--muted);
+        line-height: 1.35;
+      }
+      .row.disabled {
+        opacity: 0.42;
+        pointer-events: none;
+      }
+      .row.disabled .toggle {
+        cursor: not-allowed;
+      }
+      .toggle {
+        position: relative;
+        width: 2.5rem;
+        height: 1.5rem;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: transparent;
+        flex-shrink: 0;
+        cursor: pointer;
+        padding: 0;
+      }
+      .toggle.on {
+        border-color: var(--primary);
+        background: var(--selected);
+      }
+      .toggle span {
+        position: absolute;
+        top: 0.125rem;
+        left: 0.125rem;
+        width: 1.15rem;
+        height: 1.15rem;
+        border-radius: 999px;
+        background: #fff;
+        transition: transform 0.15s ease;
+      }
+      .toggle.on span {
+        transform: translateX(1rem);
+      }
+      /* 3-state: same height as toggle, a bit wider */
+      .tri {
+        position: relative;
+        width: 3.75rem;
+        height: 1.5rem;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: transparent;
+        padding: 0;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+      .tri .knob {
+        position: absolute;
+        top: 0.125rem;
+        left: 0.125rem;
+        width: 1.15rem;
+        height: 1.15rem;
+        border-radius: 999px;
+        background: #fff;
+        transition: left 0.18s ease;
+        pointer-events: none;
+      }
+      .tri[data-pos="0"] .knob {
+        left: 0.125rem;
+      }
+      .tri[data-pos="1"],
+      .tri[data-pos="2"] {
+        border-color: var(--primary);
+        background: var(--selected);
+      }
+      .tri[data-pos="1"] .knob {
+        left: calc(50% - 0.575rem);
+      }
+      .tri[data-pos="2"] .knob {
+        left: calc(100% - 1.275rem);
+      }
+      .note {
+        margin: 0.85rem 0.5rem 0;
+        font-size: 0.75rem;
+        color: var(--muted);
+        line-height: 1.4;
+      }
+      .mock-tag {
+        margin: 0 0.5rem 0.75rem;
+        font-size: 0.7rem;
+        color: var(--muted);
+      }
+      .home-preview {
+        position: relative;
+        margin: 0.85rem 0.25rem 0;
+        border: 1px dashed var(--border);
+        border-radius: 1rem;
+        padding: 0.75rem 0.85rem;
+      }
+      .home-preview .title {
+        font-size: 0.7rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 0.55rem;
+      }
+      .icons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.55rem;
+        align-items: flex-start;
+      }
+      .icon {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.25rem;
+        width: 2.85rem;
+        color: #fff;
+      }
+      .icon.gone {
+        display: none;
+      }
+      .icon .tile {
+        display: grid;
+        place-items: center;
+        width: 2.55rem;
+        height: 2.55rem;
+        border-radius: 0.85rem;
+        border: 1px solid rgb(255 255 255 / 0.14);
+        background: linear-gradient(
+          160deg,
+          rgb(52 211 153 / 0.22),
+          rgb(24 24 27 / 0.95) 55%
+        );
+        color: #fff;
+      }
+      .icon.owner-only .tile {
+        border-color: rgb(52 211 153 / 0.55);
+      }
+      .icon svg {
+        width: 1.2rem;
+        height: 1.2rem;
+      }
+      .icon .who {
+        font-size: 0.58rem;
+        font-weight: 600;
+        color: var(--muted);
+        text-align: center;
+        line-height: 1.15;
+        max-width: 3.2rem;
+      }
+      .icon.owner-only .who {
+        color: var(--primary);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <div class="glow"></div>
+      <div class="top">
+        <div>
+          <h1 data-i="title">Настройки</h1>
+          <p data-i="scope">Настройките важат само за избраната локация</p>
+        </div>
+        <div class="lang">
+          <button type="button" class="active" data-lang="bg">BG</button>
+          <button type="button" data-lang="en">EN</button>
+        </div>
+      </div>
+
+      <p class="mock-tag" data-i="mockTag">Тестов дизайн · не е live</p>
+
+      <div class="section">
+        <div class="list">
+          <div class="row">
+            <div style="min-width: 0">
+              <div class="label" data-i="modSchedule">График</div>
+            </div>
+            <div class="tri-wrap" id="scheduleWrap" data-pos="1">
+              <button
+                type="button"
+                class="tri"
+                id="scheduleTri"
+                data-pos="1"
+                role="slider"
+                aria-valuemin="0"
+                aria-valuemax="2"
+                aria-valuenow="1"
+                aria-label="График"
+              >
+                <span class="knob" aria-hidden="true"></span>
+              </button>
+              <div class="tri-cap" id="scheduleCap">Само аз</div>
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <div class="label" data-i="modChecklists">Чеклисти</div>
+              <div class="hint" data-i="modChecklistsHint">
+                Ежедневни и седмични задачи
+              </div>
+            </div>
+            <button
+              type="button"
+              class="toggle on"
+              data-mod="checklists"
+              aria-pressed="true"
+            >
+              <span></span>
+            </button>
+          </div>
+          <div class="row">
+            <div>
+              <div class="label" data-i="modTemp">Температурен дневник</div>
+              <div class="hint" data-i="modTempHint">
+                °C за хладилници и фризери
+              </div>
+            </div>
+            <button
+              type="button"
+              class="toggle on"
+              data-mod="temp"
+              aria-pressed="true"
+            >
+              <span></span>
+            </button>
+          </div>
+          <div class="row disabled" aria-disabled="true">
+            <div>
+              <div class="label" data-i="modIncoming">Входящ контрол</div>
+              <div class="hint" data-i="modIncomingHint">Още не е наличен</div>
+            </div>
+            <button
+              type="button"
+              class="toggle"
+              data-mod="incoming"
+              aria-pressed="false"
+              disabled
+            >
+              <span></span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="home-preview">
+        <div class="title" data-i="previewTitle">Активни</div>
+        <div class="icons" id="homeIcons">
+          <div class="icon owner-only" data-icon="schedule">
+            <div class="tile" aria-hidden="true">
+              <!-- HubScheduleIcon (mini) -->
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3.4" y="5.2" width="17.2" height="15.2" rx="2.2" />
+                <path d="M3.4 10.2h17.2" />
+                <path d="M8 3.4v3.6M16 3.4v3.6" />
+                <path d="M7.6 14.1h2.2M11 14.1h2.2M14.4 14.1h2.2" />
+                <path d="M7.6 17.1h2.2M11 17.1h2.2" />
+              </svg>
+            </div>
+            <span class="who" data-i="whoOwners">owner</span>
+          </div>
+          <div class="icon" data-icon="checklists">
+            <div class="tile" aria-hidden="true">
+              <!-- HubChecklistsIcon (mini) -->
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9.2 6.6h10" />
+                <path d="M9.2 12h10" />
+                <path d="M9.2 17.4h10" />
+                <path d="m3.8 6.6 1.35 1.35 2.5-2.7" />
+                <path d="m3.8 12 1.35 1.35 2.5-2.7" />
+                <path d="m3.8 17.4 1.35 1.35 2.5-2.7" />
+              </svg>
+            </div>
+            <span class="who" data-i="whoAll">всички</span>
+          </div>
+          <div class="icon" data-icon="temp">
+            <div class="tile" aria-hidden="true">
+              <!-- HubTemperatureIcon (mini) -->
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6.6 4.6v9.2" stroke-width="1.35" />
+                <path d="M2 9.2h9.2" stroke-width="1.35" />
+                <path d="m3.4 6 6.4 6.4" stroke-width="1.35" />
+                <path d="m9.8 6-6.4 6.4" stroke-width="1.35" />
+                <path d="M14.2 14.2V4.5a2.4 2.4 0 0 1 4.8 0v9.7a3.6 3.6 0 1 1-4.8 0Z" />
+                <path d="M16.6 15.2V6.3" />
+                <circle cx="16.6" cy="17.2" r="1.45" fill="currentColor" stroke="none" />
+              </svg>
+            </div>
+            <span class="who" data-i="whoAll">всички</span>
+          </div>
+          <div class="icon gone" data-icon="incoming">
+            <div class="tile" aria-hidden="true">
+              <!-- Incoming placeholder -->
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 7.5h16v11.2H4z" />
+                <path d="M4 10.2h16" />
+                <path d="M12 3.4v6.2" />
+                <path d="m9.2 7.2 2.8 2.4 2.8-2.4" />
+              </svg>
+            </div>
+            <span class="who" data-i="whoAll">всички</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const copy = {
+        bg: {
+          title: "Настройки",
+          scope: "Настройките важат само за избраната локация",
+          mockTag: "Тестов дизайн · не е live",
+          modTemp: "Температурен дневник",
+          modTempHint: "°C за хладилници и фризери",
+          modIncoming: "Входящ контрол",
+          modIncomingHint: "Още не е наличен",
+          modChecklists: "Чеклисти",
+          modChecklistsHint: "Ежедневни и седмични задачи",
+          modSchedule: "График",
+          schedOff: "Изкл.",
+          schedPrivate: "Само аз",
+          schedPublic: "Всички",
+          schedHintOff: "Няма икона на home",
+          schedHintPrivate: "Икона само за собственик / мениджър",
+          schedHintPublic: "Икона за целия екип на локацията",
+          previewTitle: "Активни",
+          whoAll: "всички",
+          whoOwners: "owner",
+        },
+        en: {
+          title: "Settings",
+          scope: "Settings apply only to the selected location",
+          mockTag: "Test design · not live",
+          modTemp: "Temperature log",
+          modTempHint: "°C for fridges and freezers",
+          modIncoming: "Incoming control",
+          modIncomingHint: "Not available yet",
+          modChecklists: "Checklists",
+          modChecklistsHint: "Daily and weekly tasks",
+          modSchedule: "Schedule",
+          schedOff: "Off",
+          schedPrivate: "Private",
+          schedPublic: "Everyone",
+          schedHintOff: "No icon on home",
+          schedHintPrivate: "Icon for owner / manager only",
+          schedHintPublic: "Icon for the whole location team",
+          previewTitle: "Active",
+          whoAll: "everyone",
+          whoOwners: "owner",
+        },
+      };
+
+      let lang = "bg";
+      let schedule = "private";
+      const scheduleOrder = ["disabled", "private", "public"];
+      const mods = { temp: true, incoming: false, checklists: true };
+
+      function t() {
+        return copy[lang];
+      }
+
+      function applyCopy() {
+        const c = t();
+        document.querySelectorAll("[data-i]").forEach((el) => {
+          const key = el.getAttribute("data-i");
+          if (c[key] != null) el.textContent = c[key];
+        });
+        updateScheduleHint();
+        refreshHome();
+      }
+
+      function updateScheduleHint() {
+        const c = t();
+        const cap =
+          schedule === "disabled"
+            ? c.schedOff
+            : schedule === "private"
+              ? c.schedPrivate
+              : c.schedPublic;
+        document.getElementById("scheduleCap").textContent = cap;
+        const pos = scheduleOrder.indexOf(schedule);
+        const triEl = document.getElementById("scheduleTri");
+        const wrap = document.getElementById("scheduleWrap");
+        triEl.dataset.pos = String(pos);
+        wrap.dataset.pos = String(pos);
+        triEl.setAttribute("aria-valuenow", String(pos));
+        triEl.setAttribute("aria-valuetext", cap);
+      }
+
+      function refreshHome() {
+        const c = t();
+        const map = {
+          temp: mods.temp,
+          incoming: mods.incoming,
+          checklists: mods.checklists,
+        };
+        Object.entries(map).forEach(([id, on]) => {
+          const el = document.querySelector(`[data-icon="${id}"]`);
+          if (!el) return;
+          el.classList.toggle("gone", !on);
+          el.classList.remove("owner-only");
+          const who = el.querySelector(".who");
+          if (who) who.textContent = c.whoAll;
+        });
+        const sched = document.querySelector('[data-icon="schedule"]');
+        if (sched) {
+          sched.classList.toggle("gone", schedule === "disabled");
+          sched.classList.toggle("owner-only", schedule === "private");
+          const who = sched.querySelector(".who");
+          if (who) {
+            who.textContent =
+              schedule === "public" ? c.whoAll : c.whoOwners;
+          }
+        }
+      }
+
+      document.querySelectorAll(".lang button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          lang = btn.dataset.lang;
+          document
+            .querySelectorAll(".lang button")
+            .forEach((b) => b.classList.toggle("active", b === btn));
+          applyCopy();
+        });
+      });
+
+      document.querySelectorAll(".toggle[data-mod]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (btn.disabled || btn.dataset.mod === "incoming") return;
+          const id = btn.dataset.mod;
+          const on = !btn.classList.contains("on");
+          btn.classList.toggle("on", on);
+          btn.setAttribute("aria-pressed", on ? "true" : "false");
+          mods[id] = on;
+          refreshHome();
+        });
+      });
+
+      const tri = document.getElementById("scheduleTri");
+      function setSchedulePos(pos) {
+        const next = Math.max(0, Math.min(2, pos));
+        schedule = scheduleOrder[next];
+        updateScheduleHint();
+        refreshHome();
+      }
+      tri.addEventListener("click", () => {
+        const cur = scheduleOrder.indexOf(schedule);
+        setSchedulePos((cur + 1) % 3);
+      });
+      applyCopy();
+    </script>
+  </body>
+</html>

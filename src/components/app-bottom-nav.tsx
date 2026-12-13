@@ -112,7 +112,7 @@ export function AppBottomNav() {
   const pathname = usePathname();
   const router = useRouter();
   const { t } = useT();
-  const { homeUser, user, newUiEnabled } = useAppSession();
+  const { homeUser, user } = useAppSession();
   const paymentLocked = Boolean(user?.paymentLocked);
   const { storeId, ready: storeReady } = useAppStoreId();
   const { blocked, requestNavigate } = useNavigationLeaveRequest();
@@ -199,7 +199,7 @@ export function AppBottomNav() {
     requestTabReselect(tabId);
   }
 
-  if (paymentLocked || !shouldShowAppBottomNav(pathname, { newUiEnabled })) {
+  if (paymentLocked || !shouldShowAppBottomNav(pathname)) {
     return null;
   }
 

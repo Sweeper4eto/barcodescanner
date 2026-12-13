@@ -62,6 +62,10 @@ async function seedScheduleTeam(access: "private" | "public" | "disabled" = "pub
     data: { scheduleAccess: access, scheduleEnabled: true },
   });
   const store = client.stores[0]!;
+  await db.store.update({
+    where: { id: store.id },
+    data: { scheduleAccess: access },
+  });
   const owner = await seedUserWithAccess(db, client.id, store.id, "sched_owner");
   await db.user.update({
     where: { id: owner.id },

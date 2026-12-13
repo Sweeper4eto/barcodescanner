@@ -16,9 +16,11 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 
 ## Build next (todo — important only)
 
+- [x] **Location module settings** — `/app/settings` per store: schedule 3-state, checklists/temp toggles; incoming disabled; Team links here
 - [x] **Checklist multi comment photos** — Add photo stays below; up to 5 per task
 - [x] **Home icon hub (gradient)** — local only for now; long-press rearrange, free 9 slots/page, drop=save
-- [x] **Per-account new UI switch** — Admin → account toggle; new regs default ON; classic still available off
+- [x] **Home hub only** — removed `newUiEnabled` / classic home; hub is always on
+- [x] **Per-account new UI switch** — removed (hub only)
 - [x] **App UI token unify** — buttons/toggles/spinners/header glow/paddings across `/app/*`
 - [x] **Tablet wider layout** — `appContentMaxW` (`md:max-w-2xl` / `lg:max-w-3xl`) on shell, nav, sheets
 - [ ] **2.** Bluetooth barcode scanner

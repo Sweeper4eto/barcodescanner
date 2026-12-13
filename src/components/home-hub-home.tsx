@@ -16,6 +16,11 @@ import { TEMPERATURE_FEATURE_ENABLED } from "@/lib/temperature";
 import { appContentMaxW } from "@/lib/app-ui";
 import type { HomeLauncherAvailability } from "@/lib/home-launcher";
 import { getStoredStoreId, setStoredStoreId, clearStoredStoreId } from "@/lib/store-selection";
+import {
+  isScheduleVisibleOnHome,
+  type StoreModuleSettings,
+} from "@/lib/store-modules";
+import type { ScheduleAccess } from "@/lib/schedule";
 
 type Store = { id: string; name: string; active: boolean };
 
@@ -50,10 +55,16 @@ export function HomeHubHome() {
   const [isAccountOwner, setIsAccountOwner] = useState(false);
   const [billingEnabled, setBillingEnabled] = useState(false);
   const [billingReady, setBillingReady] = useState(false);
-  const [schedulePublic, setSchedulePublic] = useState(false);
   const [bootstrapped, setBootstrapped] = useState(false);
   const [sessionMissing, setSessionMissing] = useState(false);
   const [whatsNewSettled, setWhatsNewSettled] = useState(false);
+  const [modules, setModules] = useState<{
+    scheduleEnabled: boolean;
+    scheduleAccess: ScheduleAccess;
+    checklists: boolean;
+    temperature: boolean;
+    analytics: boolean;
+  } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -97,7 +108,6 @@ export function HomeHubHome() {
         accountOwner || data.user.clientRole === "STORE_MANAGER";
       setIsOwner(managerLike);
       setIsAccountOwner(accountOwner);
-      setSchedulePublic(data.user.scheduleAccess === "public");
       setBillingEnabled(false);
       // Wait for billing before mounting the hub so reconcile does not
       // briefly drop Плащания and rewrite localStorage over the user’s layout.
@@ -155,18 +165,64 @@ export function HomeHubHome() {
   const greetingTemplate = t("app.greeting", { username: "\u0000" });
   const [greetingBefore, greetingAfter = ""] = greetingTemplate.split("\u0000");
 
+  useEffect(() => {
+    if (!storeId) {
+      setModules(null);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/settings/modules?storeId=${encodeURIComponent(storeId)}`,
+          { credentials: "same-origin", cache: "no-store" },
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as StoreModuleSettings & {
+          scheduleEnabled?: boolean;
+        };
+        if (cancelled) return;
+        setModules({
+          scheduleEnabled: data.scheduleEnabled !== false,
+          scheduleAccess: data.scheduleAccess,
+          checklists: data.checklists,
+          temperature: data.temperature,
+          analytics: data.analytics !== false,
+        });
+      } catch {
+        /* hub still works with defaults off until retry */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [storeId]);
+
   const availability = useMemo<HomeLauncherAvailability>(() => {
     const retail = homeUser === false && stores.length > 0;
+    const scheduleOn = isScheduleVisibleOnHome({
+      scheduleEnabled: modules?.scheduleEnabled ?? true,
+      scheduleAccess: modules?.scheduleAccess ?? "private",
+      canManage: isOwner,
+    });
     return {
-      schedule: schedulePublic && stores.length > 0,
+      schedule: scheduleOn && stores.length > 0,
       team: isOwner && stores.length > 0,
       billing: isAccountOwner && billingEnabled,
-      analytics: isOwner && stores.length > 0,
-      checklists: retail && CHECKLISTS_FEATURE_ENABLED,
-      temperature: retail && TEMPERATURE_FEATURE_ENABLED,
+      analytics:
+        isOwner && stores.length > 0 && (modules?.analytics ?? true),
+      checklists:
+        retail &&
+        CHECKLISTS_FEATURE_ENABLED &&
+        (modules?.checklists ?? true),
+      temperature:
+        retail &&
+        TEMPERATURE_FEATURE_ENABLED &&
+        (modules?.temperature ?? true),
+      settings: isOwner && stores.length > 0 && retail,
     };
   }, [
-    schedulePublic,
+    modules,
     stores.length,
     isOwner,
     isAccountOwner,

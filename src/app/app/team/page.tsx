@@ -20,10 +20,7 @@ import {
   appListInset,
   appPageShell,
 } from "@/lib/app-ui";
-import {
-  formatDurationMinutes,
-  type ScheduleAccess,
-} from "@/lib/schedule";
+import { formatDurationMinutes } from "@/lib/schedule";
 
 type Store = { id: string; name: string; active: boolean };
 type TeamUser = {
@@ -95,48 +92,23 @@ function ChevronIcon({ className = "size-4" }: { className?: string }) {
   );
 }
 
-function ScheduleAccessControl({
-  value,
-  disabled,
-  onChange,
-  labels,
-  ariaLabel,
-}: {
-  value: ScheduleAccess;
-  disabled?: boolean;
-  onChange: (next: ScheduleAccess) => void;
-  labels: { disabled: string; private: string; public: string };
-  ariaLabel: string;
-}) {
-  const order = ["disabled", "private", "public"] as const;
-
+function ActivityLogIcon({ className = "size-4" }: { className?: string }) {
   return (
-    <div
-      role="radiogroup"
-      aria-label={ariaLabel}
-      className="inline-flex shrink-0 rounded-lg border border-card-border p-0.5"
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
     >
-      {order.map((mode) => {
-        const active = mode === value;
-        return (
-          <button
-            key={mode}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            disabled={disabled}
-            onClick={() => onChange(mode)}
-            className={`rounded-md px-2 py-1 text-[0.65rem] font-semibold transition-colors ${
-              active
-                ? "bg-selected text-primary"
-                : "bg-transparent text-muted hover:text-foreground"
-            }`}
-          >
-            {labels[mode]}
-          </button>
-        );
-      })}
-    </div>
+      <path d="M8 6h12M8 12h12M8 18h8" />
+      <circle cx="4" cy="6" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="4" cy="12" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="4" cy="18" r="1.1" fill="currentColor" stroke="none" />
+    </svg>
   );
 }
 
@@ -238,10 +210,6 @@ export default function TeamPage() {
   const [deleteTarget, setDeleteTarget] = useState<TeamUser | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [editingHoursMin, setEditingHoursMin] = useState(0);
-  const [scheduleEnabled, setScheduleEnabled] = useState(false);
-  const [scheduleAccess, setScheduleAccess] =
-    useState<ScheduleAccess>("private");
-  const [scheduleSaving, setScheduleSaving] = useState(false);
   const [canRemoveExpiry, setCanRemoveExpiry] = useState(true);
 
   const activeStores = useMemo(
@@ -262,10 +230,9 @@ export default function TeamPage() {
     setLoading(true);
     setError("");
     try {
-      const [meResponse, response, accessRes] = await Promise.all([
+      const [meResponse, response] = await Promise.all([
         fetch("/api/auth/me"),
         fetch("/api/team/users"),
-        fetch("/api/team/schedule-access"),
       ]);
       const meData = await meResponse.json().catch(() => null);
       if (meData?.user?.id) setCurrentUserId(meData.user.id);
@@ -292,7 +259,6 @@ export default function TeamPage() {
         }
         setUsers([]);
         setStores([]);
-        setScheduleEnabled(false);
         return;
       }
       setUsers(
@@ -304,50 +270,14 @@ export default function TeamPage() {
         ),
       );
       setStores(data.stores ?? []);
-
-      const accessData = await accessRes.json().catch(() => null);
-      if (accessRes.ok) {
-        setScheduleEnabled(Boolean(accessData?.scheduleEnabled));
-        if (accessData?.scheduleAccess) {
-          setScheduleAccess(accessData.scheduleAccess as ScheduleAccess);
-        }
-      } else {
-        setScheduleEnabled(false);
-      }
     } catch {
       setError(t("team.loadFailed"));
       setUsers([]);
       setStores([]);
-      setScheduleEnabled(false);
     } finally {
       setLoading(false);
     }
   }, [t]);
-
-  async function setScheduleAccessMode(next: ScheduleAccess) {
-    if (next === scheduleAccess || scheduleSaving) return;
-    setScheduleSaving(true);
-    setError("");
-    try {
-      const response = await fetch("/api/team/schedule-access", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ scheduleAccess: next }),
-      });
-      const data = await response.json().catch(() => null);
-      if (!response.ok) {
-        setError(data?.error ?? t("team.scheduleAccessFailed"));
-        return;
-      }
-      setScheduleAccess(
-        (data?.scheduleAccess as ScheduleAccess) ?? next,
-      );
-    } catch {
-      setError(t("team.scheduleAccessFailed"));
-    } finally {
-      setScheduleSaving(false);
-    }
-  }
 
   useEffect(() => {
     void load();
@@ -558,8 +488,8 @@ export default function TeamPage() {
     editingUser &&
     editingUser.id !== currentUserId;
 
-  const settingsRowClass =
-    "flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm font-semibold text-primary transition-colors hover:bg-white/[0.03]";
+  const activityRowClass =
+    "flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm font-semibold text-foreground transition-colors hover:bg-white/[0.03]";
 
   return (
     <div className={`relative ${appPageShell} overflow-x-visible ${appChromeInset} pb-8 pt-1`}>
@@ -722,55 +652,15 @@ export default function TeamPage() {
       {!sheetOpen && !loading ? (
         <section className={`relative z-0 mb-4 space-y-3 ${appListInset}`}>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">
-            {t("team.settings")}
+            {t("team.activityLog")}
           </p>
           <div className="overflow-hidden rounded-xl border border-card-border bg-transparent">
-            {scheduleEnabled && actorClientRole === "OWNER" ? (
-              <>
-                <div className="flex items-center justify-between gap-3 px-3 py-2.5">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground">
-                      {t("app.schedule")}
-                    </p>
-                    <p className="mt-0.5 truncate text-xs text-muted">
-                      {scheduleAccess === "disabled"
-                        ? t("team.scheduleDisabledHint")
-                        : scheduleAccess === "private"
-                          ? t("team.schedulePrivateHint")
-                          : t("team.schedulePublicHint")}
-                    </p>
-                  </div>
-                  <ScheduleAccessControl
-                    value={scheduleAccess}
-                    disabled={scheduleSaving}
-                    onChange={(next) => void setScheduleAccessMode(next)}
-                    ariaLabel={t("app.schedule")}
-                    labels={{
-                      disabled: t("team.scheduleDisabled"),
-                      private: t("team.schedulePrivate"),
-                      public: t("team.schedulePublic"),
-                    }}
-                  />
-                </div>
-                {scheduleAccess !== "disabled" ? (
-                  <Link
-                    href="/app/schedule"
-                    className={`${settingsRowClass} border-t border-card-border`}
-                  >
-                    <span>{t("team.openSchedule")}</span>
-                    <ChevronIcon className="size-3.5 shrink-0 text-primary" />
-                  </Link>
-                ) : null}
-              </>
-            ) : null}
-            <Link
-              href="/app/team/activity"
-              className={`${settingsRowClass}${
-                scheduleEnabled ? " border-t border-card-border" : ""
-              }`}
-            >
-              <span>{t("team.activityLog")}</span>
-              <ChevronIcon className="size-3.5 shrink-0 text-primary" />
+            <Link href="/app/team/activity" className={activityRowClass}>
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-card-border text-primary">
+                <ActivityLogIcon className="size-4" />
+              </span>
+              <span className="min-w-0 flex-1">{t("team.activityLog")}</span>
+              <ChevronIcon className="size-3.5 shrink-0 text-muted" />
             </Link>
           </div>
 

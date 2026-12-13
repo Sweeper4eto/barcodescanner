@@ -62,6 +62,7 @@ export function goBackOrApp(fallback = "/app") {
 export const HUB_FLOW_ROOT_PATHS = [
   "/app/expiry", // Годност → starts at expiry list
   "/app/team", // Екип
+  "/app/settings", // Настройки (modules)
   "/app/settings/notifications", // Известия
   "/app/contact", // Поддръжка
   "/app/analytics", // Анализ (owners)
@@ -131,16 +132,10 @@ export function goHeaderBack(pathname: string, storeId?: string | null) {
 }
 
 /**
- * Bottom tabs visibility.
- * - Classic UI: always show (Expiry / Add / Cart are the main entry points).
- * - New UI (hub): only inside the expiry work flow (list / scan / cart / document);
- *   home hub replaces tabs elsewhere. Document is part of Expiry, not a home tile.
+ * Bottom tabs: only inside the expiry work flow (list / scan / cart / document).
+ * Home hub replaces tabs elsewhere. Document is part of Expiry, not a home tile.
  */
-export function shouldShowAppBottomNav(
-  pathname: string,
-  options?: { newUiEnabled?: boolean },
-): boolean {
-  if (!options?.newUiEnabled) return true;
+export function shouldShowAppBottomNav(pathname: string): boolean {
   return (
     pathname.startsWith("/app/expiry") ||
     pathname.startsWith("/app/scan") ||

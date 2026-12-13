@@ -16,6 +16,7 @@ export const HOME_MODULE_IDS = [
   "journal",
   "checklists",
   "temperature",
+  "settings",
 ] as const;
 
 export type HomeModuleId = (typeof HOME_MODULE_IDS)[number];
@@ -39,6 +40,8 @@ export type HomeLauncherAvailability = {
   checklists: boolean;
   /** Retail locations only — temperature journal. */
   temperature: boolean;
+  /** Owner / store manager — per-location modules. */
+  settings: boolean;
 };
 
 export type HomeLauncherLayout = {
@@ -79,6 +82,8 @@ export const DEFAULT_HOME_SLOT_BY_MODULE: Partial<
   analytics: HOME_LAUNCHER_SLOTS_PER_PAGE,
   /** Page 2 slot 4 — retail temperature journal. */
   temperature: HOME_LAUNCHER_SLOTS_PER_PAGE + 3,
+  /** Page 1 slot 5 — settings for owners/managers. */
+  settings: 4,
 };
 
 /**
@@ -104,6 +109,7 @@ export function availableHomeModules(
   if (availability.analytics) modules.push("analytics");
   if (availability.checklists) modules.push("checklists");
   if (availability.temperature) modules.push("temperature");
+  if (availability.settings) modules.push("settings");
   modules.push("journal");
   return modules;
 }
@@ -198,6 +204,8 @@ export const HOME_OPTIONAL_MODULE_IDS = [
   "schedule",
   "team",
   "billing",
+  "settings",
+  "analytics",
 ] as const;
 
 /**

@@ -1,0 +1,443 @@
+"use client";
+
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { LoadingSpinnerPage } from "@/components/loading-spinner";
+import { MobilePageHeader } from "@/components/mobile-page-header";
+import { useT } from "@/components/i18n-provider";
+import { useAppStoreId } from "@/components/store-selection-provider";
+import {
+  HubAnalyticsIcon,
+  HubChecklistsIcon,
+  HubScheduleIcon,
+  HubTemperatureIcon,
+} from "@/components/home-hub-icons";
+import {
+  appListInset,
+  appPageShell,
+  appPageTopGlowClass,
+  appToggleKnobOff,
+  appToggleKnobOn,
+  appToggleTrackOff,
+  appToggleTrackOn,
+} from "@/lib/app-ui";
+import {
+  SCHEDULE_ACCESS_OPTIONS,
+  type ScheduleAccess,
+} from "@/lib/schedule";
+
+type ModulesState = {
+  scheduleEnabled: boolean;
+  scheduleAccess: ScheduleAccess;
+  checklists: boolean;
+  temperature: boolean;
+  analytics: boolean;
+  incoming: boolean;
+};
+
+const SCHEDULE_ORDER = SCHEDULE_ACCESS_OPTIONS;
+
+function Toggle({
+  on,
+  disabled,
+  onClick,
+  ariaLabel,
+}: {
+  on: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  ariaLabel: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={ariaLabel}
+      disabled={disabled}
+      onClick={onClick}
+      className={on ? appToggleTrackOn : appToggleTrackOff}
+    >
+      <span className={on ? appToggleKnobOn : appToggleKnobOff} />
+    </button>
+  );
+}
+
+function ScheduleTri({
+  value,
+  disabled,
+  onCycle,
+  cap,
+  ariaLabel,
+}: {
+  value: ScheduleAccess;
+  disabled?: boolean;
+  onCycle: () => void;
+  cap: string;
+  ariaLabel: string;
+}) {
+  const pos = SCHEDULE_ORDER.indexOf(value);
+  const left =
+    pos <= 0
+      ? "left-0.5"
+      : pos === 1
+        ? "left-[calc(50%-0.625rem)]"
+        : "left-[calc(100%-1.375rem)]";
+  const active = pos > 0;
+
+  return (
+    <div className="flex shrink-0 flex-col items-center gap-1">
+      <button
+        type="button"
+        role="slider"
+        aria-valuemin={0}
+        aria-valuemax={2}
+        aria-valuenow={Math.max(0, pos)}
+        aria-valuetext={cap}
+        aria-label={ariaLabel}
+        disabled={disabled}
+        onClick={onCycle}
+        className={`relative h-6 w-[3.75rem] rounded-full border p-0 ${
+          active
+            ? "border-primary bg-selected"
+            : "border-card-border bg-transparent"
+        } disabled:opacity-50`}
+      >
+        <span
+          aria-hidden
+          className={`absolute top-0.5 size-5 rounded-full bg-white transition-[left] duration-150 ${left}`}
+        />
+      </button>
+      <span
+        className={`max-w-[4.5rem] text-center text-[0.65rem] font-semibold leading-tight ${
+          active ? "text-primary" : "text-muted"
+        }`}
+      >
+        {cap}
+      </span>
+    </div>
+  );
+}
+
+function MiniIcon({
+  children,
+  who,
+  ownerOnly,
+}: {
+  children: ReactNode;
+  who: string;
+  ownerOnly?: boolean;
+}) {
+  return (
+    <div className="flex w-14 flex-col items-center gap-1.5">
+      <div
+        className={`flex size-12 items-center justify-center rounded-2xl border shadow-[0_6px_16px_rgb(0_0_0/0.45)] ${
+          ownerOnly ? "border-primary/55" : "border-white/14"
+        }`}
+        style={{
+          backgroundImage:
+            "linear-gradient(165deg, rgb(52 211 153 / 0.28) 0%, rgb(24 24 27 / 0.98) 55%, rgb(9 9 11) 100%)",
+        }}
+      >
+        {/* Reset .home-hub-glyph (50% of tile) so mini previews stay readable. */}
+        <span className="flex size-7 items-center justify-center text-primary [&_.home-hub-glyph]:!h-7 [&_.home-hub-glyph]:!w-7 [&_.home-hub-glyph]:!max-w-none">
+          {children}
+        </span>
+      </div>
+      <span
+        className={`max-w-[3.5rem] text-center text-[0.65rem] font-semibold leading-tight ${
+          ownerOnly ? "text-primary" : "text-foreground/80"
+        }`}
+      >
+        {who}
+      </span>
+    </div>
+  );
+}
+
+export default function SettingsPage() {
+  const { t } = useT();
+  const { storeId, ready: storeReady } = useAppStoreId();
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [forbidden, setForbidden] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [mods, setMods] = useState<ModulesState>({
+    scheduleEnabled: true,
+    scheduleAccess: "private",
+    checklists: true,
+    temperature: true,
+    analytics: true,
+    incoming: false,
+  });
+
+  const load = useCallback(async () => {
+    if (!storeReady) return;
+    if (!storeId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const meRes = await fetch("/api/auth/me", {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      const meData = await meRes.json().catch(() => null);
+      const role = meData?.user?.clientRole as string | undefined;
+      const canEdit = role === "OWNER" || role === "STORE_MANAGER";
+      if (!canEdit) {
+        setForbidden(true);
+        setLoading(false);
+        return;
+      }
+
+      const res = await fetch(
+        `/api/settings/modules?storeId=${encodeURIComponent(storeId)}`,
+        { credentials: "same-origin", cache: "no-store" },
+      );
+      if (res.status === 403) {
+        setForbidden(true);
+        setLoading(false);
+        return;
+      }
+      if (!res.ok) {
+        setError(t("settings.loadFailed"));
+        setLoading(false);
+        return;
+      }
+      const data = (await res.json()) as ModulesState & { homeUser?: boolean };
+      setMods({
+        scheduleEnabled: Boolean(data.scheduleEnabled),
+        scheduleAccess: data.scheduleAccess ?? "private",
+        checklists: Boolean(data.checklists),
+        temperature: Boolean(data.temperature),
+        analytics: data.analytics !== false,
+        incoming: false,
+      });
+      setForbidden(false);
+    } catch {
+      setError(t("settings.loadFailed"));
+    } finally {
+      setLoading(false);
+    }
+  }, [storeId, storeReady, t]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function patch(body: Record<string, unknown>) {
+    if (!storeId || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/settings/modules", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ storeId, ...body }),
+      });
+      if (res.status === 403) {
+        setForbidden(true);
+        return;
+      }
+      if (!res.ok) {
+        setError(t("settings.saveFailed"));
+        return;
+      }
+      const data = (await res.json()) as ModulesState;
+      setMods({
+        scheduleEnabled: Boolean(data.scheduleEnabled),
+        scheduleAccess: data.scheduleAccess ?? "private",
+        checklists: Boolean(data.checklists),
+        temperature: Boolean(data.temperature),
+        analytics: data.analytics !== false,
+        incoming: false,
+      });
+    } catch {
+      setError(t("settings.saveFailed"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function cycleSchedule() {
+    if (!mods.scheduleEnabled || saving) return;
+    const cur = SCHEDULE_ORDER.indexOf(mods.scheduleAccess);
+    const next = SCHEDULE_ORDER[(cur + 1) % SCHEDULE_ORDER.length]!;
+    void patch({ scheduleAccess: next });
+  }
+
+  const scheduleCap =
+    mods.scheduleAccess === "disabled"
+      ? t("settings.schedOff")
+      : mods.scheduleAccess === "private"
+        ? t("settings.schedPrivate")
+        : t("settings.schedPublic");
+
+  if (loading) {
+    return <LoadingSpinnerPage />;
+  }
+
+  return (
+    <div className={`relative ${appPageShell} px-3 pb-8 pt-1`}>
+      <div className={appPageTopGlowClass} />
+      <MobilePageHeader className="mb-2" />
+
+      <div className={`relative ${appListInset}`}>
+        <h1 className="text-2xl font-semibold text-foreground">
+          {t("settings.title")}
+        </h1>
+        <p className="mt-1 text-sm text-muted">{t("settings.scope")}</p>
+      </div>
+
+      {forbidden ? (
+        <p className={`relative mt-6 text-sm text-muted ${appListInset}`}>
+          {t("settings.managersOnly")}
+        </p>
+      ) : (
+        <>
+          {error ? (
+            <p className={`relative mt-3 text-sm text-danger ${appListInset}`}>
+              {error}
+            </p>
+          ) : null}
+
+          <div className={`relative mt-4 ${appListInset}`}>
+            <div className="overflow-hidden rounded-2xl border border-card-border">
+              <div className="flex items-start justify-between gap-3 border-b border-card-border px-3.5 py-3.5">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-foreground">
+                    {t("settings.modSchedule")}
+                  </p>
+                </div>
+                <ScheduleTri
+                  value={
+                    mods.scheduleEnabled ? mods.scheduleAccess : "disabled"
+                  }
+                  disabled={!mods.scheduleEnabled || saving}
+                  onCycle={cycleSchedule}
+                  cap={
+                    mods.scheduleEnabled
+                      ? scheduleCap
+                      : t("settings.schedOff")
+                  }
+                  ariaLabel={t("settings.modSchedule")}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-3 border-b border-card-border px-3.5 py-3.5">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-foreground">
+                    {t("settings.modAnalytics")}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {t("settings.modAnalyticsHint")}
+                  </p>
+                </div>
+                <Toggle
+                  on={mods.analytics}
+                  disabled={saving}
+                  ariaLabel={t("settings.modAnalytics")}
+                  onClick={() => void patch({ analytics: !mods.analytics })}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-3 border-b border-card-border px-3.5 py-3.5">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-foreground">
+                    {t("settings.modChecklists")}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {t("settings.modChecklistsHint")}
+                  </p>
+                </div>
+                <Toggle
+                  on={mods.checklists}
+                  disabled={saving}
+                  ariaLabel={t("settings.modChecklists")}
+                  onClick={() => void patch({ checklists: !mods.checklists })}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-3 border-b border-card-border px-3.5 py-3.5">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-foreground">
+                    {t("settings.modTemp")}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {t("settings.modTempHint")}
+                  </p>
+                </div>
+                <Toggle
+                  on={mods.temperature}
+                  disabled={saving}
+                  ariaLabel={t("settings.modTemp")}
+                  onClick={() =>
+                    void patch({ temperature: !mods.temperature })
+                  }
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-3 px-3.5 py-3.5 opacity-40 pointer-events-none">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-foreground">
+                    {t("settings.modIncoming")}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {t("settings.modIncomingHint")}
+                  </p>
+                </div>
+                <Toggle
+                  on={false}
+                  disabled
+                  ariaLabel={t("settings.modIncoming")}
+                  onClick={() => undefined}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div
+            className={`relative mt-4 rounded-2xl border border-dashed border-card-border px-3 py-3 ${appListInset}`}
+          >
+            <p className="mb-2.5 text-[0.7rem] font-semibold uppercase tracking-wide text-muted">
+              {t("settings.activeTitle")}
+            </p>
+            <div className="flex flex-wrap gap-2.5">
+              {mods.scheduleEnabled &&
+              mods.scheduleAccess !== "disabled" ? (
+                <MiniIcon
+                  who={
+                    mods.scheduleAccess === "public"
+                      ? t("settings.whoAll")
+                      : t("settings.whoOwners")
+                  }
+                  ownerOnly={mods.scheduleAccess === "private"}
+                >
+                  <HubScheduleIcon />
+                </MiniIcon>
+              ) : null}
+              {mods.analytics ? (
+                <MiniIcon who={t("settings.whoOwners")} ownerOnly>
+                  <HubAnalyticsIcon />
+                </MiniIcon>
+              ) : null}
+              {mods.checklists ? (
+                <MiniIcon who={t("settings.whoAll")}>
+                  <HubChecklistsIcon />
+                </MiniIcon>
+              ) : null}
+              {mods.temperature ? (
+                <MiniIcon who={t("settings.whoAll")}>
+                  <HubTemperatureIcon />
+                </MiniIcon>
+              ) : null}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

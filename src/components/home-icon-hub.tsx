@@ -17,6 +17,7 @@ import {
   HubExpiryIcon,
   HubJournalIcon,
   HubScheduleIcon,
+  HubSettingsIcon,
   HubSupportIcon,
   HubTeamIcon,
   HubTemperatureIcon,
@@ -125,6 +126,12 @@ function moduleDefs(storeQuery: string): Record<HomeModuleId, ModuleDef> {
       labelKey: "app.hubTemperature",
       href: () => `/app/temperature${storeQuery}`,
       icon: <HubTemperatureIcon />,
+    },
+    settings: {
+      id: "settings",
+      labelKey: "app.hubSettings",
+      href: () => `/app/settings`,
+      icon: <HubSettingsIcon />,
     },
   };
 }
