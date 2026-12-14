@@ -1716,6 +1716,8 @@ export const bg = {
     dateTo: "Дата до",
     timeFrom: "Час от",
     timeTo: "Час до",
+    expiresFrom: "Годност от",
+    expiresTo: "Годност до",
     clearFilters: "Изчисти филтрите",
     refresh: "Обнови",
     minimartLocatorTab: "Minimart локатор",

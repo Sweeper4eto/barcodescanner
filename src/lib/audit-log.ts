@@ -320,11 +320,46 @@ export type AuditLogQuery = {
   dateTo?: string;
   timeFrom?: string;
   timeTo?: string;
+  /**
+   * Product expiry calendar date in audit details (`expires YYYY-MM-DD`),
+   * not when the action occurred.
+   */
+  expiresFrom?: string;
+  expiresTo?: string;
   page?: number;
   pageSize?: number;
   /** Extra hard allowlist (e.g. owner activity). Intersected with filter events. */
   eventsAllowlist?: AuditEvent[];
 };
+
+/** Accept `YYYY-MM-DD` for expiry filters; reject anything else. */
+export function parseAuditExpiryYmd(value?: string | null): string | null {
+  const v = value?.trim() ?? "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  return v;
+}
+
+/**
+ * Match the first `expires YYYY-MM-DD` fragment in audit details
+ * (inventory add/remove/merge/update formats).
+ */
+export function buildAuditExpiryFilterSql(
+  expiresFrom?: string,
+  expiresTo?: string,
+): Prisma.Sql | null {
+  const from = parseAuditExpiryYmd(expiresFrom);
+  const to = parseAuditExpiryYmd(expiresTo);
+  if (!from && !to) return null;
+
+  const extracted = Prisma.sql`substr(a.details, instr(a.details, 'expires ') + 8, 10)`;
+  const parts: Prisma.Sql[] = [
+    Prisma.sql`instr(a.details, 'expires ') > 0`,
+    Prisma.sql`${extracted} GLOB ${"[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]"}`,
+  ];
+  if (from) parts.push(Prisma.sql`${extracted} >= ${from}`);
+  if (to) parts.push(Prisma.sql`${extracted} <= ${to}`);
+  return Prisma.join(parts, " AND ");
+}
 
 /** Match store name as written in audit details (`store "Name"`). */
 export function auditStoreDetailsNeedle(storeName: string): string {
@@ -497,6 +532,121 @@ export async function getAuditFilterOptions(opts?: {
   };
 }
 
+/**
+ * SQL filters for paged audit queries (free-text and/or product expiry).
+ * Free-text used to SELECT every matching id then `id IN (...)` — that OOM/bind
+ * fails on large prod DBs. Keep filters in SQL, LIMIT/OFFSET, hydrate one page.
+ */
+export function buildAuditSqlFilters(query: AuditLogQuery): Prisma.Sql {
+  const parts: Prisma.Sql[] = [];
+  const needle = normalizeSearchText(query.q ?? "");
+  if (needle) {
+    const pattern = sqlContainsPattern(needle);
+    parts.push(
+      Prisma.sql`(
+        ${sqlFoldColumn("a.username")} LIKE ${pattern}
+        OR ${sqlFoldColumn("a.event")} LIKE ${pattern}
+        OR ${sqlFoldColumn("a.details")} LIKE ${pattern}
+        OR ${sqlFoldColumn("a.payloadJson")} LIKE ${pattern}
+        OR ${sqlFoldColumn("a.ipAddress")} LIKE ${pattern}
+        OR ${sqlFoldColumn("a.deviceInfo")} LIKE ${pattern}
+      )`,
+    );
+  }
+
+  const filter = query.filter ?? "all";
+  let events = eventsForFilter(filter);
+  if (query.eventsAllowlist?.length) {
+    const allowed = new Set(query.eventsAllowlist);
+    events = events
+      ? events.filter((event) => allowed.has(event))
+      : [...query.eventsAllowlist];
+  }
+  if (events?.length) {
+    parts.push(
+      Prisma.sql`a.event IN (${Prisma.join(events.map((event) => Prisma.sql`${event}`))})`,
+    );
+  }
+
+  const storeId = query.storeId?.trim();
+  if (storeId) {
+    parts.push(Prisma.sql`a.storeId = ${storeId}`);
+  }
+
+  const username = query.username?.trim();
+  if (username) {
+    parts.push(Prisma.sql`a.username = ${username}`);
+  }
+
+  const ip = query.ip?.trim();
+  if (ip) {
+    parts.push(Prisma.sql`a.ipAddress LIKE ${`%${ip}%`}`);
+  }
+
+  if (query.dateFrom) {
+    const timeFrom = query.timeFrom ? parseAuditTime(query.timeFrom) : null;
+    const start = timeFrom
+      ? new Date(`${query.dateFrom.trim()}T${timeFrom}:00.000`)
+      : parseAuditDateBound(query.dateFrom, false);
+    if (start) parts.push(Prisma.sql`a.occurredAt >= ${start}`);
+  }
+
+  if (query.dateTo) {
+    const timeTo = query.timeTo ? parseAuditTime(query.timeTo) : null;
+    const end = timeTo
+      ? new Date(`${query.dateTo.trim()}T${timeTo}:59.999`)
+      : parseAuditDateBound(query.dateTo, true);
+    if (end) parts.push(Prisma.sql`a.occurredAt <= ${end}`);
+  }
+
+  const expirySql = buildAuditExpiryFilterSql(
+    query.expiresFrom,
+    query.expiresTo,
+  );
+  if (expirySql) {
+    parts.push(expirySql);
+  }
+
+  if (filter === "inventory_write_off") {
+    parts.push(
+      Prisma.sql`(
+        a.details LIKE ${"%write-off 1%"}
+        OR a.details LIKE ${"%write-off 2%"}
+        OR a.details LIKE ${"%write-off 3%"}
+        OR a.details LIKE ${"%write-off 4%"}
+        OR a.details LIKE ${"%write-off 5%"}
+        OR a.details LIKE ${"%write-off 6%"}
+        OR a.details LIKE ${"%write-off 7%"}
+        OR a.details LIKE ${"%write-off 8%"}
+        OR a.details LIKE ${"%write-off 9%"}
+      )`,
+    );
+  }
+
+  const clientId = query.clientId?.trim();
+  if (clientId) {
+    parts.push(Prisma.sql`u.clientId = ${clientId}`);
+  } else if (query.accountKind === "household") {
+    parts.push(Prisma.sql`c.homeUser = 1`);
+  } else if (query.accountKind === "business") {
+    parts.push(Prisma.sql`c.homeUser = 0`);
+  }
+
+  if (parts.length === 0) {
+    return Prisma.sql`1 = 1`;
+  }
+  return Prisma.join(parts, " AND ");
+}
+
+/** Requires non-empty `q`; prefer `buildAuditSqlFilters` when expiry-only. */
+export function buildAuditFreeTextFilterSql(query: AuditLogQuery): Prisma.Sql {
+  const needle = normalizeSearchText(query.q ?? "");
+  if (!needle) {
+    throw new Error("buildAuditFreeTextFilterSql requires a non-empty q");
+  }
+  return buildAuditSqlFilters(query);
+}
+
 export async function queryAuditLog(query: AuditLogQuery) {
   const pageSizeRaw = query.pageSize ?? 20;
   const pageSize = (AUDIT_PAGE_SIZES as readonly number[]).includes(pageSizeRaw)
@@ -505,50 +655,81 @@ export async function queryAuditLog(query: AuditLogQuery) {
   let page = query.page && query.page >= 1 ? Math.floor(query.page) : 1;
   const where = buildAuditLogWhere(query);
   const needle = normalizeSearchText(query.q ?? "");
+  const hasExpiryFilter = Boolean(
+    parseAuditExpiryYmd(query.expiresFrom) ||
+      parseAuditExpiryYmd(query.expiresTo),
+  );
 
-  let textWhere: Prisma.AuditLogWhereInput = where;
-  if (needle) {
-    const pattern = sqlContainsPattern(needle);
-    const matched = await db.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-      SELECT id FROM AuditLog
-      WHERE ${sqlFoldColumn("username")} LIKE ${pattern}
-         OR ${sqlFoldColumn("event")} LIKE ${pattern}
-         OR ${sqlFoldColumn("details")} LIKE ${pattern}
-         OR ${sqlFoldColumn("payloadJson")} LIKE ${pattern}
-         OR ${sqlFoldColumn("ipAddress")} LIKE ${pattern}
-         OR ${sqlFoldColumn("deviceInfo")} LIKE ${pattern}
-    `);
-    textWhere = {
-      AND: [where, { id: { in: matched.map((row) => row.id) } }],
-    };
+  const select = {
+    id: true,
+    userId: true,
+    username: true,
+    event: true,
+    ipAddress: true,
+    deviceInfo: true,
+    details: true,
+    occurredAt: true,
+    entityType: true,
+    entityId: true,
+    storeId: true,
+    payloadJson: true,
+    revertedAt: true,
+    revertsAuditId: true,
+  } as const;
+
+  // Expiry is matched via SQL substr on details; free-text also needs SQL paging.
+  if (!needle && !hasExpiryFilter) {
+    const total = await db.auditLog.count({ where });
+    const totalPages = total === 0 ? 1 : Math.ceil(total / pageSize);
+    if (page > totalPages) page = totalPages;
+    const entries = await db.auditLog.findMany({
+      where,
+      orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      select,
+    });
+    return { entries, total, page, totalPages, pageSize };
   }
 
-  const total = await db.auditLog.count({ where: textWhere });
+  const filterSql = buildAuditSqlFilters(query);
+  const fromSql = Prisma.sql`
+    FROM AuditLog a
+    LEFT JOIN User u ON u.id = a.userId
+    LEFT JOIN Client c ON c.id = u.clientId
+    WHERE ${filterSql}
+  `;
+
+  const countRows = await db.$queryRaw<Array<{ n: number | bigint }>>(
+    Prisma.sql`SELECT COUNT(*) AS n ${fromSql}`,
+  );
+  const total = Number(countRows[0]?.n ?? 0);
   const totalPages = total === 0 ? 1 : Math.ceil(total / pageSize);
   if (page > totalPages) page = totalPages;
+  if (total === 0) {
+    return { entries: [], total: 0, page: 1, totalPages: 1, pageSize };
+  }
 
-  const entries = await db.auditLog.findMany({
-    where: textWhere,
-    orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
-    skip: (page - 1) * pageSize,
-    take: pageSize,
-    select: {
-      id: true,
-      userId: true,
-      username: true,
-      event: true,
-      ipAddress: true,
-      deviceInfo: true,
-      details: true,
-      occurredAt: true,
-      entityType: true,
-      entityId: true,
-      storeId: true,
-      payloadJson: true,
-      revertedAt: true,
-      revertsAuditId: true,
-    },
+  const skip = (page - 1) * pageSize;
+  const idRows = await db.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+    SELECT a.id
+    ${fromSql}
+    ORDER BY a.occurredAt DESC, a.id DESC
+    LIMIT ${pageSize} OFFSET ${skip}
+  `);
+  const ids = idRows.map((row) => row.id);
+  if (ids.length === 0) {
+    return { entries: [], total, page, totalPages, pageSize };
+  }
+
+  const unordered = await db.auditLog.findMany({
+    where: { id: { in: ids } },
+    select,
   });
+  const byId = new Map(unordered.map((entry) => [entry.id, entry]));
+  const entries = ids
+    .map((id) => byId.get(id))
+    .filter((entry): entry is (typeof unordered)[number] => Boolean(entry));
 
   return { entries, total, page, totalPages, pageSize };
 }

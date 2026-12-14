@@ -8,8 +8,12 @@ import {
   OWNER_ACTIVITY_EVENTS,
   auditDetailsHasPositiveWriteOff,
   auditStoreDetailsNeedle,
+  buildAuditExpiryFilterSql,
+  buildAuditFreeTextFilterSql,
   buildAuditLogWhere,
+  buildAuditSqlFilters,
   buildAuditStoreWhere,
+  parseAuditExpiryYmd,
 } from "../src/lib/audit-log";
 
 test("auditStoreDetailsNeedle matches audit detail format", () => {
@@ -170,6 +174,54 @@ test("buildAuditLogWhere applies event group; free text q is handled in queryAud
       },
     ],
   });
+});
+
+test("buildAuditFreeTextFilterSql keeps store and account filters in SQL", () => {
+  assert.throws(() => buildAuditFreeTextFilterSql({ q: "   " }), /non-empty/);
+  const sql = buildAuditFreeTextFilterSql({
+    q: "Влава",
+    storeId: "store_1244",
+    accountKind: "business",
+    clientId: "client_gabriele",
+    username: "dkl1",
+  });
+  // Prisma.Sql embeds values separately; strings hold the SQL skeleton.
+  const skeleton = sql.strings.join("?");
+  assert.match(skeleton, /a\.storeId\s*=/);
+  assert.match(skeleton, /u\.clientId\s*=/);
+  assert.match(skeleton, /a\.username\s*=/);
+  assert.match(skeleton, /a\.username.*LIKE|LIKE.*a\.username/s);
+});
+
+test("parseAuditExpiryYmd accepts YYYY-MM-DD only", () => {
+  assert.equal(parseAuditExpiryYmd("2027-01-15"), "2027-01-15");
+  assert.equal(parseAuditExpiryYmd(" 2027-01-15 "), "2027-01-15");
+  assert.equal(parseAuditExpiryYmd("15.01.2027"), null);
+  assert.equal(parseAuditExpiryYmd(""), null);
+  assert.equal(parseAuditExpiryYmd(undefined), null);
+});
+
+test("buildAuditExpiryFilterSql matches expires YYYY-MM-DD range", () => {
+  assert.equal(buildAuditExpiryFilterSql(), null);
+  assert.equal(buildAuditExpiryFilterSql("bad", "also-bad"), null);
+  const sql = buildAuditExpiryFilterSql("2027-01-01", "2027-01-31");
+  assert.ok(sql);
+  const skeleton = sql.strings.join("?");
+  assert.match(skeleton, /instr\(a\.details,\s*'expires '\)/);
+  assert.match(skeleton, /substr\(a\.details/);
+  assert.match(skeleton, /GLOB/);
+});
+
+test("buildAuditSqlFilters includes expiry without free text", () => {
+  const sql = buildAuditSqlFilters({
+    expiresFrom: "2027-02-01",
+    expiresTo: "2027-02-28",
+    storeId: "store_1",
+  });
+  const skeleton = sql.strings.join("?");
+  assert.match(skeleton, /instr\(a\.details,\s*'expires '\)/);
+  assert.match(skeleton, /a\.storeId\s*=/);
+  assert.doesNotMatch(skeleton, /LIKE/);
 });
 
 test("inventory audit details with articul/lot are free-text searchable fragments", () => {

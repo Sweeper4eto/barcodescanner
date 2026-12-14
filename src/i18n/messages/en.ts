@@ -1702,6 +1702,8 @@ export const en = {
     dateTo: "Date to",
     timeFrom: "Time from",
     timeTo: "Time to",
+    expiresFrom: "Expires from",
+    expiresTo: "Expires to",
     clearFilters: "Clear filters",
     refresh: "Refresh",
     minimartLocatorTab: "Minimart locator",

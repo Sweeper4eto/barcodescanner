@@ -8,6 +8,7 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 
 ## Ops (not product features)
 
+- [x] **Admin audit filters** — free-text search no OOM; Expires from/to; removed hour/minute filters
 - [x] **Admin minimart Place pin black map** — Tailwind img max-width collapsed tiles after zoom; verified in browser (local)
 - [x] **Admin broadcast push** — Admin → What's new: free-text EN/BG push to owners+staff / owners / staff only
 - [x] **login_failed audit** — restored to master; admin audit logs failed logins (usernames tried).

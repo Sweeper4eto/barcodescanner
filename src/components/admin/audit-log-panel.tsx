@@ -84,8 +84,8 @@ export function AuditLogPanel() {
   const [query, setQuery] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [timeFrom, setTimeFrom] = useState("");
-  const [timeTo, setTimeTo] = useState("");
+  const [expiresFrom, setExpiresFrom] = useState("");
+  const [expiresTo, setExpiresTo] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(20);
   const [total, setTotal] = useState(0);
@@ -164,8 +164,8 @@ export function AuditLogPanel() {
       if (ip.trim()) params.set("ip", ip.trim());
       if (dateFrom) params.set("dateFrom", dateFrom);
       if (dateTo) params.set("dateTo", dateTo);
-      if (timeFrom) params.set("timeFrom", timeFrom);
-      if (timeTo) params.set("timeTo", timeTo);
+      if (expiresFrom) params.set("expiresFrom", expiresFrom);
+      if (expiresTo) params.set("expiresTo", expiresTo);
 
       const response = await fetch(`/api/admin/audit-log?${params}`, { signal });
       const text = await response.text();
@@ -224,8 +224,8 @@ export function AuditLogPanel() {
     ip,
     dateFrom,
     dateTo,
-    timeFrom,
-    timeTo,
+    expiresFrom,
+    expiresTo,
     t,
   ]);
 
@@ -279,8 +279,8 @@ export function AuditLogPanel() {
     setQuery("");
     setDateFrom("");
     setDateTo("");
-    setTimeFrom("");
-    setTimeTo("");
+    setExpiresFrom("");
+    setExpiresTo("");
     setPage(1);
   }
 
@@ -468,24 +468,24 @@ export function AuditLogPanel() {
             }}
           />
         </AdminField>
-        <AdminField label={t("admin.timeFrom")}>
+        <AdminField label={t("admin.expiresFrom")}>
           <input
-            type="time"
+            type="date"
             className={adminInputClass}
-            value={timeFrom}
+            value={expiresFrom}
             onChange={(event) => {
-              setTimeFrom(event.target.value);
+              setExpiresFrom(event.target.value);
               setPage(1);
             }}
           />
         </AdminField>
-        <AdminField label={t("admin.timeTo")}>
+        <AdminField label={t("admin.expiresTo")}>
           <input
-            type="time"
+            type="date"
             className={adminInputClass}
-            value={timeTo}
+            value={expiresTo}
             onChange={(event) => {
-              setTimeTo(event.target.value);
+              setExpiresTo(event.target.value);
               setPage(1);
             }}
           />

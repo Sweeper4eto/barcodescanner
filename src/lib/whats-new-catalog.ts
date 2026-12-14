@@ -1765,6 +1765,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
     titleBg: "График: финализираните дни имат катинар на деня, не тикче.",
     href: "/app/schedule",
   },
+  {
+    key: "2026-12-schedule-day-lock-bg",
+    titleEn:
+      "Schedule: the lock sits behind the date number across the whole day cell.",
+    titleBg:
+      "График: катинарът е фон зад числото върху цялото квадратче на деня.",
+    href: "/app/schedule",
+  },
 ];
 
 

@@ -566,26 +566,29 @@ function SchedulePageInner() {
                   key={idx}
                   type="button"
                   onClick={() => setDayIndex(idx)}
-                  className={`relative flex flex-col items-center rounded-xl border px-0.5 py-1.5 ${
+                  className={`relative flex flex-col items-center overflow-hidden rounded-xl border px-0.5 py-1.5 ${
                     active
                       ? "border-primary bg-selected text-primary"
                       : "border-card-border bg-transparent text-foreground"
                   }`}
                 >
                   {mark === "lock" ? (
-                    <span className="absolute right-0.5 top-0.5 text-primary">
-                      <LockIcon className="size-2.5" />
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center text-primary/35"
+                    >
+                      <LockIcon className="h-[108%] w-auto" />
                     </span>
                   ) : null}
-                  <span className="text-[10px] font-medium capitalize leading-none text-muted">
+                  <span className="relative z-[1] text-[10px] font-medium capitalize leading-none text-muted">
                     {formatWeekdayShort(date, dateLocale)}
                   </span>
-                  <span className="mt-1 text-sm font-semibold tabular-nums leading-none">
+                  <span className="relative z-[1] mt-1 text-sm font-semibold tabular-nums leading-none">
                     {date.getDate()}
                   </span>
                   {mark === "today-dot" ? (
                     <span
-                      className="mt-1 size-1 rounded-full bg-primary"
+                      className="relative z-[1] mt-1 size-1 rounded-full bg-primary"
                       aria-hidden
                     />
                   ) : null}
