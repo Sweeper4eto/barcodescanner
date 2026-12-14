@@ -12,6 +12,7 @@ import {
   scheduleCoverageRatio,
   scheduleDayMark,
   shiftsOverlap,
+  stepScheduleMinutes,
   sumShiftMinutesInRange,
   validateDayShifts,
   validateWindow,
@@ -197,6 +198,9 @@ describe("schedule overlap and coverage", () => {
     assert.equal(parseClockToMinutes("23:00"), 23 * 60);
     assert.equal(parseClockToMinutes("23"), 23 * 60);
     assert.equal(parseClockToMinutes("2300"), 23 * 60);
+    assert.equal(parseClockToMinutes("22:50"), 22 * 60 + 50);
+    assert.equal(parseClockToMinutes("2250"), 22 * 60 + 50);
+    assert.equal(parseClockToMinutes("2101"), 21 * 60 + 1);
     assert.equal(parseClockToMinutes("9:30"), 9 * 60 + 30);
     assert.equal(parseClockToMinutes("930"), 9 * 60 + 30);
     assert.equal(parseClockToMinutes("0830"), 8 * 60 + 30);
@@ -204,6 +208,14 @@ describe("schedule overlap and coverage", () => {
     assert.equal(parseClockToMinutes("2400"), 24 * 60);
     assert.equal(parseClockToMinutes("25"), null);
     assert.equal(parseClockToMinutes("2360"), null);
+  });
+
+  test("typed hours keep exact minutes; arrows move on the 15-min grid", () => {
+    assert.equal(isValidScheduleHoursPair(7 * 60, 22 * 60 + 50), true);
+    assert.equal(stepScheduleMinutes(22 * 60 + 50, 1), 23 * 60);
+    assert.equal(stepScheduleMinutes(22 * 60 + 50, -1), 22 * 60 + 45);
+    assert.equal(stepScheduleMinutes(22 * 60, 1), 22 * 60 + 15);
+    assert.equal(stepScheduleMinutes(22 * 60, -1), 21 * 60 + 45);
   });
 
   test("custom hours UI partitions configured vs available stores", () => {

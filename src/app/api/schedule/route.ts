@@ -9,7 +9,7 @@ import { isAccountOwner, isStoreManagerLike } from "@/lib/client-roles";
 import { db } from "@/lib/db";
 import { apiT } from "@/i18n";
 import {
-  clampScheduleMinutes,
+  boundScheduleMinutes,
   findCrossStoreOverlap,
   isValidWeekStart,
   mondayOfWeek,
@@ -529,8 +529,8 @@ export async function PATCH(request: Request) {
       .map((s) => ({
         ...s,
         dayIndex,
-        startMin: clampScheduleMinutes(s.startMin, hours),
-        endMin: clampScheduleMinutes(s.endMin, hours),
+        startMin: boundScheduleMinutes(s.startMin, hours),
+        endMin: boundScheduleMinutes(s.endMin, hours),
       }));
     // Same-store: people may overlap; one person may not have two rows.
     const check = validateDayShifts(shifts, {

@@ -3,22 +3,19 @@
 import { useEffect, useState } from "react";
 import { ChevronBackIcon, ChevronRightIcon } from "@/components/app-nav-icons";
 import {
-  clampScheduleHoursConfigMinutes,
-  clampScheduleMinutes,
+  boundScheduleHoursConfigMinutes,
+  boundScheduleMinutes,
   formatMinutesAsClock,
   parseClockToMinutes,
   SCHEDULE_DAY_MAX,
   SCHEDULE_DAY_MIN,
   SCHEDULE_STEP_MIN,
+  stepScheduleMinutes,
   type ScheduleHoursWindow,
 } from "@/lib/schedule";
 
 const timeInputClass =
   "w-[5.25rem] shrink-0 rounded-xl border border-input-border bg-input px-1 py-2 text-center text-sm tabular-nums tracking-wide text-foreground disabled:opacity-50";
-
-function stepConfigMinutes(min: number, deltaSteps: number): number {
-  return clampScheduleHoursConfigMinutes(min + deltaSteps * SCHEDULE_STEP_MIN);
-}
 
 function TimeStepper({
   label,
@@ -27,6 +24,8 @@ function TimeStepper({
   maxBound,
   onChange,
   disabled,
+  /** When true, arrow steps use the store window clamp; otherwise day config. */
+  shiftWindow,
 }: {
   label: string;
   valueMin: number;
@@ -34,6 +33,7 @@ function TimeStepper({
   maxBound: number;
   onChange: (next: number) => void;
   disabled?: boolean;
+  shiftWindow?: ScheduleHoursWindow;
 }) {
   const [text, setText] = useState(() => formatMinutesAsClock(valueMin));
 
@@ -41,18 +41,34 @@ function TimeStepper({
     setText(formatMinutesAsClock(valueMin));
   }, [valueMin]);
 
+  function boundTyped(value: number): number {
+    const exact = shiftWindow
+      ? boundScheduleMinutes(value, shiftWindow)
+      : boundScheduleHoursConfigMinutes(value);
+    return Math.min(maxBound, Math.max(minBound, exact));
+  }
+
   function commitText(raw: string) {
     const parsed = parseClockToMinutes(raw);
     if (parsed == null) {
       setText(formatMinutesAsClock(valueMin));
       return;
     }
-    onChange(
+    onChange(boundTyped(parsed));
+  }
+
+  function stepByArrow(delta: number) {
+    const bound = (value: number) =>
       Math.min(
         maxBound,
-        Math.max(minBound, clampScheduleHoursConfigMinutes(parsed)),
-      ),
-    );
+        Math.max(
+          minBound,
+          shiftWindow
+            ? boundScheduleMinutes(value, shiftWindow)
+            : boundScheduleHoursConfigMinutes(value),
+        ),
+      );
+    onChange(stepScheduleMinutes(valueMin, delta, bound));
   }
 
   return (
@@ -64,7 +80,7 @@ function TimeStepper({
           className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl border border-card-border text-foreground disabled:opacity-50"
           aria-label="-15"
           disabled={disabled || valueMin <= minBound}
-          onClick={() => onChange(stepConfigMinutes(valueMin, -1))}
+          onClick={() => stepByArrow(-1)}
         >
           <ChevronBackIcon className="size-4" />
         </button>
@@ -89,7 +105,7 @@ function TimeStepper({
           className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl border border-card-border text-foreground disabled:opacity-50"
           aria-label="+15"
           disabled={disabled || valueMin >= maxBound}
-          onClick={() => onChange(stepConfigMinutes(valueMin, 1))}
+          onClick={() => stepByArrow(1)}
         >
           <ChevronRightIcon className="size-4" />
         </button>
@@ -176,8 +192,9 @@ export function ScheduleShiftTimeFields({
         minBound={window.openMin}
         maxBound={Math.max(window.openMin, endMin - SCHEDULE_STEP_MIN)}
         disabled={disabled}
+        shiftWindow={window}
         onChange={(raw) => {
-          const next = clampScheduleMinutes(raw, window);
+          const next = boundScheduleMinutes(raw, window);
           let nextEnd = endMin;
           if (nextEnd - next < SCHEDULE_STEP_MIN) {
             nextEnd = Math.min(window.closeMin, next + SCHEDULE_STEP_MIN);
@@ -191,8 +208,9 @@ export function ScheduleShiftTimeFields({
         minBound={Math.min(window.closeMin, startMin + SCHEDULE_STEP_MIN)}
         maxBound={window.closeMin}
         disabled={disabled}
+        shiftWindow={window}
         onChange={(raw) => {
-          const next = clampScheduleMinutes(raw, window);
+          const next = boundScheduleMinutes(raw, window);
           let nextStart = startMin;
           if (next - nextStart < SCHEDULE_STEP_MIN) {
             nextStart = Math.max(window.openMin, next - SCHEDULE_STEP_MIN);

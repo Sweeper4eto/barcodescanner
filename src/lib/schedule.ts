@@ -20,7 +20,7 @@ export function scheduleSpanMin(window: ScheduleHoursWindow): number {
   return Math.max(0, window.closeMin - window.openMin);
 }
 
-/** True when open/close are valid same-day working hours. */
+/** True when open/close are valid same-day working hours (any minute OK). */
 export function isValidScheduleHoursPair(
   openMin: number,
   closeMin: number,
@@ -30,9 +30,7 @@ export function isValidScheduleHoursPair(
     Number.isInteger(closeMin) &&
     openMin >= SCHEDULE_DAY_MIN &&
     closeMin <= SCHEDULE_DAY_MAX &&
-    closeMin - openMin >= SCHEDULE_STEP_MIN &&
-    openMin % SCHEDULE_STEP_MIN === 0 &&
-    closeMin % SCHEDULE_STEP_MIN === 0
+    closeMin - openMin >= SCHEDULE_STEP_MIN
   );
 }
 
@@ -134,18 +132,61 @@ export function isValidWeekStart(value: string): boolean {
   return formatYmd(d) === value && d.getDay() === 1;
 }
 
+/** Keep a time inside a window without snapping to 15-minute steps. */
+export function boundScheduleMinutes(
+  min: number,
+  window: ScheduleHoursWindow = defaultScheduleHours(),
+): number {
+  const rounded = Math.round(min);
+  return Math.min(window.closeMin, Math.max(window.openMin, rounded));
+}
+
+/**
+ * Snap to the 15-minute grid, then clamp to the window.
+ * Used by arrow steppers and drag handles, not typed clock entry.
+ */
 export function clampScheduleMinutes(
   min: number,
   window: ScheduleHoursWindow = defaultScheduleHours(),
 ): number {
   const stepped = Math.round(min / SCHEDULE_STEP_MIN) * SCHEDULE_STEP_MIN;
-  return Math.min(window.closeMin, Math.max(window.openMin, stepped));
+  return boundScheduleMinutes(stepped, window);
 }
 
-/** Snap configuration hours to the day grid (not the store window). */
+/** Keep config hours inside the day without snapping to 15-minute steps. */
+export function boundScheduleHoursConfigMinutes(min: number): number {
+  const rounded = Math.round(min);
+  return Math.min(SCHEDULE_DAY_MAX, Math.max(SCHEDULE_DAY_MIN, rounded));
+}
+
+/**
+ * Snap config hours to the 15-minute day grid.
+ * Used by arrow steppers only.
+ */
 export function clampScheduleHoursConfigMinutes(min: number): number {
   const stepped = Math.round(min / SCHEDULE_STEP_MIN) * SCHEDULE_STEP_MIN;
-  return Math.min(SCHEDULE_DAY_MAX, Math.max(SCHEDULE_DAY_MIN, stepped));
+  return boundScheduleHoursConfigMinutes(stepped);
+}
+
+/**
+ * Move along the 15-minute grid. Off-grid values (from typing) go to the
+ * next/previous boundary first.
+ */
+export function stepScheduleMinutes(
+  min: number,
+  deltaSteps: number,
+  bound: (value: number) => number = boundScheduleHoursConfigMinutes,
+): number {
+  if (deltaSteps === 0) return bound(min);
+  if (deltaSteps > 0) {
+    const nextGrid =
+      Math.floor(min / SCHEDULE_STEP_MIN) * SCHEDULE_STEP_MIN +
+      SCHEDULE_STEP_MIN;
+    return bound(nextGrid + (deltaSteps - 1) * SCHEDULE_STEP_MIN);
+  }
+  const prevGrid =
+    Math.ceil(min / SCHEDULE_STEP_MIN) * SCHEDULE_STEP_MIN - SCHEDULE_STEP_MIN;
+  return bound(prevGrid + (deltaSteps + 1) * SCHEDULE_STEP_MIN);
 }
 
 /** Sensible default shift inside a working window (prefers 10:00–16:00). */
