@@ -68,6 +68,11 @@ test("settings modules GET/PATCH per store for owner", async () => {
   assert.equal(get.data.analytics, true);
   assert.equal(get.data.incoming, false);
   assert.equal(get.data.scheduleAccess, "private");
+  assert.equal(get.data.scheduleSeeAllStores, false);
+  assert.equal(get.data.scheduleDefaultOpenMin, 7 * 60);
+  assert.equal(get.data.scheduleDefaultCloseMin, 22 * 60);
+  assert.equal(get.data.scheduleHoursCustom, false);
+  assert.ok(Array.isArray(get.data.scheduleHoursStores));
 
   const patch = await jsonRequest(modulesPatch, {
     method: "PATCH",
@@ -75,6 +80,9 @@ test("settings modules GET/PATCH per store for owner", async () => {
     body: JSON.stringify({
       storeId: store.id,
       scheduleAccess: "public",
+      scheduleSeeAllStores: true,
+      scheduleDefaultOpenMin: 8 * 60,
+      scheduleDefaultCloseMin: 20 * 60,
       checklists: false,
       temperature: false,
       analytics: false,
@@ -82,10 +90,31 @@ test("settings modules GET/PATCH per store for owner", async () => {
   });
   assert.equal(patch.response.status, 200);
   assert.equal(patch.data.scheduleAccess, "public");
+  assert.equal(patch.data.scheduleSeeAllStores, true);
+  assert.equal(patch.data.scheduleDefaultOpenMin, 8 * 60);
+  assert.equal(patch.data.scheduleDefaultCloseMin, 20 * 60);
+  assert.equal(patch.data.scheduleOpenMin, 8 * 60);
+  assert.equal(patch.data.scheduleCloseMin, 20 * 60);
   assert.equal(patch.data.checklists, false);
   assert.equal(patch.data.temperature, false);
   assert.equal(patch.data.analytics, false);
   assert.equal(patch.data.incoming, false);
+
+  const custom = await jsonRequest(modulesPatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      scheduleHoursStoreId: store.id,
+      scheduleStoreOpenMin: 9 * 60,
+      scheduleStoreCloseMin: 18 * 60,
+    }),
+  });
+  assert.equal(custom.response.status, 200);
+  assert.equal(custom.data.scheduleHoursCustom, true);
+  assert.equal(custom.data.scheduleOpenMin, 9 * 60);
+  assert.equal(custom.data.scheduleCloseMin, 18 * 60);
+  assert.equal(custom.data.scheduleDefaultOpenMin, 8 * 60);
 
   const row = await db.store.findUnique({
     where: { id: store.id },
@@ -94,12 +123,16 @@ test("settings modules GET/PATCH per store for owner", async () => {
       moduleChecklists: true,
       moduleTemperature: true,
       moduleAnalytics: true,
+      scheduleOpenMin: true,
+      scheduleCloseMin: true,
     },
   });
   assert.equal(row?.scheduleAccess, "public");
   assert.equal(row?.moduleChecklists, false);
   assert.equal(row?.moduleTemperature, false);
   assert.equal(row?.moduleAnalytics, false);
+  assert.equal(row?.scheduleOpenMin, 9 * 60);
+  assert.equal(row?.scheduleCloseMin, 18 * 60);
 });
 
 test("settings modules PATCH forbidden for staff", async () => {

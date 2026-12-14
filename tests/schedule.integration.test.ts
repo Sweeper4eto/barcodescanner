@@ -131,35 +131,24 @@ test("GET /api/schedule allows members when access is public", async () => {
   assert.equal(Object.hasOwn(data, "preferences"), false);
 });
 
-test("PATCH runAuto fills equal shifts without preferences", async () => {
-  const { store, owner, member, weekStart } = await seedScheduleTeam("public");
+test("PATCH runAuto is no longer accepted", async () => {
+  const { store, weekStart } = await seedScheduleTeam("public");
   const login = await loginUser("sched_owner", "password123");
   assert.equal(login.ok, true);
   if (!login.ok) return;
   await setMockSession(login.token);
 
-  const dayIndex = 0;
-  const { response, data } = await jsonRequest(schedulePatch, {
+  const { response } = await jsonRequest(schedulePatch, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       storeId: store.id,
       weekStart,
-      dayIndex,
+      dayIndex: 0,
       action: "runAuto",
     }),
   });
-  assert.equal(response.status, 200, JSON.stringify(data));
-  const dayShifts = (data.shifts as { userId: string; dayIndex: number; startMin: number; endMin: number }[])
-    .filter((s) => s.dayIndex === dayIndex)
-    .sort((a, b) => a.startMin - b.startMin);
-  assert.equal(dayShifts.length, 2);
-  const ids = new Set(dayShifts.map((s) => s.userId));
-  assert.ok(ids.has(owner.id));
-  assert.ok(ids.has(member.id));
-  assert.equal(Math.min(...dayShifts.map((s) => s.startMin)), SCHEDULE_OPEN_MIN);
-  assert.equal(Math.max(...dayShifts.map((s) => s.endMin)), SCHEDULE_CLOSE_MIN);
-  assert.equal(Object.hasOwn(data, "preferences"), false);
+  assert.equal(response.status, 400);
 });
 
 test("PATCH setParticipant excludes member and clears their shift", async () => {
@@ -177,7 +166,15 @@ test("PATCH setParticipant excludes member and clears their shift", async () => 
       storeId: store.id,
       weekStart,
       dayIndex,
-      action: "runAuto",
+      action: "setShifts",
+      shifts: [
+        {
+          userId: member.id,
+          dayIndex,
+          startMin: 10 * 60,
+          endMin: 16 * 60,
+        },
+      ],
     }),
   });
 
@@ -205,63 +202,74 @@ test("PATCH setParticipant excludes member and clears their shift", async () => 
   );
 });
 
-test("PATCH finalize locks the day for members; reopen unlocks", async () => {
-  const { store, weekStart } = await seedScheduleTeam("public");
+test("PATCH setShifts stays editable and auto-finalizes", async () => {
+  const { store, weekStart, owner, member } = await seedScheduleTeam("public");
   const ownerLogin = await loginUser("sched_owner", "password123");
   assert.equal(ownerLogin.ok, true);
   if (!ownerLogin.ok) return;
   await setMockSession(ownerLogin.token);
 
   const dayIndex = 1;
-  const finalized = await jsonRequest(schedulePatch, {
+  const saved = await jsonRequest(schedulePatch, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       storeId: store.id,
       weekStart,
       dayIndex,
-      action: "finalize",
+      action: "setShifts",
+      shifts: [
+        {
+          userId: member.id,
+          dayIndex,
+          startMin: 10 * 60,
+          endMin: 16 * 60,
+        },
+      ],
     }),
   });
-  assert.equal(finalized.response.status, 200);
+  assert.equal(saved.response.status, 200);
   assert.equal(
-    finalized.data.days.find((d: { dayIndex: number }) => d.dayIndex === dayIndex)
+    saved.data.days.find((d: { dayIndex: number }) => d.dayIndex === dayIndex)
       ?.status,
     "FINALIZED",
   );
-
-  const locked = await jsonRequest(schedulePatch, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      storeId: store.id,
-      weekStart,
-      dayIndex,
-      action: "runAuto",
-    }),
-  });
-  assert.equal(locked.response.status, 409);
-
-  const reopened = await jsonRequest(schedulePatch, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      storeId: store.id,
-      weekStart,
-      dayIndex,
-      action: "reopen",
-    }),
-  });
-  assert.equal(reopened.response.status, 200);
   assert.equal(
-    reopened.data.days.find((d: { dayIndex: number }) => d.dayIndex === dayIndex)
+    saved.data.shifts.some(
+      (s: { userId: string; dayIndex: number }) =>
+        s.userId === member.id && s.dayIndex === dayIndex,
+    ),
+    true,
+  );
+
+  const again = await jsonRequest(schedulePatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      weekStart,
+      dayIndex,
+      action: "setShifts",
+      shifts: [
+        {
+          userId: owner.id,
+          dayIndex,
+          startMin: 8 * 60,
+          endMin: 14 * 60,
+        },
+      ],
+    }),
+  });
+  assert.equal(again.response.status, 200);
+  assert.equal(
+    again.data.days.find((d: { dayIndex: number }) => d.dayIndex === dayIndex)
       ?.status,
-    "DRAFT",
+    "FINALIZED",
   );
 });
 
 test("members cannot PATCH schedule", async () => {
-  const { store, weekStart } = await seedScheduleTeam("public");
+  const { store, weekStart, member } = await seedScheduleTeam("public");
   const login = await loginUser("sched_member", "password123");
   assert.equal(login.ok, true);
   if (!login.ok) return;
@@ -274,7 +282,15 @@ test("members cannot PATCH schedule", async () => {
       storeId: store.id,
       weekStart,
       dayIndex: 0,
-      action: "runAuto",
+      action: "setShifts",
+      shifts: [
+        {
+          userId: member.id,
+          dayIndex: 0,
+          startMin: SCHEDULE_OPEN_MIN,
+          endMin: SCHEDULE_OPEN_MIN + 120,
+        },
+      ],
     }),
   });
   assert.equal(response.status, 403);
@@ -312,6 +328,112 @@ test("PATCH setShifts rejects userIds outside the store client", async () => {
     }),
   });
   assert.equal(response.status, 403);
+});
+
+test("store manager schedules only managed store with assigned staff", async () => {
+  const { client, store, weekStart } = await seedScheduleTeam("public");
+  const otherStore = await db.store.create({
+    data: {
+      clientId: client.id,
+      name: "Other Store",
+      scheduleAccess: "public",
+      active: true,
+    },
+  });
+  const manager = await seedUserWithAccess(
+    db,
+    client.id,
+    store.id,
+    "sched_manager",
+  );
+  await db.user.update({
+    where: { id: manager.id },
+    data: { clientRole: "STORE_MANAGER" },
+  });
+  const onlyOther = await seedUserWithAccess(
+    db,
+    client.id,
+    otherStore.id,
+    "sched_other_only",
+  );
+  await db.user.update({
+    where: { id: onlyOther.id },
+    data: { clientRole: "MEMBER" },
+  });
+
+  const login = await loginUser("sched_manager", "password123");
+  assert.equal(login.ok, true);
+  if (!login.ok) return;
+  await setMockSession(login.token);
+
+  const week = await jsonRequest(scheduleGet, {
+    url: `http://localhost/api/schedule?storeId=${store.id}&weekStart=${weekStart}`,
+  });
+  assert.equal(week.response.status, 200);
+  assert.equal(week.data.me.isOwner, true);
+  const staffIds = (week.data.staff as { id: string }[]).map((s) => s.id);
+  assert.ok(staffIds.includes(manager.id));
+  assert.equal(staffIds.includes(onlyOther.id), false);
+
+  const forbiddenStore = await jsonRequest(schedulePatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: otherStore.id,
+      weekStart,
+      dayIndex: 0,
+      action: "setShifts",
+      shifts: [
+        {
+          userId: onlyOther.id,
+          dayIndex: 0,
+          startMin: SCHEDULE_OPEN_MIN,
+          endMin: SCHEDULE_OPEN_MIN + 120,
+        },
+      ],
+    }),
+  });
+  assert.equal(forbiddenStore.response.status, 403);
+
+  const unassigned = await jsonRequest(schedulePatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      weekStart,
+      dayIndex: 0,
+      action: "setShifts",
+      shifts: [
+        {
+          userId: onlyOther.id,
+          dayIndex: 0,
+          startMin: SCHEDULE_OPEN_MIN,
+          endMin: SCHEDULE_OPEN_MIN + 120,
+        },
+      ],
+    }),
+  });
+  assert.equal(unassigned.response.status, 403);
+
+  const ok = await jsonRequest(schedulePatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      weekStart,
+      dayIndex: 1,
+      action: "setShifts",
+      shifts: [
+        {
+          userId: manager.id,
+          dayIndex: 1,
+          startMin: SCHEDULE_OPEN_MIN,
+          endMin: SCHEDULE_OPEN_MIN + 180,
+        },
+      ],
+    }),
+  });
+  assert.equal(ok.response.status, 200, JSON.stringify(ok.data));
 });
 
 test("team schedule-access can switch public/private/disabled", async () => {

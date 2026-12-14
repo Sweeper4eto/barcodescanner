@@ -16,6 +16,7 @@ import type { MessageKey } from "@/i18n";
 import {
   extractAuditStoreName,
   formatAuditCompactWhen,
+  formatAuditOccurredAt,
 } from "@/lib/audit-display";
 import { RegistrationCodesPanel } from "@/components/admin/registration-codes-panel";
 
@@ -67,7 +68,7 @@ function eventLabelKey(event: string): MessageKey {
 }
 
 export function AuditLogPanel() {
-  const { t } = useT();
+  const { t, dateLocale } = useT();
   const [accountKind, setAccountKind] = useState<AccountKind>("business");
   const [entries, setEntries] = useState<AuditEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -295,9 +296,7 @@ export function AuditLogPanel() {
   }
 
   function formatDate(iso: string) {
-    const date = new Date(iso);
-    if (Number.isNaN(date.getTime())) return iso;
-    return date.toLocaleString();
+    return formatAuditOccurredAt(iso, dateLocale);
   }
 
   function formatEvent(event: string) {

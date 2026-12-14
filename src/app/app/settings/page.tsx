@@ -1,8 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { LoadingSpinnerPage } from "@/components/loading-spinner";
 import { MobilePageHeader } from "@/components/mobile-page-header";
+import { PrimaryButton } from "@/components/auth-forms";
+import { MenuSelect } from "@/components/menu-select";
+import { RemoveConfirmDialog } from "@/components/remove-confirm-dialog";
+import { ScheduleHoursFields } from "@/components/schedule-hours-fields";
 import { useT } from "@/components/i18n-provider";
 import { useAppStoreId } from "@/components/store-selection-provider";
 import {
@@ -11,6 +15,7 @@ import {
   HubScheduleIcon,
   HubTemperatureIcon,
 } from "@/components/home-hub-icons";
+import { AddNavIcon, TrashIcon } from "@/components/app-nav-icons";
 import {
   appListInset,
   appPageShell,
@@ -20,14 +25,35 @@ import {
   appToggleTrackOff,
   appToggleTrackOn,
 } from "@/lib/app-ui";
+import { useBrowserBackStack } from "@/lib/browser-back";
+import { useViewportInsets } from "@/hooks/use-viewport-insets";
 import {
+  isValidScheduleHoursPair,
   SCHEDULE_ACCESS_OPTIONS,
+  SCHEDULE_CLOSE_MIN,
+  SCHEDULE_OPEN_MIN,
   type ScheduleAccess,
 } from "@/lib/schedule";
+import {
+  scheduleCustomHoursAvailable,
+  scheduleCustomHoursConfigured,
+} from "@/lib/schedule-custom-hours-ui";
+
+type HoursStoreRow = {
+  id: string;
+  name: string;
+  scheduleOpenMin: number | null;
+  scheduleCloseMin: number | null;
+  customHours: boolean;
+};
 
 type ModulesState = {
   scheduleEnabled: boolean;
   scheduleAccess: ScheduleAccess;
+  scheduleSeeAllStores: boolean;
+  scheduleDefaultOpenMin: number;
+  scheduleDefaultCloseMin: number;
+  scheduleHoursStores: HoursStoreRow[];
   checklists: boolean;
   temperature: boolean;
   analytics: boolean;
@@ -157,18 +183,74 @@ function MiniIcon({
 export default function SettingsPage() {
   const { t } = useT();
   const { storeId, ready: storeReady } = useAppStoreId();
+  const { offsetTop, keyboardInset } = useViewportInsets();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [forbidden, setForbidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [draftDefaultOpenMin, setDraftDefaultOpenMin] =
+    useState(SCHEDULE_OPEN_MIN);
+  const [draftDefaultCloseMin, setDraftDefaultCloseMin] =
+    useState(SCHEDULE_CLOSE_MIN);
+  const [customHoursOpen, setCustomHoursOpen] = useState(false);
+  const [addStoreId, setAddStoreId] = useState("");
+  const [addOpenMin, setAddOpenMin] = useState(SCHEDULE_OPEN_MIN);
+  const [addCloseMin, setAddCloseMin] = useState(SCHEDULE_CLOSE_MIN);
+  const [customDrafts, setCustomDrafts] = useState<
+    Record<string, { openMin: number; closeMin: number }>
+  >({});
+  const [removeCustomStoreId, setRemoveCustomStoreId] = useState<string | null>(
+    null,
+  );
   const [mods, setMods] = useState<ModulesState>({
     scheduleEnabled: true,
     scheduleAccess: "private",
+    scheduleSeeAllStores: false,
+    scheduleDefaultOpenMin: SCHEDULE_OPEN_MIN,
+    scheduleDefaultCloseMin: SCHEDULE_CLOSE_MIN,
+    scheduleHoursStores: [],
     checklists: true,
     temperature: true,
     analytics: true,
     incoming: false,
   });
+  const closeDetails = useCallback(() => {
+    setDetailsOpen(false);
+    setCustomHoursOpen(false);
+    setRemoveCustomStoreId(null);
+  }, []);
+  useBrowserBackStack([
+    { id: "settings-schedule-details", open: detailsOpen, close: closeDetails },
+    {
+      id: "settings-schedule-custom-remove",
+      open: removeCustomStoreId != null,
+      close: () => setRemoveCustomStoreId(null),
+    },
+  ]);
+
+  const applyModules = useCallback((data: Partial<ModulesState>) => {
+    setMods({
+      scheduleEnabled: Boolean(data.scheduleEnabled),
+      scheduleAccess: data.scheduleAccess ?? "private",
+      scheduleSeeAllStores: Boolean(data.scheduleSeeAllStores),
+      scheduleDefaultOpenMin:
+        typeof data.scheduleDefaultOpenMin === "number"
+          ? data.scheduleDefaultOpenMin
+          : SCHEDULE_OPEN_MIN,
+      scheduleDefaultCloseMin:
+        typeof data.scheduleDefaultCloseMin === "number"
+          ? data.scheduleDefaultCloseMin
+          : SCHEDULE_CLOSE_MIN,
+      scheduleHoursStores: Array.isArray(data.scheduleHoursStores)
+        ? data.scheduleHoursStores
+        : [],
+      checklists: Boolean(data.checklists),
+      temperature: Boolean(data.temperature),
+      analytics: data.analytics !== false,
+      incoming: false,
+    });
+  }, []);
 
   const load = useCallback(async () => {
     if (!storeReady) return;
@@ -207,21 +289,14 @@ export default function SettingsPage() {
         return;
       }
       const data = (await res.json()) as ModulesState & { homeUser?: boolean };
-      setMods({
-        scheduleEnabled: Boolean(data.scheduleEnabled),
-        scheduleAccess: data.scheduleAccess ?? "private",
-        checklists: Boolean(data.checklists),
-        temperature: Boolean(data.temperature),
-        analytics: data.analytics !== false,
-        incoming: false,
-      });
+      applyModules(data);
       setForbidden(false);
     } catch {
       setError(t("settings.loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [storeId, storeReady, t]);
+  }, [storeId, storeReady, t, applyModules]);
 
   useEffect(() => {
     void load();
@@ -247,19 +322,139 @@ export default function SettingsPage() {
         return;
       }
       const data = (await res.json()) as ModulesState;
-      setMods({
-        scheduleEnabled: Boolean(data.scheduleEnabled),
-        scheduleAccess: data.scheduleAccess ?? "private",
-        checklists: Boolean(data.checklists),
-        temperature: Boolean(data.temperature),
-        analytics: data.analytics !== false,
-        incoming: false,
-      });
+      applyModules(data);
+      return data;
     } catch {
       setError(t("settings.saveFailed"));
+      return null;
     } finally {
       setSaving(false);
     }
+  }
+
+  const allHoursStores = useMemo((): HoursStoreRow[] => {
+    if (mods.scheduleHoursStores.length > 0) return mods.scheduleHoursStores;
+    if (!storeId) return [];
+    return [
+      {
+        id: storeId,
+        name: t("settings.scheduleCustomStore"),
+        scheduleOpenMin: null,
+        scheduleCloseMin: null,
+        customHours: false,
+      },
+    ];
+  }, [mods.scheduleHoursStores, storeId, t]);
+
+  const configuredCustomStores = useMemo(
+    () => scheduleCustomHoursConfigured(allHoursStores),
+    [allHoursStores],
+  );
+
+  const availableCustomStores = useMemo(
+    () => scheduleCustomHoursAvailable(allHoursStores),
+    [allHoursStores],
+  );
+
+  const addStoreOptions = useMemo(
+    () =>
+      availableCustomStores.map((store) => ({
+        value: store.id,
+        label: store.name,
+      })),
+    [availableCustomStores],
+  );
+
+  const removeCustomStore = useMemo(
+    () =>
+      allHoursStores.find((store) => store.id === removeCustomStoreId) ?? null,
+    [allHoursStores, removeCustomStoreId],
+  );
+
+  function resetAddDraft(defaults?: {
+    openMin: number;
+    closeMin: number;
+  }) {
+    setAddStoreId("");
+    setAddOpenMin(defaults?.openMin ?? mods.scheduleDefaultOpenMin);
+    setAddCloseMin(defaults?.closeMin ?? mods.scheduleDefaultCloseMin);
+  }
+
+  function syncCustomDrafts(stores: HoursStoreRow[]) {
+    const next: Record<string, { openMin: number; closeMin: number }> = {};
+    for (const store of scheduleCustomHoursConfigured(stores)) {
+      next[store.id] = {
+        openMin: store.scheduleOpenMin!,
+        closeMin: store.scheduleCloseMin!,
+      };
+    }
+    setCustomDrafts(next);
+  }
+
+  function openCustomHours() {
+    resetAddDraft({
+      openMin: mods.scheduleDefaultOpenMin,
+      closeMin: mods.scheduleDefaultCloseMin,
+    });
+    syncCustomDrafts(allHoursStores);
+    setCustomHoursOpen(true);
+  }
+
+  async function addCustomHours() {
+    if (!addStoreId) return;
+    if (!isValidScheduleHoursPair(addOpenMin, addCloseMin)) return;
+    const saved = await patch({
+      scheduleHoursStoreId: addStoreId,
+      scheduleStoreOpenMin: addOpenMin,
+      scheduleStoreCloseMin: addCloseMin,
+    });
+    if (!saved) return;
+    setCustomDrafts((prev) => ({
+      ...prev,
+      [addStoreId]: { openMin: addOpenMin, closeMin: addCloseMin },
+    }));
+    resetAddDraft({
+      openMin: mods.scheduleDefaultOpenMin,
+      closeMin: mods.scheduleDefaultCloseMin,
+    });
+  }
+
+  async function confirmRemoveCustomHours() {
+    if (!removeCustomStoreId) return;
+    const targetId = removeCustomStoreId;
+    const saved = await patch({
+      scheduleHoursStoreId: targetId,
+      scheduleStoreOpenMin: null,
+      scheduleStoreCloseMin: null,
+    });
+    if (!saved) return;
+    setCustomDrafts((prev) => {
+      const next = { ...prev };
+      delete next[targetId];
+      return next;
+    });
+    setRemoveCustomStoreId(null);
+  }
+
+  function customHoursDirty(
+    store: HoursStoreRow,
+    draft: { openMin: number; closeMin: number },
+  ): boolean {
+    return (
+      draft.openMin !== store.scheduleOpenMin ||
+      draft.closeMin !== store.scheduleCloseMin
+    );
+  }
+
+  async function saveCustomHoursEdit(storeIdValue: string) {
+    const draft = customDrafts[storeIdValue];
+    if (!draft) return;
+    if (!isValidScheduleHoursPair(draft.openMin, draft.closeMin)) return;
+    await patch({
+      scheduleHoursStoreId: storeIdValue,
+      scheduleStoreOpenMin: draft.openMin,
+      scheduleStoreCloseMin: draft.closeMin,
+    });
   }
 
   function cycleSchedule() {
@@ -311,6 +506,22 @@ export default function SettingsPage() {
                   <p className="text-sm font-semibold text-foreground">
                     {t("settings.modSchedule")}
                   </p>
+                  {mods.scheduleEnabled &&
+                  mods.scheduleAccess !== "disabled" ? (
+                    <button
+                      type="button"
+                      className="mt-1.5 text-sm font-semibold text-primary disabled:opacity-50"
+                      disabled={saving}
+                      onClick={() => {
+                        setDraftDefaultOpenMin(mods.scheduleDefaultOpenMin);
+                        setDraftDefaultCloseMin(mods.scheduleDefaultCloseMin);
+                        setCustomHoursOpen(false);
+                        setDetailsOpen(true);
+                      }}
+                    >
+                      {t("settings.scheduleDetails")}
+                    </button>
+                  ) : null}
                 </div>
                 <ScheduleTri
                   value={
@@ -436,6 +647,273 @@ export default function SettingsPage() {
               ) : null}
             </div>
           </div>
+
+          {detailsOpen ? (
+            <div
+              className="fixed inset-x-0 z-[70] flex items-end justify-center bg-black/60 px-3 sm:items-center"
+              style={{ top: offsetTop, bottom: keyboardInset }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="schedule-details-title"
+              onClick={() => {
+                if (!saving) closeDetails();
+              }}
+            >
+              <div
+                className="mb-3 w-full max-w-sm rounded-2xl border border-card-border bg-background px-4 pb-4 pt-5 shadow-[0_20px_50px_rgba(0,0,0,0.5)] sm:mb-0"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <h2
+                  id="schedule-details-title"
+                  className="text-center text-lg font-semibold text-foreground"
+                >
+                  {t("settings.scheduleDetailsTitle")}
+                </h2>
+                {mods.scheduleAccess === "public" ? (
+                  <div className="mt-4 flex items-center justify-between gap-3">
+                    <p className="min-w-0 text-sm font-medium text-foreground">
+                      {t("settings.scheduleSeeAllStores")}
+                    </p>
+                    <div
+                      role="radiogroup"
+                      aria-label={t("settings.scheduleSeeAllStores")}
+                      className="inline-flex shrink-0 rounded-lg border border-card-border p-0.5"
+                    >
+                      {(
+                        [
+                          {
+                            value: true,
+                            label: t("settings.scheduleSeeAllOn"),
+                          },
+                          {
+                            value: false,
+                            label: t("settings.scheduleSeeAllOff"),
+                          },
+                        ] as const
+                      ).map((option) => {
+                        const active =
+                          option.value === mods.scheduleSeeAllStores;
+                        return (
+                          <button
+                            key={String(option.value)}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            disabled={saving}
+                            onClick={() => {
+                              if (option.value === mods.scheduleSeeAllStores) {
+                                return;
+                              }
+                              void patch({
+                                scheduleSeeAllStores: option.value,
+                              });
+                            }}
+                            className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                              active
+                                ? "bg-primary/15 text-primary"
+                                : "text-muted hover:text-foreground"
+                            }`}
+                          >
+                            {option.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="mt-4">
+                  <p className="text-sm font-medium text-foreground">
+                    {t("settings.scheduleDefaultHours")}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {t("settings.scheduleDefaultHoursHint")}
+                  </p>
+                  <div className="mt-2">
+                    <ScheduleHoursFields
+                      openMin={draftDefaultOpenMin}
+                      closeMin={draftDefaultCloseMin}
+                      fromLabel={t("schedule.shiftFrom")}
+                      toLabel={t("schedule.shiftTo")}
+                      disabled={saving}
+                      onChange={(next) => {
+                        setDraftDefaultOpenMin(next.openMin);
+                        setDraftDefaultCloseMin(next.closeMin);
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    className="text-sm font-semibold text-primary disabled:opacity-50"
+                    disabled={saving || allHoursStores.length === 0}
+                    onClick={() => {
+                      if (customHoursOpen) {
+                        setCustomHoursOpen(false);
+                        setRemoveCustomStoreId(null);
+                        return;
+                      }
+                      openCustomHours();
+                    }}
+                  >
+                    {t("settings.scheduleCustomHours")}
+                  </button>
+                </div>
+
+                {customHoursOpen ? (
+                  <div className="mt-3 space-y-3">
+                    {configuredCustomStores.map((store) => {
+                      const draft = customDrafts[store.id] ?? {
+                        openMin: store.scheduleOpenMin!,
+                        closeMin: store.scheduleCloseMin!,
+                      };
+                      const dirty = customHoursDirty(store, draft);
+                      const canSave =
+                        dirty &&
+                        isValidScheduleHoursPair(draft.openMin, draft.closeMin);
+                      return (
+                        <div
+                          key={store.id}
+                          className="space-y-2 rounded-xl border border-card-border px-3 py-3"
+                        >
+                          <div className="flex items-center gap-2">
+                            <p className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
+                              {store.name}
+                            </p>
+                            <button
+                              type="button"
+                              className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-danger-border text-danger disabled:opacity-50"
+                              disabled={saving}
+                              aria-label={t(
+                                "settings.scheduleClearCustomHours",
+                              )}
+                              onClick={() => setRemoveCustomStoreId(store.id)}
+                            >
+                              <TrashIcon className="size-4" />
+                            </button>
+                          </div>
+                          <ScheduleHoursFields
+                            openMin={draft.openMin}
+                            closeMin={draft.closeMin}
+                            fromLabel={t("schedule.shiftFrom")}
+                            toLabel={t("schedule.shiftTo")}
+                            disabled={saving}
+                            onChange={(next) => {
+                              setCustomDrafts((prev) => ({
+                                ...prev,
+                                [store.id]: next,
+                              }));
+                            }}
+                          />
+                          {dirty ? (
+                            <button
+                              type="button"
+                              className="w-full rounded-xl border border-primary px-3 py-2.5 text-sm font-semibold text-primary disabled:opacity-50"
+                              disabled={saving || !canSave}
+                              onClick={() => void saveCustomHoursEdit(store.id)}
+                            >
+                              {t("common.save")}
+                            </button>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+
+                    {addStoreOptions.length > 0 ? (
+                      <div className="space-y-2 rounded-xl border border-dashed border-card-border px-3 py-3">
+                        <div className="flex items-end gap-2">
+                          <div className="min-w-0 flex-1">
+                            <MenuSelect
+                              label={t("settings.scheduleCustomStore")}
+                              value={addStoreId}
+                              options={addStoreOptions}
+                              onChange={setAddStoreId}
+                              disabled={saving}
+                              placeholder={t(
+                                "settings.scheduleCustomStorePlaceholder",
+                              )}
+                              searchable={addStoreOptions.length > 8}
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            className="mb-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-primary text-primary disabled:opacity-50"
+                            disabled={
+                              saving ||
+                              !addStoreId ||
+                              !isValidScheduleHoursPair(addOpenMin, addCloseMin)
+                            }
+                            aria-label={t("settings.scheduleCustomHoursAdd")}
+                            onClick={() => void addCustomHours()}
+                          >
+                            <AddNavIcon className="size-4" />
+                          </button>
+                        </div>
+                        <ScheduleHoursFields
+                          openMin={addOpenMin}
+                          closeMin={addCloseMin}
+                          fromLabel={t("schedule.shiftFrom")}
+                          toLabel={t("schedule.shiftTo")}
+                          disabled={saving || !addStoreId}
+                          onChange={(next) => {
+                            setAddOpenMin(next.openMin);
+                            setAddCloseMin(next.closeMin);
+                          }}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div className="mt-4">
+                  <PrimaryButton
+                    type="button"
+                    disabled={
+                      saving ||
+                      !isValidScheduleHoursPair(
+                        draftDefaultOpenMin,
+                        draftDefaultCloseMin,
+                      )
+                    }
+                    onClick={() => {
+                      void (async () => {
+                        const defaultChanged =
+                          draftDefaultOpenMin !==
+                            mods.scheduleDefaultOpenMin ||
+                          draftDefaultCloseMin !==
+                            mods.scheduleDefaultCloseMin;
+                        if (defaultChanged) {
+                          const saved = await patch({
+                            scheduleDefaultOpenMin: draftDefaultOpenMin,
+                            scheduleDefaultCloseMin: draftDefaultCloseMin,
+                          });
+                          if (!saved) return;
+                        }
+                        closeDetails();
+                      })();
+                    }}
+                  >
+                    {t("settings.scheduleDetailsClose")}
+                  </PrimaryButton>
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {removeCustomStore ? (
+            <RemoveConfirmDialog
+              title={t("settings.scheduleClearCustomTitle")}
+              message={t("settings.scheduleClearCustomMessage")}
+              itemLabel={removeCustomStore.name}
+              cancelLabel={t("common.cancel")}
+              removeLabel={t("common.delete")}
+              busy={saving}
+              onCancel={() => setRemoveCustomStoreId(null)}
+              onConfirm={() => void confirmRemoveCustomHours()}
+            />
+          ) : null}
         </>
       )}
     </div>

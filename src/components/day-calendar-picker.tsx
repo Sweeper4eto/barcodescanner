@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   CalendarIcon,
   ChevronBackIcon,
@@ -15,6 +15,26 @@ import {
   ymdFromParts,
 } from "@/lib/day-calendar";
 
+const PANEL_VIEWPORT_MARGIN_PX = 8;
+
+/** Monday–Sunday YMD set for the week containing `ymd`. */
+function weekYmdSet(ymd: string): Set<string> {
+  const parts = parseYmdParts(ymd);
+  if (!parts) return new Set();
+  const anchor = new Date(parts.year, parts.monthIndex, parts.day, 12, 0, 0, 0);
+  const dow = anchor.getDay();
+  const mondayOffset = dow === 0 ? -6 : 1 - dow;
+  const monday = new Date(anchor);
+  monday.setDate(anchor.getDate() + mondayOffset);
+  const out = new Set<string>();
+  for (let i = 0; i < 7; i += 1) {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    out.add(ymdFromParts(d.getFullYear(), d.getMonth(), d.getDate()));
+  }
+  return out;
+}
+
 type Props = {
   value: string;
   onChange: (ymd: string) => void;
@@ -24,6 +44,13 @@ type Props = {
   maxYmd?: string | null;
   /** Extra class on the trigger button. */
   triggerClassName?: string;
+  /** Override trigger/dialog accessible name (defaults to temperature.pickDay). */
+  ariaLabel?: string;
+  /**
+   * When set (any day in a week as YYYY-MM-DD), highlight that whole Mon–Sun
+   * week in the grid (useful for week pickers).
+   */
+  highlightWeekOf?: string | null;
 };
 
 export function DayCalendarPicker({
@@ -32,10 +59,13 @@ export function DayCalendarPicker({
   minYmd,
   maxYmd,
   triggerClassName = "",
+  ariaLabel,
+  highlightWeekOf,
 }: Props) {
   const { t, monthName } = useT();
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const selected = parseYmdParts(value);
   const [viewYear, setViewYear] = useState(
@@ -76,10 +106,53 @@ export function DayCalendarPicker({
     };
   }, [open]);
 
+  // Fixed to the viewport so a right-side trigger cannot clip the panel.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const root = rootRef.current;
+    const panel = panelRef.current;
+    if (!root || !panel) return;
+
+    function place() {
+      if (!root || !panel) return;
+      const trigger = root.getBoundingClientRect();
+      const panelW = panel.offsetWidth;
+      const panelH = panel.offsetHeight;
+      const margin = PANEL_VIEWPORT_MARGIN_PX;
+      // Prefer right-align under the trigger (schedule header sits on the right).
+      let left = trigger.right - panelW;
+      if (left < margin) left = margin;
+      if (left + panelW > window.innerWidth - margin) {
+        left = window.innerWidth - margin - panelW;
+      }
+
+      let top = trigger.bottom + 4;
+      if (top + panelH > window.innerHeight - margin) {
+        top = Math.max(margin, trigger.top - 4 - panelH);
+      }
+
+      panel.style.position = "fixed";
+      panel.style.left = `${left}px`;
+      panel.style.top = `${top}px`;
+      panel.style.right = "auto";
+      panel.style.margin = "0";
+    }
+
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open, viewYear, viewMonth]);
+
+  const label = ariaLabel ?? t("temperature.pickDay");
   const weekdayLabels = t("expiry.weekdays").split(",");
   const cells = monthDayCells(viewYear, viewMonth);
   const prevMonth = shiftCalendarMonth(viewYear, viewMonth, -1);
   const nextMonth = shiftCalendarMonth(viewYear, viewMonth, 1);
+  const highlightedWeek = weekYmdSet(highlightWeekOf ?? value);
 
   function monthHasSelectableDay(year: number, monthIndex: number): boolean {
     const dim = new Date(year, monthIndex + 1, 0).getDate();
@@ -110,7 +183,7 @@ export function DayCalendarPicker({
         className={`inline-flex size-9 items-center justify-center rounded-xl border border-card-border text-foreground ${
           open ? "border-primary text-primary" : ""
         } ${triggerClassName}`}
-        aria-label={t("temperature.pickDay")}
+        aria-label={label}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((prev) => !prev)}
@@ -119,10 +192,11 @@ export function DayCalendarPicker({
       </button>
       {open ? (
         <div
+          ref={panelRef}
           id={panelId}
           role="dialog"
-          aria-label={t("temperature.pickDay")}
-          className="absolute left-0 top-full z-30 mt-1 w-[min(18.5rem,calc(100vw-2rem))] rounded-2xl border border-card-border bg-zinc-950 p-2.5 shadow-lg"
+          aria-label={label}
+          className="z-50 w-[min(18.5rem,calc(100vw-2rem))] rounded-2xl border border-card-border bg-zinc-950 p-2.5 shadow-lg"
         >
           <div className="mb-2 flex items-center gap-1">
             <button
@@ -166,6 +240,7 @@ export function DayCalendarPicker({
               const ymd = ymdFromParts(viewYear, viewMonth, day);
               const selectable = isYmdSelectable(ymd, minYmd, maxYmd);
               const isSelected = ymd === value;
+              const inWeek = highlightedWeek.has(ymd);
               return (
                 <button
                   key={ymd}
@@ -175,7 +250,9 @@ export function DayCalendarPicker({
                   className={`rounded-lg py-1.5 text-xs font-semibold tabular-nums disabled:opacity-30 ${
                     isSelected
                       ? "border border-primary bg-selected text-primary"
-                      : "border border-transparent text-foreground"
+                      : inWeek
+                        ? "border border-primary/40 bg-selected/50 text-primary"
+                        : "border border-transparent text-foreground"
                   }`}
                 >
                   {day}

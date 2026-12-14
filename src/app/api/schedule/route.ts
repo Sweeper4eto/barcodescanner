@@ -1,37 +1,37 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireSession } from "@/lib/auth";
-import { requireStoreManagerOrOwner } from "@/lib/client-owner";
-import { isStoreManagerLike } from "@/lib/client-roles";
+import {
+  listManagedStoreIds,
+  requireStoreManagerOrOwner,
+} from "@/lib/client-owner";
+import { isAccountOwner, isStoreManagerLike } from "@/lib/client-roles";
 import { db } from "@/lib/db";
-import { userCanAccessStore } from "@/lib/store-access";
 import { apiT } from "@/i18n";
 import {
-  autoFillDay,
   clampScheduleMinutes,
+  findCrossStoreOverlap,
   isValidWeekStart,
   mondayOfWeek,
   parseScheduleAccess,
+  resolveScheduleHours,
   validateDayShifts,
   type ScheduleAccess,
+  type ScheduleHoursWindow,
   type ScheduleMode,
   type ShiftDraft,
 } from "@/lib/schedule";
-import { hoursThisMonthByUserIds } from "@/lib/schedule-month-hours";
 
 const ownerBody = z.object({
   storeId: z.string().min(1),
   weekStart: z.string().min(1),
   dayIndex: z.number().int().min(0).max(6),
   action: z.enum([
-    "setMode",
-    "runAuto",
     "setShifts",
     "setParticipant",
     "finalize",
     "reopen",
   ]),
-  mode: z.enum(["auto", "manual"]).optional(),
   userId: z.string().min(1).optional(),
   scheduleParticipant: z.boolean().optional(),
   shifts: z
@@ -90,6 +90,11 @@ async function getDay(weekId: string, dayIndex: number) {
   });
 }
 
+/** Account owners may schedule any teammate; managers only store-linked people. */
+function staffScopeForRole(role: string | null | undefined): "store" | "client" {
+  return isAccountOwner(role) ? "client" : "store";
+}
+
 /** Store-linked staff, or every active team user on the account (owners). */
 async function loadStaff(
   storeId: string,
@@ -137,23 +142,24 @@ async function loadStaff(
   return links.map((link) => link.user);
 }
 
-function participantIdsForDay(
-  staff: { id: string }[],
-  excludedUserIds: string[],
-): string[] {
-  const excluded = new Set(excludedUserIds);
-  return staff.filter((s) => !excluded.has(s.id)).map((s) => s.id);
-}
-
 async function resolveScheduleGate(storeId: string): Promise<{
   enabled: boolean;
   access: ScheduleAccess;
+  seeAllStores: boolean;
+  clientId: string | null;
 }> {
   const store = await db.store.findUnique({
     where: { id: storeId },
     select: {
+      clientId: true,
       scheduleAccess: true,
-      client: { select: { scheduleEnabled: true, scheduleAccess: true } },
+      client: {
+        select: {
+          scheduleEnabled: true,
+          scheduleAccess: true,
+          scheduleSeeAllStores: true,
+        },
+      },
     },
   });
   return {
@@ -162,7 +168,39 @@ async function resolveScheduleGate(storeId: string): Promise<{
     access: parseScheduleAccess(
       store?.scheduleAccess ?? store?.client?.scheduleAccess,
     ),
+    seeAllStores: Boolean(store?.client?.scheduleSeeAllStores),
+    clientId: store?.clientId ?? null,
   };
+}
+
+async function loadActiveClientStore(storeId: string, clientId: string) {
+  return db.store.findFirst({
+    where: { id: storeId, clientId, active: true },
+    select: {
+      id: true,
+      clientId: true,
+      name: true,
+      scheduleOpenMin: true,
+      scheduleCloseMin: true,
+      client: {
+        select: {
+          scheduleOpenMin: true,
+          scheduleCloseMin: true,
+        },
+      },
+    },
+  });
+}
+
+function hoursForStore(
+  store: NonNullable<Awaited<ReturnType<typeof loadActiveClientStore>>>,
+): ScheduleHoursWindow {
+  return resolveScheduleHours({
+    clientOpenMin: store.client.scheduleOpenMin,
+    clientCloseMin: store.client.scheduleCloseMin,
+    storeOpenMin: store.scheduleOpenMin,
+    storeCloseMin: store.scheduleCloseMin,
+  });
 }
 
 /** Returns an error response when the account schedule mode blocks this user. */
@@ -209,6 +247,7 @@ function serializeWeek(
   }[],
   isOwner: boolean,
   meId: string,
+  hours: ScheduleHoursWindow,
 ) {
   const byIndex = new Map(week.days.map((d) => [d.dayIndex, d]));
   const excludedByDay = new Map<number, string[]>();
@@ -237,6 +276,7 @@ function serializeWeek(
     days,
     staff,
     shifts: week.shifts,
+    hours,
     me: { userId: meId, isOwner },
   };
 }
@@ -250,39 +290,6 @@ async function loadFullWeek(weekId: string) {
       dayExclusions: { select: { userId: true, dayIndex: true } },
     },
   });
-}
-
-async function excludedUserIdsForDay(
-  weekId: string,
-  dayIndex: number,
-): Promise<string[]> {
-  const rows = await db.scheduleDayExclusion.findMany({
-    where: { weekId, dayIndex },
-    select: { userId: true },
-  });
-  return rows.map((r) => r.userId);
-}
-
-async function runAutoFillForDay(args: {
-  clientId: string;
-  weekId: string;
-  dayIndex: number;
-  staffUserIds: string[];
-}) {
-  const { clientId, weekId, dayIndex, staffUserIds } = args;
-  const hoursThisMonthMin = await hoursThisMonthByUserIds(
-    clientId,
-    staffUserIds,
-  );
-  await replaceDayShifts(
-    weekId,
-    dayIndex,
-    autoFillDay({
-      dayIndex,
-      staffUserIds,
-      hoursThisMonthMin,
-    }),
-  );
 }
 
 export async function GET(request: Request) {
@@ -308,7 +315,14 @@ export async function GET(request: Request) {
     );
   }
 
-  const store = await userCanAccessStore(session.userId, storeId);
+  if (session.role !== "USER" || !session.clientId) {
+    return NextResponse.json(
+      { error: apiT(request, "errors.forbidden") },
+      { status: 403 },
+    );
+  }
+
+  const store = await loadActiveClientStore(storeId, session.clientId);
   if (!store) {
     return NextResponse.json(
       { error: apiT(request, "errors.forbidden") },
@@ -320,22 +334,49 @@ export async function GET(request: Request) {
     where: { id: session.userId },
     select: { clientRole: true },
   });
-  const isOwner = isStoreManagerLike(me?.clientRole);
-  const accessDenied = scheduleAccessDenied(
-    request,
-    await resolveScheduleGate(storeId),
-    isOwner,
+  const managedIds = await listManagedStoreIds(
+    session.userId,
+    session.clientId,
+    me?.clientRole,
   );
+  const canEdit =
+    isAccountOwner(me?.clientRole) ||
+    (isStoreManagerLike(me?.clientRole) && managedIds.includes(storeId));
+  const linked = await db.userStore.findUnique({
+    where: {
+      userId_storeId: { userId: session.userId, storeId },
+    },
+    select: { storeId: true },
+  });
+  const gate = await resolveScheduleGate(storeId);
+  const accessDenied = scheduleAccessDenied(request, gate, canEdit);
   if (accessDenied) return accessDenied;
+
+  const mayView =
+    canEdit ||
+    Boolean(linked) ||
+    (gate.seeAllStores && gate.access === "public");
+  if (!mayView) {
+    return NextResponse.json(
+      { error: apiT(request, "errors.forbidden") },
+      { status: 403 },
+    );
+  }
 
   const week = await ensureWeek(storeId, weekStart);
   const full = await loadFullWeek(week.id);
-  const staff = await loadStaff(storeId, isOwner ? "client" : "store");
+  const staff = await loadStaff(
+    storeId,
+    canEdit ? staffScopeForRole(me?.clientRole) : "store",
+  );
+  const hours = hoursForStore(store);
 
-  return NextResponse.json(serializeWeek(full, staff, isOwner, session.userId));
+  return NextResponse.json(
+    serializeWeek(full, staff, canEdit, session.userId, hours),
+  );
 }
 
-/** Owner / store manager: per-day mode, auto-run, manual shifts, finalize / reopen. */
+/** Owner / store manager: manual shifts, finalize / reopen. */
 export async function PATCH(request: Request) {
   let session;
   try {
@@ -363,8 +404,22 @@ export async function PATCH(request: Request) {
     );
   }
 
-  const store = await userCanAccessStore(session.userId, storeId);
-  if (!store || store.clientId !== session.clientId) {
+  const store = await loadActiveClientStore(storeId, session.clientId);
+  if (!store) {
+    return NextResponse.json(
+      { error: apiT(request, "errors.forbidden") },
+      { status: 403 },
+    );
+  }
+
+  const managedIds = await listManagedStoreIds(
+    session.userId,
+    session.clientId,
+    session.clientRole,
+  );
+  const canEdit =
+    isAccountOwner(session.clientRole) || managedIds.includes(storeId);
+  if (!canEdit) {
     return NextResponse.json(
       { error: apiT(request, "errors.forbidden") },
       { status: 403 },
@@ -381,10 +436,14 @@ export async function PATCH(request: Request) {
   const week = await ensureWeek(storeId, weekStart);
   const day = await getDay(week.id, dayIndex);
 
+  // Shifts are live as soon as saved (auto-finalized). Owners may keep
+  // editing without a separate reopen step.
   if (
     day.status === "FINALIZED" &&
     action !== "reopen" &&
-    action !== "finalize"
+    action !== "finalize" &&
+    action !== "setShifts" &&
+    action !== "setParticipant"
   ) {
     return NextResponse.json(
       { error: apiT(request, "schedule.locked") },
@@ -396,36 +455,6 @@ export async function PATCH(request: Request) {
     await db.storeScheduleDay.update({
       where: { id: day.id },
       data: { status: "DRAFT", finalizedAt: null, mode: "manual" },
-    });
-  } else if (action === "setMode") {
-    const mode = parsed.data.mode ?? "auto";
-    await db.storeScheduleDay.update({
-      where: { id: day.id },
-      data: { mode },
-    });
-    if (mode === "auto") {
-      const staffForAuto = await loadStaff(storeId, "client");
-      const excluded = await excludedUserIdsForDay(week.id, dayIndex);
-      await runAutoFillForDay({
-        clientId: store.clientId,
-        weekId: week.id,
-        dayIndex,
-        staffUserIds: participantIdsForDay(staffForAuto, excluded),
-      });
-    }
-  } else if (action === "runAuto") {
-    // Equal split across included staff, then stay manual so the owner can tweak.
-    const staffForAuto = await loadStaff(storeId, "client");
-    const excluded = await excludedUserIdsForDay(week.id, dayIndex);
-    await runAutoFillForDay({
-      clientId: store.clientId,
-      weekId: week.id,
-      dayIndex,
-      staffUserIds: participantIdsForDay(staffForAuto, excluded),
-    });
-    await db.storeScheduleDay.update({
-      where: { id: day.id },
-      data: { mode: "manual" },
     });
   } else if (action === "setParticipant") {
     const targetUserId = parsed.data.userId;
@@ -450,6 +479,20 @@ export async function PATCH(request: Request) {
         { error: apiT(request, "errors.forbidden") },
         { status: 403 },
       );
+    }
+    if (!isAccountOwner(session.clientRole)) {
+      const storeLink = await db.userStore.findUnique({
+        where: {
+          userId_storeId: { userId: target.id, storeId },
+        },
+        select: { storeId: true },
+      });
+      if (!storeLink) {
+        return NextResponse.json(
+          { error: apiT(request, "errors.forbidden") },
+          { status: 403 },
+        );
+      }
     }
     if (included) {
       await db.scheduleDayExclusion.deleteMany({
@@ -480,44 +523,128 @@ export async function PATCH(request: Request) {
       });
     }
   } else if (action === "setShifts") {
+    const hours = hoursForStore(store);
     const shifts = (parsed.data.shifts ?? [])
       .filter((s) => s.dayIndex === dayIndex)
       .map((s) => ({
         ...s,
         dayIndex,
-        startMin: clampScheduleMinutes(s.startMin),
-        endMin: clampScheduleMinutes(s.endMin),
+        startMin: clampScheduleMinutes(s.startMin, hours),
+        endMin: clampScheduleMinutes(s.endMin, hours),
       }));
-    const check = validateDayShifts(shifts, { allowOverlap: true });
+    // Same-store: people may overlap; one person may not have two rows.
+    const check = validateDayShifts(shifts, {
+      allowOverlap: true,
+      window: hours,
+    });
     if (!check.ok) {
+      const key =
+        check.reason === "duplicateUser"
+          ? "schedule.duplicateUserDay"
+          : "schedule.invalidBounds";
       return NextResponse.json(
-        { error: apiT(request, "schedule.invalidBounds") },
+        { error: apiT(request, key) },
         { status: 400 },
       );
     }
     const shiftUserIds = [...new Set(shifts.map((s) => s.userId))];
     if (shiftUserIds.length > 0) {
-      const allowed = await db.user.findMany({
-        where: {
-          id: { in: shiftUserIds },
-          clientId: store.clientId,
-          role: "USER",
-          active: true,
-        },
-        select: { id: true },
-      });
+      const allowed = isAccountOwner(session.clientRole)
+        ? await db.user.findMany({
+            where: {
+              id: { in: shiftUserIds },
+              clientId: store.clientId,
+              role: "USER",
+              active: true,
+            },
+            select: { id: true },
+          })
+        : await db.userStore.findMany({
+            where: {
+              storeId,
+              userId: { in: shiftUserIds },
+              user: {
+                clientId: store.clientId,
+                role: "USER",
+                active: true,
+              },
+            },
+            select: { userId: true },
+          }).then((rows) => rows.map((row) => ({ id: row.userId })));
       if (allowed.length !== shiftUserIds.length) {
         return NextResponse.json(
           { error: apiT(request, "errors.forbidden") },
           { status: 403 },
         );
       }
+      const otherShifts = await db.scheduleShift.findMany({
+        where: {
+          dayIndex,
+          userId: { in: shiftUserIds },
+          week: {
+            weekStart,
+            storeId: { not: storeId },
+            store: { clientId: store.clientId },
+          },
+        },
+        select: {
+          userId: true,
+          dayIndex: true,
+          startMin: true,
+          endMin: true,
+          week: {
+            select: {
+              storeId: true,
+              store: { select: { name: true } },
+            },
+          },
+        },
+      });
+      const mapped = otherShifts.map((row) => ({
+        userId: row.userId,
+        dayIndex: row.dayIndex,
+        startMin: row.startMin,
+        endMin: row.endMin,
+        storeId: row.week.storeId,
+        storeName: row.week.store.name,
+      }));
+      for (const shift of shifts) {
+        const hit = findCrossStoreOverlap({
+          userId: shift.userId,
+          dayIndex: shift.dayIndex,
+          startMin: shift.startMin,
+          endMin: shift.endMin,
+          otherShifts: mapped,
+        });
+        if (hit) {
+          return NextResponse.json(
+            {
+              error: apiT(request, "schedule.crossStoreConflict", {
+                store: hit.storeName?.trim() || "-",
+              }),
+            },
+            { status: 409 },
+          );
+        }
+      }
     }
+    await replaceDayShifts(week.id, dayIndex, shifts);
+    // Entered shifts count immediately as the live schedule for the day.
     await db.storeScheduleDay.update({
       where: { id: day.id },
-      data: { mode: "manual" },
+      data:
+        shifts.length > 0
+          ? {
+              mode: "manual",
+              status: "FINALIZED",
+              finalizedAt: new Date(),
+            }
+          : {
+              mode: "manual",
+              status: "DRAFT",
+              finalizedAt: null,
+            },
     });
-    await replaceDayShifts(week.id, dayIndex, shifts);
   } else if (action === "finalize") {
     await db.storeScheduleDay.update({
       where: { id: day.id },
@@ -529,10 +656,13 @@ export async function PATCH(request: Request) {
   }
 
   const full = await loadFullWeek(week.id);
-  const staff = await loadStaff(storeId, "client");
+  const staff = await loadStaff(
+    storeId,
+    staffScopeForRole(session.clientRole),
+  );
 
   return NextResponse.json(
-    serializeWeek(full, staff, true, session.userId),
+    serializeWeek(full, staff, true, session.userId, hoursForStore(store)),
   );
 }
 

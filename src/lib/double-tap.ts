@@ -11,15 +11,18 @@ const GHOST_MOUSE_MS = 700;
 export type DoubleTapState = {
   at: number;
   pointerType: string;
+  /** Same target required for a double tap (e.g. storeId:dayIndex). */
+  targetId: string;
 };
 
 export type PointerTap = {
   pointerType: string;
   button?: number;
+  targetId?: string;
 };
 
 export function emptyDoubleTapState(): DoubleTapState {
-  return { at: 0, pointerType: "" };
+  return { at: 0, pointerType: "", targetId: "" };
 }
 
 /**
@@ -42,13 +45,16 @@ export function applyPointerTap(
   ) {
     return { doubleTap: false, state };
   }
+  const targetId = event.targetId ?? "";
   const gap = now - state.at;
+  const sameTarget = !targetId || !state.targetId || state.targetId === targetId;
   const doubleTap =
     gap >= MIN_GAP_MS &&
     gap < DOUBLE_TAP_MS &&
-    state.pointerType === event.pointerType;
+    state.pointerType === event.pointerType &&
+    sameTarget;
   return {
     doubleTap,
-    state: { at: now, pointerType: event.pointerType },
+    state: { at: now, pointerType: event.pointerType, targetId },
   };
 }

@@ -1773,6 +1773,163 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "График: катинарът е фон зад числото върху цялото квадратче на деня.",
     href: "/app/schedule",
   },
+  {
+    key: "2026-12-schedule-board-columns",
+    titleEn:
+      "Schedule: stores as columns, days with +, and a popup to pick person and hours.",
+    titleBg:
+      "График: обектите са колони, дните са с +, а смяната се добавя с човек и часове.",
+    href: "/app/schedule",
+  },
+  {
+    key: "2026-12-schedule-live-shifts",
+    titleEn:
+      "Schedule: added shifts count right away. No separate finalize step.",
+    titleBg:
+      "График: въведените смени се броят веднага. Без отделна финализация.",
+    href: "/app/schedule",
+  },
+  {
+    key: "2026-12-schedule-export-entered",
+    titleEn: "Schedule: PDF and picture export include every entered shift.",
+    titleBg: "График: PDF и снимка включват всички въведени смени.",
+    href: "/app/schedule",
+  },
+  {
+    key: "2026-12-schedule-header-actions",
+    titleEn:
+      "Schedule: calendar and save sit next to the title; week arrows stay on their own row.",
+    titleBg:
+      "График: календарът и записът са до заглавието; седмицата със стрелките е на отделен ред.",
+    href: "/app/schedule",
+  },
+  {
+    key: "2026-12-schedule-multi-store-export",
+    titleEn:
+      "Schedule: hold a location to select several, then save PDF or picture for all of them.",
+    titleBg:
+      "График: задръжте обект, за да изберете няколко, после запазете PDF или снимка за всички.",
+    href: "/app/schedule",
+  },
+  {
+    key: "2026-12-schedule-add-shift-context",
+    titleEn: "Schedule: add-shift popup shows the location and day.",
+    titleBg: "График: в попапа за смяна се виждат обектът и денят.",
+    href: "/app/schedule",
+  },
+  {
+    key: "2026-12-schedule-day-fill-vertical",
+    titleEn:
+      "Schedule: day coverage is a vertical bar on the left that matches the card height.",
+    titleBg:
+      "График: покритието на деня е вертикална лента вляво с височината на картата.",
+    href: "/app/schedule",
+  },
+  {
+    key: "2026-12-day-calendar-viewport",
+    titleEn: "Calendar picker stays fully on screen when opened from the right.",
+    titleBg: "Календарът остава изцяло на екрана, когато се отвори отдясно.",
+    href: "/app/schedule",
+  },
+  {
+    key: "2026-12-schedule-day-double-tap-edit",
+    titleEn:
+      "Schedule: tap a day to select it everywhere; double-tap to edit and pick the person.",
+    titleBg:
+      "График: тап на ден го маркира във всички обекти; двоен тап отваря редакция с избор на човек.",
+    href: "/app/schedule",
+  },
+  {
+    key: "2026-12-schedule-export-store-columns",
+    titleEn:
+      "Schedule export: up to three locations side by side, then more on the next row.",
+    titleBg:
+      "Експорт на график: до три обекта едно до друго, а следващите на ред под тях.",
+    href: "/app/schedule",
+  },
+  {
+    key: "2026-12-schedule-export-board",
+    titleEn:
+      "Schedule export: compact day rows with colored names, Expire365 style, no legend.",
+    titleBg:
+      "Експорт на график: компактни дни с цветни имена в стил Expire365, без легенда.",
+    href: "/app/schedule",
+  },
+  {
+    key: "2026-12-schedule-export-day-align",
+    titleEn:
+      "Schedule export: Mondays, Tuesdays and the other days line up across locations on one page.",
+    titleBg:
+      "Експорт на график: понеделниците, вторниците и другите дни са подравнени между обектите на една страница.",
+    href: "/app/schedule",
+  },
+  {
+    key: "2026-12-schedule-export-logo",
+    titleEn: "Schedule export: PDF and picture include the expire365 logo.",
+    titleBg: "Експорт на график: PDF и снимка включват логото на expire365.",
+    href: "/app/schedule",
+  },
+  {
+    key: "2026-12-schedule-staff-colors",
+    titleEn:
+      "Schedule: each person gets a distinct name color across locations and export.",
+    titleBg:
+      "График: всеки човек има различен цвят на името в обектите и при експорт.",
+    href: "/app/schedule",
+  },
+  {
+    key: "2026-12-schedule-app-day-align",
+    titleEn:
+      "Schedule board: Mondays, Tuesdays and the other days line up across locations in the app.",
+    titleBg:
+      "График: понеделниците, вторниците и другите дни са подравнени между обектите и в приложението.",
+    href: "/app/schedule",
+  },
+  {
+    key: "2026-12-schedule-no-auto",
+    titleEn: "Schedule: Automatic schedule was removed. Add shifts with + only.",
+    titleBg: "График: Автоматичният график е премахнат. Смени се добавят само с +.",
+    href: "/app/schedule",
+  },
+  {
+    key: "2026-12-schedule-column-card",
+    titleEn:
+      "Schedule: each location is one column again; hold any day to highlight the whole store.",
+    titleBg:
+      "График: всеки обект е отново една колона; задръж който и да е ден, за да маркираш целия магазин.",
+    href: "/app/schedule",
+  },
+  {
+    key: "2026-12-schedule-see-all-stores",
+    titleEn:
+      "Settings → Schedule Details: choose whether everyone sees every location’s schedule (view only).",
+    titleBg:
+      "Настройки → Детайли за график: изберете дали всички виждат графика на всички обекти (само преглед).",
+    href: "/app/settings",
+  },
+  {
+    key: "2026-12-team-role-dropdown",
+    titleEn: "Team: pick Owner, Manager, or Staff from a role dropdown when adding a user.",
+    titleBg:
+      "Екип: при нов потребител ролята се избира от падащо меню (Собственик, Управител, Служител).",
+    href: "/app/team",
+  },
+  {
+    key: "2026-12-schedule-manager-store-staff",
+    titleEn:
+      "Schedule: store managers edit only their locations and can assign only people linked to those stores.",
+    titleBg:
+      "График: управителят прави смени само за своите обекти и само с хора, асайнати към тях.",
+    href: "/app/schedule",
+  },
+  {
+    key: "2026-12-schedule-working-hours",
+    titleEn:
+      "Settings → Schedule Details: set default working hours for all locations, or custom hours per store. Fill % and shift times use that window.",
+    titleBg:
+      "Настройки → Детайли за график: задайте работно време по подразбиране за всички обекти или персонално за един. Запълнеността и часовете на смените следват този диапазон.",
+    href: "/app/settings",
+  },
 ];
 
 

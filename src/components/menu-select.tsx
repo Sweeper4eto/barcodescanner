@@ -18,6 +18,8 @@ export type MenuSelectOption<T extends string> = {
   value: T;
   label: string;
   disabled?: boolean;
+  /** Optional leading glyph in the trigger and menu row. */
+  icon?: ReactNode;
 };
 
 type MenuSelectProps<T extends string> = {
@@ -115,6 +117,7 @@ export function MenuSelect<T extends string>({
   }, [orderedOptions, pinnedValues, query]);
   const selected = orderedOptions.find((option) => option.value === value);
   const displayLabel = selected?.label ?? placeholder ?? "";
+  const triggerIcon = leadingIcon ?? selected?.icon;
   const compact = size === "compact";
 
   useEffect(() => {
@@ -353,7 +356,7 @@ export function MenuSelect<T extends string>({
                           if (node) optionRefs.current.set(option.value, node);
                           else optionRefs.current.delete(option.value);
                         }}
-                        className={`flex w-full px-3 py-2.5 text-left text-sm disabled:cursor-not-allowed disabled:opacity-40 ${
+                        className={`flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm disabled:cursor-not-allowed disabled:opacity-40 ${
                           active
                             ? "bg-selected text-primary"
                             : "text-foreground hover:bg-selected/40"
@@ -369,7 +372,19 @@ export function MenuSelect<T extends string>({
                           setOpen(false);
                         }}
                       >
-                        {option.label}
+                        {option.icon ? (
+                          <span
+                            aria-hidden
+                            className={`shrink-0 [&_svg]:size-4 ${
+                              active ? "text-primary" : "text-muted"
+                            }`}
+                          >
+                            {option.icon}
+                          </span>
+                        ) : null}
+                        <span className="min-w-0 flex-1 truncate">
+                          {option.label}
+                        </span>
                       </button>
                     </li>
                   );
@@ -408,12 +423,12 @@ export function MenuSelect<T extends string>({
           setOpen((current) => !current);
         }}
       >
-        {leadingIcon ? (
+        {triggerIcon ? (
           <span
             aria-hidden
             className={`shrink-0 text-muted ${compact ? "[&_svg]:size-3.5" : "[&_svg]:size-4"}`}
           >
-            {leadingIcon}
+            {triggerIcon}
           </span>
         ) : null}
         <span

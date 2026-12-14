@@ -17,7 +17,10 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 
 ## Build next (todo — important only)
 
+- [x] **Schedule board redesign** — multi-store columns, day rows with +, add-shift popup; live shifts (no finalize UI / day strip); cross-store overlap; fill bar; hold multi-select export; header calendar+disk; no auto-schedule
 - [x] **Location module settings** — `/app/settings` per store: schedule 3-state, checklists/temp toggles; incoming disabled; Team links here
+- [x] **Schedule see-all stores** — Details when Everyone; view all columns vs selected only; owner edits all, manager edits managed only
+- [x] **Schedule working hours** — Details: default hours for all stores + Custom per store; fill % and shift bounds use resolved window
 - [x] **Checklist multi comment photos** — Add photo stays below; up to 5 per task
 - [x] **Home icon hub (gradient)** — local only for now; long-press rearrange, free 9 slots/page, drop=save
 - [x] **Home hub only** — removed `newUiEnabled` / classic home; hub is always on

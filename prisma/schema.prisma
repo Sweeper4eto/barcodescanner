@@ -95,6 +95,16 @@ model Client {
    * disabled | private (owner only via Team) | public (everyone, home entry).
    */
   scheduleAccess     String    @default("private")
+  /**
+   * When true (and schedules are public), everyone sees every location’s
+   * schedule columns (view-only for non-managers). When false, only the
+   * store selected in the app header dropdown is shown.
+   */
+  scheduleSeeAllStores Boolean @default(false)
+  /** Default schedule open (minutes from midnight). Stores may override. */
+  scheduleOpenMin    Int       @default(420)
+  /** Default schedule close (minutes from midnight). Stores may override. */
+  scheduleCloseMin   Int       @default(1320)
   /** When false (default), this client is not required to pay. */
   paymentsRequired   Boolean   @default(false)
   /**
@@ -155,6 +165,16 @@ model Store {
   moduleTemperature Boolean       @default(true)
   /** When false, statistics hub/API are off for this location. */
   moduleAnalytics Boolean         @default(true)
+  /**
+   * Optional schedule open override (minutes from midnight).
+   * Null = use Client.scheduleOpenMin.
+   */
+  scheduleOpenMin Int?
+  /**
+   * Optional schedule close override (minutes from midnight).
+   * Null = use Client.scheduleCloseMin.
+   */
+  scheduleCloseMin Int?
   userLinks      UserStore[]
   inventory      InventoryEntry[]
   buyList        BuyListEntry[]

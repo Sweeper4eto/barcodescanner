@@ -16,6 +16,20 @@ export function formatAuditCompactWhen(iso: string): string {
   return `${dd}.${mm} ${hh}:${min}`;
 }
 
+/** Desktop audit "When" column. Always pass app `dateLocale` (bg-BG / en-GB), never bare toLocaleString(). */
+export function formatAuditOccurredAt(iso: string, locale: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString(locale, {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
 /** YYYY-MM-DD → DD.MM.YYYY (leave other text alone). */
 export function formatAuditDateDisplay(value: string): string {
   const trimmed = value.trim();

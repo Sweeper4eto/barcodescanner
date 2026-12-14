@@ -117,3 +117,31 @@ test("different pointer types do not form a double tap", () => {
   );
   assert.equal(mouse.doubleTap, false);
 });
+
+test("taps on different targets do not form a double tap", () => {
+  const first = applyPointerTap(
+    emptyDoubleTapState(),
+    { pointerType: "mouse", button: 0, targetId: "store:0" },
+    1_000,
+  );
+  const second = applyPointerTap(
+    first.state,
+    { pointerType: "mouse", button: 0, targetId: "store:5" },
+    1_120,
+  );
+  assert.equal(second.doubleTap, false);
+});
+
+test("taps on the same target still form a double tap", () => {
+  const first = applyPointerTap(
+    emptyDoubleTapState(),
+    { pointerType: "mouse", button: 0, targetId: "store:6" },
+    1_000,
+  );
+  const second = applyPointerTap(
+    first.state,
+    { pointerType: "mouse", button: 0, targetId: "store:6" },
+    1_120,
+  );
+  assert.equal(second.doubleTap, true);
+});

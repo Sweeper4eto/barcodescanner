@@ -8,7 +8,11 @@ import { requireSession } from "@/lib/auth";
 import { isStoreManagerLike } from "@/lib/client-roles";
 import { db } from "@/lib/db";
 import { apiT } from "@/i18n";
-import { SCHEDULE_ACCESS_OPTIONS } from "@/lib/schedule";
+import {
+  isValidScheduleHoursPair,
+  resolveScheduleHours,
+  SCHEDULE_ACCESS_OPTIONS,
+} from "@/lib/schedule";
 import {
   INCOMING_MODULE_AVAILABLE,
   parseStoreModuleSettings,
@@ -23,22 +27,73 @@ async function loadStoreModules(storeId: string, clientId: string) {
       moduleChecklists: true,
       moduleTemperature: true,
       moduleAnalytics: true,
-      client: { select: { scheduleEnabled: true, homeUser: true } },
+      scheduleOpenMin: true,
+      scheduleCloseMin: true,
+      client: {
+        select: {
+          scheduleEnabled: true,
+          homeUser: true,
+          scheduleSeeAllStores: true,
+          scheduleOpenMin: true,
+          scheduleCloseMin: true,
+        },
+      },
     },
   });
   return store;
 }
 
+async function loadHoursStores(clientId: string, managedIds: string[]) {
+  const ids = [...new Set(managedIds.map((id) => id.trim()).filter(Boolean))];
+  if (ids.length === 0) return [];
+  const stores = await db.store.findMany({
+    where: {
+      clientId,
+      active: true,
+      id: { in: ids },
+    },
+    select: {
+      id: true,
+      name: true,
+      scheduleOpenMin: true,
+      scheduleCloseMin: true,
+    },
+    orderBy: { name: "asc" },
+  });
+  return stores.map((store) => ({
+    id: store.id,
+    name: store.name,
+    scheduleOpenMin: store.scheduleOpenMin,
+    scheduleCloseMin: store.scheduleCloseMin,
+    customHours: store.scheduleOpenMin != null && store.scheduleCloseMin != null,
+  }));
+}
+
 function modulesPayload(
   store: NonNullable<Awaited<ReturnType<typeof loadStoreModules>>>,
+  hoursStores: Awaited<ReturnType<typeof loadHoursStores>>,
 ) {
   const parsed = parseStoreModuleSettings(store);
   const scheduleEnabled = store.client.scheduleEnabled ?? true;
+  const hours = resolveScheduleHours({
+    clientOpenMin: store.client.scheduleOpenMin,
+    clientCloseMin: store.client.scheduleCloseMin,
+    storeOpenMin: store.scheduleOpenMin,
+    storeCloseMin: store.scheduleCloseMin,
+  });
   return {
     storeId: store.id,
     homeUser: store.client.homeUser,
     scheduleEnabled,
     scheduleAccess: scheduleEnabled ? parsed.scheduleAccess : ("disabled" as const),
+    scheduleSeeAllStores: Boolean(store.client.scheduleSeeAllStores),
+    scheduleDefaultOpenMin: store.client.scheduleOpenMin,
+    scheduleDefaultCloseMin: store.client.scheduleCloseMin,
+    scheduleOpenMin: hours.openMin,
+    scheduleCloseMin: hours.closeMin,
+    scheduleHoursCustom:
+      store.scheduleOpenMin != null && store.scheduleCloseMin != null,
+    scheduleHoursStores: hoursStores,
     checklists: parsed.checklists,
     temperature: parsed.temperature,
     analytics: parsed.analytics,
@@ -83,13 +138,13 @@ export async function GET(request: Request) {
     where: { id: session.userId },
     select: { clientRole: true },
   });
+  const managedIds = await listManagedStoreIds(
+    session.userId,
+    session.clientId,
+    user?.clientRole,
+  );
   const managed =
-    isStoreManagerLike(user?.clientRole) &&
-    (await listManagedStoreIds(
-      session.userId,
-      session.clientId,
-      user?.clientRole,
-    )).includes(storeId);
+    isStoreManagerLike(user?.clientRole) && managedIds.includes(storeId);
 
   if (!link && !managed) {
     return NextResponse.json(
@@ -106,12 +161,21 @@ export async function GET(request: Request) {
     );
   }
 
-  return NextResponse.json(modulesPayload(store));
+  const hoursStores = await loadHoursStores(session.clientId, managedIds);
+  return NextResponse.json(modulesPayload(store, hoursStores));
 }
+
+const hoursMinSchema = z.number().int().min(0).max(24 * 60);
 
 const patchSchema = z.object({
   storeId: z.string().min(1),
   scheduleAccess: z.enum(SCHEDULE_ACCESS_OPTIONS).optional(),
+  scheduleSeeAllStores: z.boolean().optional(),
+  scheduleDefaultOpenMin: hoursMinSchema.optional(),
+  scheduleDefaultCloseMin: hoursMinSchema.optional(),
+  scheduleHoursStoreId: z.string().min(1).optional(),
+  scheduleStoreOpenMin: hoursMinSchema.nullable().optional(),
+  scheduleStoreCloseMin: hoursMinSchema.nullable().optional(),
   checklists: z.boolean().optional(),
   temperature: z.boolean().optional(),
   analytics: z.boolean().optional(),
@@ -167,6 +231,90 @@ export async function PATCH(request: Request) {
     );
   }
 
+  const hasDefaultOpen = parsed.data.scheduleDefaultOpenMin != null;
+  const hasDefaultClose = parsed.data.scheduleDefaultCloseMin != null;
+  if (hasDefaultOpen !== hasDefaultClose) {
+    return NextResponse.json(
+      { error: apiT(request, "errors.invalidData") },
+      { status: 400 },
+    );
+  }
+  if (
+    hasDefaultOpen &&
+    hasDefaultClose &&
+    !isValidScheduleHoursPair(
+      parsed.data.scheduleDefaultOpenMin!,
+      parsed.data.scheduleDefaultCloseMin!,
+    )
+  ) {
+    return NextResponse.json(
+      { error: apiT(request, "errors.invalidData") },
+      { status: 400 },
+    );
+  }
+
+  const customStoreId = parsed.data.scheduleHoursStoreId?.trim() || "";
+  const hasStoreOpen = parsed.data.scheduleStoreOpenMin !== undefined;
+  const hasStoreClose = parsed.data.scheduleStoreCloseMin !== undefined;
+  if (hasStoreOpen || hasStoreClose || customStoreId) {
+    if (!customStoreId || !managedIds.includes(customStoreId)) {
+      return NextResponse.json(
+        { error: apiT(request, "errors.noStoreAccess") },
+        { status: 403 },
+      );
+    }
+    if (!hasStoreOpen || !hasStoreClose) {
+      return NextResponse.json(
+        { error: apiT(request, "errors.invalidData") },
+        { status: 400 },
+      );
+    }
+    const open = parsed.data.scheduleStoreOpenMin;
+    const close = parsed.data.scheduleStoreCloseMin;
+    const clearing = open == null && close == null;
+    if (!clearing && (open == null || close == null)) {
+      return NextResponse.json(
+        { error: apiT(request, "errors.invalidData") },
+        { status: 400 },
+      );
+    }
+    if (!clearing && !isValidScheduleHoursPair(open!, close!)) {
+      return NextResponse.json(
+        { error: apiT(request, "errors.invalidData") },
+        { status: 400 },
+      );
+    }
+  }
+
+  if (parsed.data.scheduleSeeAllStores != null || hasDefaultOpen) {
+    await db.client.update({
+      where: { id: session.clientId },
+      data: {
+        ...(parsed.data.scheduleSeeAllStores != null
+          ? { scheduleSeeAllStores: parsed.data.scheduleSeeAllStores }
+          : {}),
+        ...(hasDefaultOpen
+          ? {
+              scheduleOpenMin: parsed.data.scheduleDefaultOpenMin!,
+              scheduleCloseMin: parsed.data.scheduleDefaultCloseMin!,
+            }
+          : {}),
+      },
+    });
+  }
+
+  if (customStoreId && hasStoreOpen && hasStoreClose) {
+    const open = parsed.data.scheduleStoreOpenMin;
+    const close = parsed.data.scheduleStoreCloseMin;
+    await db.store.update({
+      where: { id: customStoreId },
+      data:
+        open == null && close == null
+          ? { scheduleOpenMin: null, scheduleCloseMin: null }
+          : { scheduleOpenMin: open!, scheduleCloseMin: close! },
+    });
+  }
+
   const updated = await db.store.update({
     where: { id: parsed.data.storeId },
     data: {
@@ -189,7 +337,17 @@ export async function PATCH(request: Request) {
       moduleChecklists: true,
       moduleTemperature: true,
       moduleAnalytics: true,
-      client: { select: { scheduleEnabled: true, homeUser: true } },
+      scheduleOpenMin: true,
+      scheduleCloseMin: true,
+      client: {
+        select: {
+          scheduleEnabled: true,
+          homeUser: true,
+          scheduleSeeAllStores: true,
+          scheduleOpenMin: true,
+          scheduleCloseMin: true,
+        },
+      },
     },
   });
 
@@ -201,5 +359,6 @@ export async function PATCH(request: Request) {
     });
   }
 
-  return NextResponse.json(modulesPayload(updated));
+  const hoursStores = await loadHoursStores(session.clientId, managedIds);
+  return NextResponse.json(modulesPayload(updated, hoursStores));
 }

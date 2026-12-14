@@ -1,15 +1,25 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
-  autoFillDay,
+  findCrossStoreOverlap,
   formatDurationMinutes,
+  isValidScheduleHoursPair,
   monthStartYmd,
+  parseClockToMinutes,
+  resolveScheduleHours,
   SCHEDULE_CLOSE_MIN,
   SCHEDULE_OPEN_MIN,
-  SCHEDULE_SPAN_MIN,
+  scheduleCoverageRatio,
   scheduleDayMark,
+  shiftsOverlap,
   sumShiftMinutesInRange,
+  validateDayShifts,
+  validateWindow,
 } from "../src/lib/schedule";
+import {
+  scheduleCustomHoursAvailable,
+  scheduleCustomHoursConfigured,
+} from "../src/lib/schedule-custom-hours-ui";
 
 describe("schedule month hours", () => {
   test("monthStartYmd is the first local day of the month", () => {
@@ -52,33 +62,6 @@ describe("schedule month hours", () => {
   });
 });
 
-describe("autoFillDay", () => {
-  test("splits the day across all staff evenly", () => {
-    const staff = ["a", "b", "c"];
-    const shifts = autoFillDay({
-      dayIndex: 0,
-      staffUserIds: staff,
-    });
-    assert.equal(shifts.length, 3);
-    const covered = shifts.reduce((n, s) => n + (s.endMin - s.startMin), 0);
-    assert.equal(covered, SCHEDULE_SPAN_MIN);
-    assert.equal(Math.min(...shifts.map((s) => s.startMin)), SCHEDULE_OPEN_MIN);
-    assert.equal(Math.max(...shifts.map((s) => s.endMin)), SCHEDULE_CLOSE_MIN);
-  });
-
-  test("orders people with fewer month hours first", () => {
-    const shifts = autoFillDay({
-      dayIndex: 1,
-      staffUserIds: ["alice", "bob"],
-      hoursThisMonthMin: { alice: 20 * 60, bob: 5 * 60 },
-    });
-    assert.equal(shifts[0]?.userId, "bob");
-    assert.equal(shifts[1]?.userId, "alice");
-    assert.equal(shifts[0]?.startMin, SCHEDULE_OPEN_MIN);
-    assert.equal(shifts[1]?.endMin, SCHEDULE_CLOSE_MIN);
-  });
-});
-
 describe("schedule day mark", () => {
   test("finalized days use a lock, not a tick, even on today", () => {
     assert.equal(scheduleDayMark("FINALIZED", true, false), "lock");
@@ -89,5 +72,168 @@ describe("schedule day mark", () => {
     assert.equal(scheduleDayMark("DRAFT", true, false), "today-dot");
     assert.equal(scheduleDayMark("DRAFT", true, true), null);
     assert.equal(scheduleDayMark(undefined, false, false), null);
+  });
+});
+
+describe("schedule overlap and coverage", () => {
+  test("shiftsOverlap detects intersecting windows", () => {
+    assert.equal(
+      shiftsOverlap(
+        { startMin: 8 * 60, endMin: 12 * 60 },
+        { startMin: 11 * 60, endMin: 15 * 60 },
+      ),
+      true,
+    );
+    assert.equal(
+      shiftsOverlap(
+        { startMin: 8 * 60, endMin: 12 * 60 },
+        { startMin: 12 * 60, endMin: 16 * 60 },
+      ),
+      false,
+    );
+  });
+
+  test("findCrossStoreOverlap finds same person elsewhere", () => {
+    const hit = findCrossStoreOverlap({
+      userId: "u1",
+      dayIndex: 2,
+      startMin: 10 * 60,
+      endMin: 14 * 60,
+      otherShifts: [
+        {
+          userId: "u1",
+          dayIndex: 2,
+          startMin: 13 * 60,
+          endMin: 18 * 60,
+          storeId: "s2",
+          storeName: "1177",
+        },
+      ],
+    });
+    assert.equal(hit?.storeName, "1177");
+    assert.equal(
+      findCrossStoreOverlap({
+        userId: "u1",
+        dayIndex: 2,
+        startMin: 10 * 60,
+        endMin: 12 * 60,
+        otherShifts: [
+          {
+            userId: "u1",
+            dayIndex: 2,
+            startMin: 12 * 60,
+            endMin: 16 * 60,
+            storeName: "1177",
+          },
+        ],
+      }),
+      null,
+    );
+  });
+
+  test("validateDayShifts rejects duplicate user on same day", () => {
+    const check = validateDayShifts(
+      [
+        { userId: "a", dayIndex: 0, startMin: 8 * 60, endMin: 12 * 60 },
+        { userId: "a", dayIndex: 0, startMin: 13 * 60, endMin: 17 * 60 },
+      ],
+      { allowOverlap: true },
+    );
+    assert.equal(check.ok, false);
+    assert.equal(check.reason, "duplicateUser");
+  });
+
+  test("scheduleCoverageRatio is full when open window is covered", () => {
+    assert.equal(
+      scheduleCoverageRatio([
+        { startMin: SCHEDULE_OPEN_MIN, endMin: SCHEDULE_CLOSE_MIN },
+      ]),
+      1,
+    );
+    assert.ok(
+      scheduleCoverageRatio([
+        { startMin: SCHEDULE_OPEN_MIN, endMin: SCHEDULE_OPEN_MIN + 60 },
+      ]) < 1,
+    );
+  });
+
+  test("resolveScheduleHours prefers valid store custom over client default", () => {
+    assert.deepEqual(
+      resolveScheduleHours({
+        clientOpenMin: 8 * 60,
+        clientCloseMin: 20 * 60,
+        storeOpenMin: 9 * 60,
+        storeCloseMin: 18 * 60,
+      }),
+      { openMin: 9 * 60, closeMin: 18 * 60 },
+    );
+    assert.deepEqual(
+      resolveScheduleHours({
+        clientOpenMin: 8 * 60,
+        clientCloseMin: 20 * 60,
+        storeOpenMin: null,
+        storeCloseMin: null,
+      }),
+      { openMin: 8 * 60, closeMin: 20 * 60 },
+    );
+  });
+
+  test("coverage and validateWindow use a custom window", () => {
+    const window = { openMin: 9 * 60, closeMin: 17 * 60 };
+    assert.equal(
+      scheduleCoverageRatio(
+        [{ startMin: 9 * 60, endMin: 17 * 60 }],
+        window,
+      ),
+      1,
+    );
+    assert.equal(validateWindow(8 * 60, 12 * 60, window), false);
+    assert.equal(validateWindow(10 * 60, 16 * 60, window), true);
+    assert.equal(isValidScheduleHoursPair(9 * 60, 9 * 60), false);
+    assert.equal(isValidScheduleHoursPair(9 * 60, 17 * 60), true);
+  });
+
+  test("parseClockToMinutes accepts colon, hour-only, and mobile digits", () => {
+    assert.equal(parseClockToMinutes("23:00"), 23 * 60);
+    assert.equal(parseClockToMinutes("23"), 23 * 60);
+    assert.equal(parseClockToMinutes("2300"), 23 * 60);
+    assert.equal(parseClockToMinutes("9:30"), 9 * 60 + 30);
+    assert.equal(parseClockToMinutes("930"), 9 * 60 + 30);
+    assert.equal(parseClockToMinutes("0830"), 8 * 60 + 30);
+    assert.equal(parseClockToMinutes("24:00"), 24 * 60);
+    assert.equal(parseClockToMinutes("2400"), 24 * 60);
+    assert.equal(parseClockToMinutes("25"), null);
+    assert.equal(parseClockToMinutes("2360"), null);
+  });
+
+  test("custom hours UI partitions configured vs available stores", () => {
+    const stores = [
+      {
+        id: "a",
+        customHours: true,
+        scheduleOpenMin: 9 * 60,
+        scheduleCloseMin: 18 * 60,
+      },
+      {
+        id: "b",
+        customHours: false,
+        scheduleOpenMin: null,
+        scheduleCloseMin: null,
+      },
+      {
+        id: "c",
+        customHours: true,
+        scheduleOpenMin: null,
+        scheduleCloseMin: null,
+      },
+    ];
+    assert.deepEqual(
+      scheduleCustomHoursConfigured(stores).map((s) => s.id),
+      ["a"],
+    );
+    assert.deepEqual(
+      scheduleCustomHoursAvailable(stores).map((s) => s.id),
+      ["b", "c"],
+    );
   });
 });

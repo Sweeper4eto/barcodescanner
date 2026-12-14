@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CancelButton } from "@/components/cancel-button";
 import { LoadingSpinner, LoadingSpinnerPage } from "@/components/loading-spinner";
+import { MenuSelect } from "@/components/menu-select";
 import { MobilePageHeader } from "@/components/mobile-page-header";
 import { RegisterIcon, TrashIcon } from "@/components/app-nav-icons";
 import { useT } from "@/components/i18n-provider";
@@ -756,58 +757,50 @@ export default function TeamPage() {
               </div>
 
               <div className="mt-2.5">
-                <p className="mb-1 text-sm font-medium text-foreground">{t("team.role")}</p>
-                <div
-                  className={`grid gap-2 ${
-                    actorClientRole === "OWNER" ? "grid-cols-3" : "grid-cols-1"
-                  }`}
-                >
-                  {actorClientRole === "OWNER" ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRole("OWNER");
-                          setCanRemoveExpiry(true);
-                        }}
-                        className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-sm font-semibold transition-colors ${
-                          role === "OWNER"
-                            ? "border-primary bg-selected/50 text-primary"
-                            : "border-card-border text-foreground"
-                        }`}
-                      >
-                        <OwnerRoleIcon className="size-4 shrink-0" />
-                        {t("team.owner")}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRole("STORE_MANAGER");
-                          setCanRemoveExpiry(true);
-                        }}
-                        className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-1.5 py-2 text-sm font-semibold transition-colors ${
-                          role === "STORE_MANAGER"
-                            ? "border-primary bg-selected/50 text-primary"
-                            : "border-card-border text-foreground"
-                        }`}
-                      >
-                        <OwnerRoleIcon className="size-4 shrink-0" />
-                        {t("team.storeManager")}
-                      </button>
-                    </>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => setRole("MEMBER")}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-sm font-semibold transition-colors ${
-                      role === "MEMBER"
-                        ? "border-primary bg-selected/50 text-primary"
-                        : "border-card-border text-foreground"
-                    }`}
-                  >
-                    <StaffRoleIcon className="size-4 shrink-0" />
-                    {t("team.member")}
-                  </button>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="shrink-0 text-sm font-medium text-foreground">
+                    {t("team.role")}
+                  </p>
+                  <MenuSelect
+                    className="min-w-0 max-w-[14rem] flex-1"
+                    buttonClassName="flex w-full min-w-0 items-center gap-2 rounded-xl border border-input-border bg-transparent py-2.5 pl-3 pr-3 text-left text-sm font-semibold text-foreground outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary/40 disabled:opacity-50"
+                    label={t("team.role")}
+                    value={role}
+                    menuAlign="end"
+                    options={
+                      actorClientRole === "OWNER"
+                        ? [
+                            {
+                              value: "OWNER",
+                              label: t("team.owner"),
+                              icon: <OwnerRoleIcon className="size-4" />,
+                            },
+                            {
+                              value: "STORE_MANAGER",
+                              label: t("team.storeManager"),
+                              icon: <OwnerRoleIcon className="size-4" />,
+                            },
+                            {
+                              value: "MEMBER",
+                              label: t("team.member"),
+                              icon: <StaffRoleIcon className="size-4" />,
+                            },
+                          ]
+                        : [
+                            {
+                              value: "MEMBER",
+                              label: t("team.member"),
+                              icon: <StaffRoleIcon className="size-4" />,
+                            },
+                          ]
+                    }
+                    onChange={(next) => {
+                      setRole(next);
+                      if (next === "OWNER" || next === "STORE_MANAGER") {
+                        setCanRemoveExpiry(true);
+                      }
+                    }}
+                  />
                 </div>
                 {role === "STORE_MANAGER" ? (
                   <p className="mt-1.5 text-xs text-muted">

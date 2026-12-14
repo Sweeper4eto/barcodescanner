@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   formatAuditDateDisplay,
+  formatAuditOccurredAt,
   parseAuditGoodsDetails,
 } from "../src/lib/audit-display";
 
@@ -62,4 +63,15 @@ test("parseAuditGoodsDetails leaves non-goods details intact", () => {
 
 test("formatAuditDateDisplay formats ISO dates", () => {
   assert.equal(formatAuditDateDisplay("2026-11-13"), "13.11.2026");
+});
+
+test("formatAuditOccurredAt uses day-first locales not en-US", () => {
+  assert.equal(formatAuditOccurredAt("not-a-date", "bg-BG"), "not-a-date");
+  // Local calendar Dec 8 so day and month digits differ (US would put 12 first).
+  const iso = new Date(2026, 11, 8, 8, 1, 3).toISOString();
+  const gb = formatAuditOccurredAt(iso, "en-GB");
+  const bg = formatAuditOccurredAt(iso, "bg-BG");
+  assert.match(gb, /08\/12\/2026|8\/12\/2026/);
+  assert.doesNotMatch(gb, /^12\/0?8\/2026/);
+  assert.match(bg, /0?8\.12\.2026/);
 });

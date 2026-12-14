@@ -1,8 +1,71 @@
-/** Store open window (minutes from midnight). MVP fixed hours. */
+/** Product default store open window (minutes from midnight). */
 export const SCHEDULE_OPEN_MIN = 7 * 60;
 export const SCHEDULE_CLOSE_MIN = 22 * 60;
 export const SCHEDULE_SPAN_MIN = SCHEDULE_CLOSE_MIN - SCHEDULE_OPEN_MIN;
 export const SCHEDULE_STEP_MIN = 15;
+/** Absolute day bounds for configuring hours (00:00–24:00). */
+export const SCHEDULE_DAY_MIN = 0;
+export const SCHEDULE_DAY_MAX = 24 * 60;
+
+export type ScheduleHoursWindow = {
+  openMin: number;
+  closeMin: number;
+};
+
+export function defaultScheduleHours(): ScheduleHoursWindow {
+  return { openMin: SCHEDULE_OPEN_MIN, closeMin: SCHEDULE_CLOSE_MIN };
+}
+
+export function scheduleSpanMin(window: ScheduleHoursWindow): number {
+  return Math.max(0, window.closeMin - window.openMin);
+}
+
+/** True when open/close are valid same-day working hours. */
+export function isValidScheduleHoursPair(
+  openMin: number,
+  closeMin: number,
+): boolean {
+  return (
+    Number.isInteger(openMin) &&
+    Number.isInteger(closeMin) &&
+    openMin >= SCHEDULE_DAY_MIN &&
+    closeMin <= SCHEDULE_DAY_MAX &&
+    closeMin - openMin >= SCHEDULE_STEP_MIN &&
+    openMin % SCHEDULE_STEP_MIN === 0 &&
+    closeMin % SCHEDULE_STEP_MIN === 0
+  );
+}
+
+export function normalizeScheduleHours(
+  openMin: number | null | undefined,
+  closeMin: number | null | undefined,
+): ScheduleHoursWindow | null {
+  if (openMin == null || closeMin == null) return null;
+  if (!isValidScheduleHoursPair(openMin, closeMin)) return null;
+  return { openMin, closeMin };
+}
+
+/**
+ * Store custom hours win when both are set and valid; otherwise client default
+ * (or product default).
+ */
+export function resolveScheduleHours(args: {
+  clientOpenMin?: number | null;
+  clientCloseMin?: number | null;
+  storeOpenMin?: number | null;
+  storeCloseMin?: number | null;
+}): ScheduleHoursWindow {
+  const custom = normalizeScheduleHours(
+    args.storeOpenMin,
+    args.storeCloseMin,
+  );
+  if (custom) return custom;
+  const client = normalizeScheduleHours(
+    args.clientOpenMin,
+    args.clientCloseMin,
+  );
+  return client ?? defaultScheduleHours();
+}
 
 export const SCHEDULE_ACCESS_OPTIONS = ["disabled", "private", "public"] as const;
 export type ScheduleAccess = (typeof SCHEDULE_ACCESS_OPTIONS)[number];
@@ -71,9 +134,36 @@ export function isValidWeekStart(value: string): boolean {
   return formatYmd(d) === value && d.getDay() === 1;
 }
 
-export function clampScheduleMinutes(min: number): number {
+export function clampScheduleMinutes(
+  min: number,
+  window: ScheduleHoursWindow = defaultScheduleHours(),
+): number {
   const stepped = Math.round(min / SCHEDULE_STEP_MIN) * SCHEDULE_STEP_MIN;
-  return Math.min(SCHEDULE_CLOSE_MIN, Math.max(SCHEDULE_OPEN_MIN, stepped));
+  return Math.min(window.closeMin, Math.max(window.openMin, stepped));
+}
+
+/** Snap configuration hours to the day grid (not the store window). */
+export function clampScheduleHoursConfigMinutes(min: number): number {
+  const stepped = Math.round(min / SCHEDULE_STEP_MIN) * SCHEDULE_STEP_MIN;
+  return Math.min(SCHEDULE_DAY_MAX, Math.max(SCHEDULE_DAY_MIN, stepped));
+}
+
+/** Sensible default shift inside a working window (prefers 10:00–16:00). */
+export function defaultShiftTimes(
+  window: ScheduleHoursWindow = defaultScheduleHours(),
+): { startMin: number; endMin: number } {
+  const preferredStart = 10 * 60;
+  const preferredEnd = 16 * 60;
+  let startMin = clampScheduleMinutes(preferredStart, window);
+  let endMin = clampScheduleMinutes(preferredEnd, window);
+  if (endMin - startMin < SCHEDULE_STEP_MIN) {
+    startMin = window.openMin;
+    endMin = Math.min(
+      window.closeMin,
+      window.openMin + Math.max(SCHEDULE_STEP_MIN, Math.min(6 * 60, scheduleSpanMin(window))),
+    );
+  }
+  return { startMin, endMin };
 }
 
 export function formatMinutesAsClock(min: number): string {
@@ -122,41 +212,274 @@ export function formatDurationMinutes(
   return `${hours}${hoursUnit} ${minutes}${minutesUnit}`;
 }
 
+/**
+ * Parse a clock string to minutes from midnight.
+ * Accepts `HH:MM`, hour-only (`23` → 23:00), and digit-only mobile
+ * entry (`2300` → 23:00, `930` → 09:30) because numeric keypads often
+ * have no colon.
+ */
 export function parseClockToMinutes(value: string): number | null {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
-  if (!match) return null;
-  const h = Number(match[1]);
-  const m = Number(match[2]);
-  if (!Number.isFinite(h) || !Number.isFinite(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+  const raw = value.trim();
+  if (!raw) return null;
+
+  let h: number;
+  let m: number;
+
+  const colon = /^(\d{1,2}):(\d{1,2})$/.exec(raw);
+  if (colon) {
+    h = Number(colon[1]);
+    m = Number(colon[2]);
+  } else if (/^\d{1,4}$/.test(raw)) {
+    if (raw.length <= 2) {
+      h = Number(raw);
+      m = 0;
+    } else if (raw.length === 3) {
+      h = Number(raw.slice(0, 1));
+      m = Number(raw.slice(1));
+    } else {
+      h = Number(raw.slice(0, 2));
+      m = Number(raw.slice(2));
+    }
+  } else {
     return null;
   }
+
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+  // Allow 24:00 as end-of-day (SCHEDULE_DAY_MAX).
+  if (h === 24 && m === 0) return SCHEDULE_DAY_MAX;
+  if (h < 0 || h > 23 || m < 0 || m > 59) return null;
   return h * 60 + m;
 }
 
-export function validateWindow(startMin: number, endMin: number): boolean {
+export function validateWindow(
+  startMin: number,
+  endMin: number,
+  window: ScheduleHoursWindow = defaultScheduleHours(),
+): boolean {
   return (
     Number.isInteger(startMin) &&
     Number.isInteger(endMin) &&
-    startMin >= SCHEDULE_OPEN_MIN &&
-    endMin <= SCHEDULE_CLOSE_MIN &&
+    startMin >= window.openMin &&
+    endMin <= window.closeMin &&
     endMin - startMin >= SCHEDULE_STEP_MIN
   );
+}
+
+export function shiftsOverlap(
+  a: { startMin: number; endMin: number },
+  b: { startMin: number; endMin: number },
+): boolean {
+  return a.startMin < b.endMin && b.startMin < a.endMin;
+}
+
+/**
+ * Distinct accents for schedule people (readable on dark UI and light export).
+ * Assigned by sorted user id so the same person keeps one color across stores.
+ */
+export const SCHEDULE_STAFF_PALETTE = [
+  "#f97316", // orange
+  "#22c55e", // green
+  "#3b82f6", // blue
+  "#eab308", // yellow
+  "#ec4899", // pink
+  "#14b8a6", // teal
+  "#a855f7", // purple
+  "#ef4444", // red
+  "#84cc16", // lime
+  "#06b6d4", // cyan
+  "#f43f5e", // rose
+  "#8b5cf6", // violet
+  "#fb923c", // light orange
+  "#10b981", // emerald
+  "#6366f1", // indigo
+  "#d946ef", // fuchsia
+  "#0ea5e9", // sky
+  "#65a30d", // olive
+  "#e11d48", // crimson
+  "#7c3aed", // deep violet
+] as const;
+
+/** Unique color per user among `userIds` (stable sort by id). */
+export function scheduleStaffColorMap(
+  userIds: Iterable<string>,
+): Map<string, string> {
+  const unique = [
+    ...new Set(
+      [...userIds].map((id) => id.trim()).filter((id) => id.length > 0),
+    ),
+  ].sort((a, b) => a.localeCompare(b));
+  const map = new Map<string, string>();
+  unique.forEach((id, index) => {
+    map.set(id, SCHEDULE_STAFF_PALETTE[index % SCHEDULE_STAFF_PALETTE.length]!);
+  });
+  return map;
+}
+
+/** Prefer `colorByUser` when provided; otherwise hash into the palette. */
+export function scheduleStaffColor(
+  userId: string,
+  colorByUser?: ReadonlyMap<string, string>,
+): string {
+  const fromMap = colorByUser?.get(userId);
+  if (fromMap) return fromMap;
+  let hash = 0;
+  for (let i = 0; i < userId.length; i++) {
+    hash = (hash * 31 + userId.charCodeAt(i)) >>> 0;
+  }
+  return SCHEDULE_STAFF_PALETTE[hash % SCHEDULE_STAFF_PALETTE.length]!;
+}
+
+/** One store column track on the mobile schedule board. */
+export const SCHEDULE_BOARD_COL_TRACK = "minmax(14.8rem, 62.4vw)";
+
+export type ScheduleAlignedBoardCell =
+  | { kind: "header"; storeIndex: number }
+  | { kind: "day"; storeIndex: number; dayIndex: number };
+
+/**
+ * Row-major cells for a day-aligned multi-store board:
+ * store headers first, then Monday across stores, Tuesday across stores, …
+ * Used to reason about alignment; the UI renders one subgrid column per store.
+ */
+export function scheduleAlignedBoardCells(
+  storeCount: number,
+  dayCount = 7,
+): ScheduleAlignedBoardCell[] {
+  const n = Math.max(0, Math.floor(storeCount));
+  const days = Math.max(0, Math.floor(dayCount));
+  const cells: ScheduleAlignedBoardCell[] = [];
+  for (let storeIndex = 0; storeIndex < n; storeIndex += 1) {
+    cells.push({ kind: "header", storeIndex });
+  }
+  for (let dayIndex = 0; dayIndex < days; dayIndex += 1) {
+    for (let storeIndex = 0; storeIndex < n; storeIndex += 1) {
+      cells.push({ kind: "day", storeIndex, dayIndex });
+    }
+  }
+  return cells;
+}
+
+/** Header row + one row per weekday (for CSS subgrid `row-span`). */
+export function scheduleBoardRowSpan(dayCount = 7): number {
+  return Math.max(0, Math.floor(dayCount)) + 1;
+}
+
+export function scheduleBoardGridTemplate(storeCount: number): string {
+  const n = Math.max(1, Math.floor(storeCount));
+  return `repeat(${n}, ${SCHEDULE_BOARD_COL_TRACK})`;
+}
+
+export function scheduleBoardRowsTemplate(dayCount = 7): string {
+  const days = Math.max(0, Math.floor(dayCount));
+  return `auto repeat(${days}, auto)`;
+}
+
+/** Merged coverage minutes, optionally clipped to the open window. */
+export function scheduleCoveredMinutes(
+  ranges: { startMin: number; endMin: number }[],
+  window: ScheduleHoursWindow = defaultScheduleHours(),
+): number {
+  const clipped = ranges
+    .map((r) => ({
+      startMin: Math.max(r.startMin, window.openMin),
+      endMin: Math.min(r.endMin, window.closeMin),
+    }))
+    .filter((r) => r.endMin > r.startMin)
+    .sort((a, b) => a.startMin - b.startMin);
+  const merged: { startMin: number; endMin: number }[] = [];
+  for (const range of clipped) {
+    const last = merged[merged.length - 1];
+    if (!last || range.startMin > last.endMin) {
+      merged.push({ ...range });
+    } else {
+      last.endMin = Math.max(last.endMin, range.endMin);
+    }
+  }
+  return merged.reduce((sum, r) => sum + (r.endMin - r.startMin), 0);
+}
+
+export function scheduleCoverageRatio(
+  ranges: { startMin: number; endMin: number }[],
+  window: ScheduleHoursWindow = defaultScheduleHours(),
+): number {
+  const span = scheduleSpanMin(window);
+  if (span <= 0) return 0;
+  return Math.min(1, scheduleCoveredMinutes(ranges, window) / span);
+}
+
+/**
+ * People shown in the day shift sheet.
+ * - add: staff without a shift that day
+ * - edit: staff who already have a shift (fallback to add list if empty)
+ */
+export function scheduleSheetPeopleForDay(args: {
+  intent: "add" | "edit";
+  staff: Array<{ id: string; label: string }>;
+  dayUserIds: string[];
+}): Array<{ id: string; label: string }> {
+  const taken = new Set(args.dayUserIds);
+  const free = args.staff.filter((person) => !taken.has(person.id));
+  if (args.intent === "add") return free;
+  const scheduled = args.staff.filter((person) => taken.has(person.id));
+  return scheduled.length > 0 ? scheduled : free;
+}
+
+/**
+ * True when `candidate` overlaps any other-store shift for the same person
+ * on the same day index (same calendar week alignment).
+ */
+export function findCrossStoreOverlap(args: {
+  userId: string;
+  dayIndex: number;
+  startMin: number;
+  endMin: number;
+  otherShifts: Array<{
+    userId: string;
+    dayIndex: number;
+    startMin: number;
+    endMin: number;
+    storeId?: string;
+    storeName?: string;
+  }>;
+}): { storeId?: string; storeName?: string } | null {
+  for (const other of args.otherShifts) {
+    if (other.userId !== args.userId) continue;
+    if (other.dayIndex !== args.dayIndex) continue;
+    if (
+      shiftsOverlap(
+        { startMin: args.startMin, endMin: args.endMin },
+        { startMin: other.startMin, endMin: other.endMin },
+      )
+    ) {
+      return { storeId: other.storeId, storeName: other.storeName };
+    }
+  }
+  return null;
 }
 
 /** Shifts must stay inside the open window. Overlaps optional (manual only). */
 export function validateDayShifts(
   shifts: ShiftDraft[],
-  options?: { allowOverlap?: boolean },
+  options?: {
+    allowOverlap?: boolean;
+    window?: ScheduleHoursWindow;
+  },
 ): {
   ok: boolean;
-  reason?: "overlap" | "bounds" | "empty";
+  reason?: "overlap" | "bounds" | "empty" | "duplicateUser";
 } {
   if (shifts.length === 0) return { ok: true };
+  const window = options?.window ?? defaultScheduleHours();
   const sorted = [...shifts].sort((a, b) => a.startMin - b.startMin);
+  const seenUsers = new Set<string>();
   for (const shift of sorted) {
-    if (!validateWindow(shift.startMin, shift.endMin)) {
+    if (!validateWindow(shift.startMin, shift.endMin, window)) {
       return { ok: false, reason: "bounds" };
     }
+    if (seenUsers.has(shift.userId)) {
+      return { ok: false, reason: "duplicateUser" };
+    }
+    seenUsers.add(shift.userId);
   }
   if (!options?.allowOverlap) {
     for (let i = 1; i < sorted.length; i++) {
@@ -168,84 +491,3 @@ export function validateDayShifts(
   return { ok: true };
 }
 
-/** Equal contiguous blocks over [startMin, endMin), 15‑minute steps. */
-function equalSplitBlocks(
-  dayIndex: number,
-  userIds: string[],
-  startMin: number,
-  endMin: number,
-): ShiftDraft[] {
-  if (userIds.length === 0 || endMin - startMin < SCHEDULE_STEP_MIN) return [];
-  const span = endMin - startMin;
-  const n = userIds.length;
-  const base =
-    Math.floor(span / n / SCHEDULE_STEP_MIN) * SCHEDULE_STEP_MIN;
-  let remainder = span - base * n;
-  const extras = Array.from({ length: n }, () => 0);
-  let i = 0;
-  while (remainder >= SCHEDULE_STEP_MIN) {
-    extras[i % n]! += SCHEDULE_STEP_MIN;
-    remainder -= SCHEDULE_STEP_MIN;
-    i += 1;
-  }
-  const shifts: ShiftDraft[] = [];
-  let cursor = startMin;
-  for (let idx = 0; idx < n; idx++) {
-    const len = base + extras[idx]!;
-    const blockEnd = Math.min(endMin, cursor + len);
-    if (blockEnd - cursor >= SCHEDULE_STEP_MIN) {
-      shifts.push({
-        userId: userIds[idx]!,
-        dayIndex,
-        startMin: cursor,
-        endMin: blockEnd,
-      });
-    }
-    cursor = blockEnd;
-  }
-  return shifts;
-}
-
-/**
- * Auto-fill one day covering 07:00–22:00 with an equal contiguous split
- * among included staff. People with fewer hours this month are ordered first.
- */
-export function autoFillDay(args: {
-  dayIndex: number;
-  staffUserIds: string[];
-  /** Minutes already worked this month (1st → yesterday). Lower sorts first. */
-  hoursThisMonthMin?: Record<string, number>;
-}): ShiftDraft[] {
-  const { dayIndex, staffUserIds } = args;
-  if (staffUserIds.length === 0) return [];
-
-  const hours = args.hoursThisMonthMin ?? {};
-  const hourOf = (id: string) => hours[id] ?? 0;
-  const ordered = [...staffUserIds].sort((a, b) => {
-    const d = hourOf(a) - hourOf(b);
-    return d !== 0 ? d : a.localeCompare(b);
-  });
-  return equalSplitBlocks(
-    dayIndex,
-    ordered,
-    SCHEDULE_OPEN_MIN,
-    SCHEDULE_CLOSE_MIN,
-  );
-}
-
-export function autoFillWeek(args: {
-  staffUserIds: string[];
-  hoursThisMonthMin?: Record<string, number>;
-}): ShiftDraft[] {
-  const out: ShiftDraft[] = [];
-  for (let dayIndex = 0; dayIndex < 7; dayIndex++) {
-    out.push(
-      ...autoFillDay({
-        dayIndex,
-        staffUserIds: args.staffUserIds,
-        hoursThisMonthMin: args.hoursThisMonthMin,
-      }),
-    );
-  }
-  return out;
-}
