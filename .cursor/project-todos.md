@@ -39,7 +39,6 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 - [x] **Store manager role** — owner-like in assigned stores only; no billing; HQ owner sees all
 - [x] **33.** Daily shortlist — dropped (expiry filters/list already cover it)
 - [ ] **34.** Staff accountability — who checked what / when (feeds analytics #8)
-- [ ] **35.** Compliance / HACCP reports & digital journals
 - [ ] **43.** Scales sync
 - [ ] **48.** Return to supplier workflow
 - [ ] **52.** Relocate stock between locations
@@ -54,9 +53,17 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 - [x] **Temperature monitoring logs** — checklist-like °C дневник (always-daily, no periods/assignees); local only (not pushed)
 - [x] **Temp hub staff lock** — disabled icon until fridge/freezer exists; owner/manager add; staff fill only
 - [x] **Temp point UX** — kind dropdown, °C steppers; comment+photo only on measure
-- [ ] Hygiene checklists (templates / multi-row — after MVP)
-- [ ] DDD protocols archive
-- [ ] BABH / inspector read-only access
+
+### БАБХ (open)
+
+Already have: Задачи (чеклисти), °C дневник, OCR доставки, брак. No second checklist product.
+
+- [ ] **БАБХ templates** — готови шаблони в Задачи: хигиена обект, лична хигиена (+ обучение once)
+- [ ] **БАБХ inbound** — входящ контрол дневник от document OCR (доставка → записи)
+- [ ] **БАБХ DDD** — архив протоколи + дата на следваща обработка / напомняне
+- [ ] **БАБХ pack** — месечен инспекторски пакет (PDF/екран): °C + задачи + брак + входящ
+- [ ] **БАБХ inspector** — read-only достъп / линк за проверка (after pack)
+
 - [ ] Warehouse replenishment / morning orders
 - [ ] Offline floor mode
 - [x] Revert actions — owners restore inventory/list changes from Team → Activity (incl. multi-select)
