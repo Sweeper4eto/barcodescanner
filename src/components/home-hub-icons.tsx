@@ -229,3 +229,41 @@ export function HubTemperatureIcon({ className }: IconProps) {
     </Glyph>
   );
 }
+
+/** Refrigerated display / витрина — wide glass counter */
+export function TemperatureDisplayIcon({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path d="M3.5 9.5h17v8.5H3.5z" {...base} />
+      <path d="M3.5 9.5 5 6.5h14l1.5 3" {...base} />
+      <path d="M5.5 12.2h13" {...finer} />
+      <path d="M5.5 14.8h13" {...finer} />
+      <path d="M7 18V21M17 18V21" {...base} />
+    </Glyph>
+  );
+}
+
+/** Fridge / хладилник — tall cabinet with door seam */
+export function TemperatureFridgeIcon({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <rect x="6" y="3.5" width="12" height="17" rx="1.5" {...base} />
+      <path d="M6 11h12" {...base} />
+      <path d="M15.5 7v2.5M15.5 13.5v3" {...finer} />
+    </Glyph>
+  );
+}
+
+/** Freezer / фризер — tall cabinet + snowflake */
+export function TemperatureFreezerIcon({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <rect x="5.5" y="3.5" width="10.5" height="17" rx="1.5" {...base} />
+      <path d="M5.5 11h10.5" {...base} />
+      <path d="M13.5 7v2.5M13.5 13.5v3" {...finer} />
+      <path d="M19.2 7.2v5.2" {...finer} />
+      <path d="M16.6 9.8h5.2" {...finer} />
+      <path d="m17.4 8 3.6 3.6M21 8l-3.6 3.6" {...finer} />
+    </Glyph>
+  );
+}

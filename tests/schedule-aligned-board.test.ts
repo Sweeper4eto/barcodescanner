@@ -4,6 +4,7 @@ import {
   SCHEDULE_BOARD_COL_TRACK,
   scheduleAlignedBoardCells,
   scheduleBoardGridTemplate,
+  scheduleBoardJustifyClass,
   scheduleBoardRowSpan,
   scheduleBoardRowsTemplate,
 } from "../src/lib/schedule";
@@ -45,6 +46,12 @@ describe("schedule aligned board", () => {
       scheduleBoardGridTemplate(0),
       `repeat(1, ${SCHEDULE_BOARD_COL_TRACK})`,
     );
+  });
+
+  test("single store board is centered; multi stays start-aligned", () => {
+    assert.equal(scheduleBoardJustifyClass(1), "justify-center");
+    assert.equal(scheduleBoardJustifyClass(2), "justify-start");
+    assert.equal(scheduleBoardJustifyClass(0), "justify-start");
   });
 
   test("subgrid column spans header plus each weekday", () => {

@@ -50,8 +50,9 @@ export type TemperaturePointKindId =
   (typeof TEMPERATURE_POINT_KIND_IDS)[number];
 
 /**
- * Stored `title` is `kindId#n` (e.g. fridge#2). Legacy rows may still hold a
- * bare kind id or an EN/BG label.
+ * Legacy titles used to encode kind as `kindId#n` (e.g. fridge#2) or an
+ * EN/BG label. Prefer the `kind` column; these helpers stay for migration /
+ * fallback when kind is missing.
  */
 const TEMPERATURE_POINT_KIND_ALIASES: Record<
   TemperaturePointKindId,
@@ -61,6 +62,7 @@ const TEMPERATURE_POINT_KIND_ALIASES: Record<
     "chilled_display",
     "Refrigerated display",
     "Хладилна витрина",
+    "Display",
   ],
   fridge: ["fridge", "Fridge", "Хладилник"],
   freezer: ["freezer", "Freezer", "Фризер"],
@@ -68,7 +70,7 @@ const TEMPERATURE_POINT_KIND_ALIASES: Record<
 
 export type TemperaturePointRef = {
   kind: TemperaturePointKindId;
-  /** 1-based index among points of this kind at the store. */
+  /** 1-based index among points of this kind at the store (legacy titles). */
   index: number;
 };
 
@@ -91,7 +93,7 @@ function resolveKindFromAlias(
   return null;
 }
 
-/** Parse stored title → kind + index (defaults to 1). */
+/** Parse legacy encoded title → kind + index (defaults to 1). */
 export function parseTemperaturePointTitle(
   title: string | null | undefined,
 ): TemperaturePointRef | null {
@@ -125,7 +127,7 @@ export function parseTemperaturePointTitle(
   return null;
 }
 
-/** Persist kind + index as `fridge#2`. */
+/** @deprecated Prefer storing kind separately; kept for older tests/callers. */
 export function formatTemperaturePointTitle(
   kind: TemperaturePointKindId,
   index: number,
@@ -134,7 +136,7 @@ export function formatTemperaturePointTitle(
   return `${kind}#${n}`;
 }
 
-/** Next free 1-based index for this kind among existing titles. */
+/** Next free 1-based index for this kind among legacy encoded titles. */
 export function nextTemperaturePointIndex(
   existingTitles: readonly string[],
   kind: TemperaturePointKindId,
@@ -152,6 +154,15 @@ export function resolveTemperaturePointKind(
   title: string | null | undefined,
 ): TemperaturePointKindId | null {
   return parseTemperaturePointTitle(title)?.kind ?? null;
+}
+
+/** Prefer explicit kind column; fall back to legacy title encoding. */
+export function coerceTemperaturePointKind(
+  kind: string | null | undefined,
+  title?: string | null,
+): TemperaturePointKindId {
+  if (kind && isTemperaturePointKindId(kind)) return kind;
+  return resolveTemperaturePointKind(title) ?? "fridge";
 }
 
 /** Typical BABH/HACCP bands applied when picking a kind. */
@@ -190,7 +201,10 @@ export type TemperaturePersonDto = {
 export type TemperaturePointDto = {
   id: string;
   storeId: string;
+  /** Display name (Наименование). */
   title: string;
+  /** Equipment kind for icon + default range. */
+  kind: TemperaturePointKindId;
   note: string | null;
   minCelsius: number | null;
   maxCelsius: number | null;
@@ -288,6 +302,7 @@ export function toTemperaturePointDto(input: {
   id: string;
   storeId: string;
   title: string;
+  kind?: string | null;
   note: string | null;
   minCelsius: number | null;
   maxCelsius: number | null;
@@ -309,6 +324,7 @@ export function toTemperaturePointDto(input: {
     id: input.id,
     storeId: input.storeId,
     title: input.title,
+    kind: coerceTemperaturePointKind(input.kind, input.title),
     note: input.note,
     minCelsius: input.minCelsius,
     maxCelsius: input.maxCelsius,

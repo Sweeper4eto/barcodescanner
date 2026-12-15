@@ -23,6 +23,7 @@ import { useT } from "@/components/i18n-provider";
 import { useViewportInsets } from "@/hooks/use-viewport-insets";
 import { CancelButton } from "@/components/cancel-button";
 import { ConfirmButton } from "@/components/confirm-button";
+import { InfoHint } from "@/components/info-hint";
 import {
   appFooterButtonGrid,
   appToggleKnobOff,
@@ -532,9 +533,15 @@ export function ExpiryEntryDetailSheet({
           <div className="mt-3 rounded-2xl border border-card-border px-3 py-3">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-foreground">
-                  {t("expiry.priceReduced")}
-                </p>
+                <div className="flex items-center gap-1.5">
+                  <p className="text-sm font-semibold text-foreground">
+                    {t("expiry.priceReduced")}
+                  </p>
+                  <InfoHint
+                    title={t("expiry.priceReducedInfoTitle")}
+                    body={t("expiry.priceReducedInfoBody")}
+                  />
+                </div>
                 <p className="mt-0.5 text-xs text-muted">
                   {t("expiry.priceReducedHint")}
                 </p>

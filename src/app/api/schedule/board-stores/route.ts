@@ -3,6 +3,7 @@ import { requireSession } from "@/lib/auth";
 import { listManagedStoreIds } from "@/lib/client-owner";
 import { db } from "@/lib/db";
 import { apiT } from "@/i18n";
+import { isAccountOwner } from "@/lib/client-roles";
 import { parseScheduleAccess } from "@/lib/schedule";
 import { resolveScheduleBoardStores } from "@/lib/schedule-board-stores";
 
@@ -66,10 +67,12 @@ export async function GET(request: Request) {
     user.clientRole,
   );
 
+  const clientSeeAll = Boolean(user.client.scheduleSeeAllStores);
+  const owner = isAccountOwner(user.clientRole);
   const stores = resolveScheduleBoardStores({
     role: user.clientRole,
     selectedStoreId,
-    seeAllStores: Boolean(user.client.scheduleSeeAllStores),
+    seeAllStores: clientSeeAll,
     clientStores: clientStores.map((store) => ({
       id: store.id,
       name: store.name,
@@ -79,7 +82,8 @@ export async function GET(request: Request) {
   });
 
   return NextResponse.json({
-    seeAllStores: Boolean(user.client.scheduleSeeAllStores),
+    // Owners always multi-column; flag still reflects settings for managers/staff.
+    seeAllStores: owner || clientSeeAll,
     stores,
   });
 }

@@ -12,14 +12,11 @@ import {
   temperatureDisabledResponse,
 } from "@/lib/temperature-access";
 import {
-  formatTemperaturePointTitle,
+  isTemperaturePointKindId,
   isValidCommentImagePathValue,
   isValidTemperatureYmd,
-  nextTemperaturePointIndex,
   normalizeCommentImagePathForStorage,
   normalizeTemperatureRange,
-  parseTemperaturePointTitle,
-  resolveTemperaturePointKind,
   temperatureCalendarYmd,
   toTemperaturePointDto,
 } from "@/lib/temperature";
@@ -35,6 +32,7 @@ const commentImagePathSchema = z
 
 const ownerPatchSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
+  kind: z.string().trim().min(1).optional(),
   note: z.string().trim().max(2000).optional().nullable(),
   minCelsius: z.number().finite().optional().nullable(),
   maxCelsius: z.number().finite().optional().nullable(),
@@ -151,39 +149,24 @@ export async function PATCH(
       );
     }
 
-    let nextTitle: string | undefined;
-    if (parsed.data.title !== undefined) {
-      const kind = resolveTemperaturePointKind(parsed.data.title);
-      if (!kind) {
+    let nextKind: string | undefined;
+    if (parsed.data.kind !== undefined) {
+      if (!isTemperaturePointKindId(parsed.data.kind)) {
         return NextResponse.json(
           { error: apiT(request, "errors.invalidData") },
           { status: 400 },
         );
       }
-      const current = parseTemperaturePointTitle(loaded.point.title);
-      if (current?.kind === kind) {
-        nextTitle = formatTemperaturePointTitle(kind, current.index);
-      } else {
-        const siblings = await db.temperaturePoint.findMany({
-          where: {
-            storeId: loaded.point.storeId,
-            active: true,
-            id: { not: id },
-          },
-          select: { title: true },
-        });
-        nextTitle = formatTemperaturePointTitle(
-          kind,
-          nextTemperaturePointIndex(
-            siblings.map((row) => row.title),
-            kind,
-          ),
-        );
-      }
+      nextKind = parsed.data.kind;
     }
+    const nextTitle =
+      parsed.data.title !== undefined ? parsed.data.title.trim() : undefined;
     const changes = [
       nextTitle !== undefined
         ? auditFieldChange("title", loaded.point.title, nextTitle)
+        : null,
+      nextKind !== undefined
+        ? auditFieldChange("kind", loaded.point.kind, nextKind)
         : null,
       parsed.data.note !== undefined
         ? auditFieldChange("note", loaded.point.note, parsed.data.note)
@@ -208,6 +191,7 @@ export async function PATCH(
       where: { id },
       data: {
         ...(nextTitle !== undefined ? { title: nextTitle } : {}),
+        ...(nextKind !== undefined ? { kind: nextKind } : {}),
         ...(parsed.data.note !== undefined
           ? { note: parsed.data.note?.trim() || null }
           : {}),

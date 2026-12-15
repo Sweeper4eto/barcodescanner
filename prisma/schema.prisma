@@ -277,7 +277,13 @@ model TemperaturePoint {
   id               String   @id @default(cuid())
   storeId          String
   store            Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /** Display name shown on cards (Наименование). */
   title            String
+  /**
+   * Equipment kind for icon + default °C range:
+   * chilled_display | fridge | freezer
+   */
+  kind             String   @default("fridge")
   /** Owner instructions (e.g. where the probe is). */
   note             String?
   /** Optional expected range for HACCP display. */

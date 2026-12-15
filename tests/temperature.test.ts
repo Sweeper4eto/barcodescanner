@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   TEMPERATURE_RETENTION_MONTHS,
+  coerceTemperaturePointKind,
   formatTemperaturePointTitle,
   isTemperatureHubLocked,
   nextTemperaturePointIndex,
@@ -31,7 +32,17 @@ test("resolveTemperaturePointKind maps ids and legacy EN/BG labels", () => {
   assert.equal(resolveTemperaturePointKind("Custom cold room"), null);
 });
 
-test("temperature point titles number same kinds 1/2/3", () => {
+test("coerceTemperaturePointKind prefers kind column over title", () => {
+  assert.equal(coerceTemperaturePointKind("freezer", "Dairy fridge"), "freezer");
+  assert.equal(coerceTemperaturePointKind(null, "fridge#2"), "fridge");
+  assert.equal(coerceTemperaturePointKind("nope", "Custom"), "fridge");
+  assert.equal(
+    coerceTemperaturePointKind("chilled_display", "Витрина месо"),
+    "chilled_display",
+  );
+});
+
+test("legacy temperature point titles number same kinds 1/2/3", () => {
   assert.deepEqual(parseTemperaturePointTitle("fridge"), {
     kind: "fridge",
     index: 1,
@@ -176,7 +187,8 @@ test("toTemperaturePointDto maps day reading onto completed fields", () => {
   const dto = toTemperaturePointDto({
     id: "p1",
     storeId: "s1",
-    title: "Fridge 1",
+    title: "Dairy fridge",
+    kind: "fridge",
     note: "Door",
     minCelsius: 2,
     maxCelsius: 8,
@@ -198,6 +210,8 @@ test("toTemperaturePointDto maps day reading onto completed fields", () => {
   assert.equal(dto.completed, true);
   assert.equal(dto.celsius, 9.1);
   assert.equal(dto.rangeStatus, "high");
+  assert.equal(dto.kind, "fridge");
+  assert.equal(dto.title, "Dairy fridge");
   assert.equal(dto.completedBy?.username, "ivan");
   assert.deepEqual(dto.commentImagePaths, []);
 });
@@ -206,7 +220,8 @@ test("toTemperaturePointDto parses multiple comment photos", () => {
   const dto = toTemperaturePointDto({
     id: "p2",
     storeId: "s1",
-    title: "freezer",
+    title: "Back freezer",
+    kind: "freezer",
     note: null,
     minCelsius: -25,
     maxCelsius: -18,
@@ -220,9 +235,28 @@ test("toTemperaturePointDto parses multiple comment photos", () => {
     updatedAt: new Date("2026-12-01T00:00:00.000Z"),
     dayReading: null,
   });
+  assert.equal(dto.kind, "freezer");
   assert.equal(dto.commentImagePath, "/uploads/one.jpg");
   assert.deepEqual(dto.commentImagePaths, [
     "/uploads/one.jpg",
     "/uploads/two.jpg",
   ]);
+});
+
+test("toTemperaturePointDto falls back kind from legacy title", () => {
+  const dto = toTemperaturePointDto({
+    id: "p3",
+    storeId: "s1",
+    title: "fridge#2",
+    note: null,
+    minCelsius: 0,
+    maxCelsius: 4,
+    comment: null,
+    commentImagePath: null,
+    active: true,
+    createdAt: new Date("2026-12-01T00:00:00.000Z"),
+    updatedAt: new Date("2026-12-01T00:00:00.000Z"),
+    dayReading: null,
+  });
+  assert.equal(dto.kind, "fridge");
 });

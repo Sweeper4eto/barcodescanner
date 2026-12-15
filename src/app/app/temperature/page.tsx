@@ -27,26 +27,10 @@ import {
 } from "@/lib/app-ui";
 import {
   TEMPERATURE_FEATURE_ENABLED,
-  parseTemperaturePointTitle,
   temperatureCalendarYmd,
   temperatureRetentionCutoffYmd,
   type TemperaturePointDto,
 } from "@/lib/temperature";
-
-function temperaturePointTitleLabel(
-  title: string,
-  t: (key: string) => string,
-): string {
-  const ref = parseTemperaturePointTitle(title);
-  if (!ref) return title;
-  const kindName =
-    ref.kind === "chilled_display"
-      ? t("temperature.kindChilledDisplay")
-      : ref.kind === "fridge"
-        ? t("temperature.kindFridge")
-        : t("temperature.kindFreezer");
-  return `${kindName} ${ref.index}`;
-}
 
 type ListResponse = {
   todayYmd: string;
@@ -232,7 +216,7 @@ export default function TemperaturePage() {
       celsius?: number | null;
       commentImagePath?: string | null;
     },
-  ) {
+  ): Promise<boolean> {
     setPoints((prev) =>
       prev.map((row) =>
         row.id === point.id
@@ -275,7 +259,7 @@ export default function TemperaturePage() {
       };
       if (!res.ok || !data.point) {
         await load();
-        return;
+        return false;
       }
       setPoints((prev) =>
         prev.map((row) => (row.id === data.point!.id ? data.point! : row)),
@@ -283,8 +267,10 @@ export default function TemperaturePage() {
       if (sheet && sheet.mode !== "create" && sheet.point.id === point.id) {
         setSheet({ mode: sheet.mode, point: data.point });
       }
+      return true;
     } catch {
       await load();
+      return false;
     }
   }
 
@@ -307,7 +293,8 @@ export default function TemperaturePage() {
     }
     const body = {
       storeId,
-      title: draft.title,
+      title: draft.title.trim(),
+      kind: draft.kind,
       note: draft.note || null,
       minCelsius,
       maxCelsius,
@@ -357,8 +344,38 @@ export default function TemperaturePage() {
       setPoints((prev) =>
         prev.map((row) => (row.id === data.point!.id ? data.point! : row)),
       );
+      await persistDayReadingIfNeeded(sheet.point, {
+        comment: draft.comment,
+        celsius: draft.celsius,
+        commentImagePath,
+      });
       setSheet(null);
     }
+  }
+
+  /**
+   * Save on the measure sheet must also store °C for the selected day.
+   * Readings live on TemperatureReading (mark-done); PATCH alone only keeps comment/photo.
+   */
+  async function persistDayReadingIfNeeded(
+    point: TemperaturePointDto,
+    draft: {
+      comment: string;
+      celsius: string;
+      commentImagePath: string | null;
+    },
+  ) {
+    const celsius = parseOptionalNumber(draft.celsius);
+    if (Number.isNaN(celsius)) {
+      throw new Error(t("errors.invalidData"));
+    }
+    if (celsius == null && !point.completed) return;
+    const ok = await applyToggleChecked(point, true, {
+      comment: draft.comment,
+      celsius,
+      commentImagePath: draft.commentImagePath,
+    });
+    if (!ok) throw new Error(t("errors.invalidData"));
   }
 
   async function saveComment(draft: {
@@ -368,9 +385,27 @@ export default function TemperaturePage() {
     commentImageDataUrls: string[];
   }) {
     if (!sheet || sheet.mode === "create") return;
+    const point = sheet.point;
     const commentImagePath = await resolveTemperatureCommentImagePath(draft);
+    const celsius = parseOptionalNumber(draft.celsius);
+    if (Number.isNaN(celsius)) {
+      throw new Error(t("errors.invalidData"));
+    }
+
+    // Entered °C (or updating an already-done day) → upsert the day reading.
+    if (celsius != null || point.completed) {
+      const ok = await applyToggleChecked(point, true, {
+        comment: draft.comment,
+        celsius,
+        commentImagePath,
+      });
+      if (!ok) throw new Error(t("errors.invalidData"));
+      setSheet(null);
+      return;
+    }
+
     const res = await fetch(
-      `/api/temperature/${sheet.point.id}?date=${encodeURIComponent(selectedYmd)}`,
+      `/api/temperature/${point.id}?date=${encodeURIComponent(selectedYmd)}`,
       {
         method: "PATCH",
         credentials: "same-origin",
@@ -411,11 +446,12 @@ export default function TemperaturePage() {
       throw new Error(t("errors.invalidData"));
     }
     const commentImagePath = await resolveTemperatureCommentImagePath(draft);
-    await applyToggleChecked(point, true, {
+    const ok = await applyToggleChecked(point, true, {
       comment: draft.comment,
       celsius,
       commentImagePath,
     });
+    if (!ok) throw new Error(t("errors.invalidData"));
   }
 
   async function confirmRemove() {
@@ -646,9 +682,7 @@ export default function TemperaturePage() {
           itemLabel={
             (() => {
               const row = points.find((p) => p.id === removeId);
-              return row
-                ? temperaturePointTitleLabel(row.title, t)
-                : t("temperature.title");
+              return row ? row.title : t("temperature.title");
             })()
           }
           cancelLabel={t("common.cancel")}
@@ -662,7 +696,7 @@ export default function TemperaturePage() {
         <RemoveConfirmDialog
           title={t("temperature.uncheckTitle")}
           message={t("temperature.uncheckMessage")}
-          itemLabel={temperaturePointTitleLabel(uncheckPoint.title, t)}
+          itemLabel={uncheckPoint.title}
           cancelLabel={t("common.cancel")}
           removeLabel={t("temperature.uncheckConfirm")}
           onCancel={() => setUncheckPoint(null)}

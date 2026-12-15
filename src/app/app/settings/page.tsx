@@ -6,6 +6,7 @@ import { MobilePageHeader } from "@/components/mobile-page-header";
 import { PrimaryButton } from "@/components/auth-forms";
 import { MenuSelect } from "@/components/menu-select";
 import { RemoveConfirmDialog } from "@/components/remove-confirm-dialog";
+import { InfoHint } from "@/components/info-hint";
 import { ScheduleHoursFields } from "@/components/schedule-hours-fields";
 import { useT } from "@/components/i18n-provider";
 import { useAppStoreId } from "@/components/store-selection-provider";
@@ -503,9 +504,15 @@ export default function SettingsPage() {
             <div className="overflow-hidden rounded-2xl border border-card-border">
               <div className="flex items-start justify-between gap-3 border-b border-card-border px-3.5 py-3.5">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground">
-                    {t("settings.modSchedule")}
-                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-sm font-semibold text-foreground">
+                      {t("settings.modSchedule")}
+                    </p>
+                    <InfoHint
+                      title={t("settings.modScheduleInfoTitle")}
+                      body={t("settings.modScheduleInfoBody")}
+                    />
+                  </div>
                   {mods.scheduleEnabled &&
                   mods.scheduleAccess !== "disabled" ? (
                     <button
@@ -540,9 +547,15 @@ export default function SettingsPage() {
 
               <div className="flex items-center justify-between gap-3 border-b border-card-border px-3.5 py-3.5">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground">
-                    {t("settings.modAnalytics")}
-                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-sm font-semibold text-foreground">
+                      {t("settings.modAnalytics")}
+                    </p>
+                    <InfoHint
+                      title={t("settings.modAnalyticsInfoTitle")}
+                      body={t("settings.modAnalyticsInfoBody")}
+                    />
+                  </div>
                   <p className="mt-0.5 text-xs text-muted">
                     {t("settings.modAnalyticsHint")}
                   </p>
@@ -557,9 +570,15 @@ export default function SettingsPage() {
 
               <div className="flex items-center justify-between gap-3 border-b border-card-border px-3.5 py-3.5">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground">
-                    {t("settings.modChecklists")}
-                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-sm font-semibold text-foreground">
+                      {t("settings.modChecklists")}
+                    </p>
+                    <InfoHint
+                      title={t("settings.modChecklistsInfoTitle")}
+                      body={t("settings.modChecklistsInfoBody")}
+                    />
+                  </div>
                   <p className="mt-0.5 text-xs text-muted">
                     {t("settings.modChecklistsHint")}
                   </p>
@@ -574,9 +593,15 @@ export default function SettingsPage() {
 
               <div className="flex items-center justify-between gap-3 border-b border-card-border px-3.5 py-3.5">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground">
-                    {t("settings.modTemp")}
-                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-sm font-semibold text-foreground">
+                      {t("settings.modTemp")}
+                    </p>
+                    <InfoHint
+                      title={t("settings.modTempInfoTitle")}
+                      body={t("settings.modTempInfoBody")}
+                    />
+                  </div>
                   <p className="mt-0.5 text-xs text-muted">
                     {t("settings.modTempHint")}
                   </p>
@@ -591,21 +616,31 @@ export default function SettingsPage() {
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-3 px-3.5 py-3.5 opacity-40 pointer-events-none">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground">
-                    {t("settings.modIncoming")}
-                  </p>
+              <div className="flex items-center justify-between gap-3 px-3.5 py-3.5">
+                <div className="min-w-0 opacity-40">
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-sm font-semibold text-foreground">
+                      {t("settings.modIncoming")}
+                    </p>
+                    <span className="pointer-events-auto opacity-100">
+                      <InfoHint
+                        title={t("settings.modIncomingInfoTitle")}
+                        body={t("settings.modIncomingInfoBody")}
+                      />
+                    </span>
+                  </div>
                   <p className="mt-0.5 text-xs text-muted">
                     {t("settings.modIncomingHint")}
                   </p>
                 </div>
-                <Toggle
-                  on={false}
-                  disabled
-                  ariaLabel={t("settings.modIncoming")}
-                  onClick={() => undefined}
-                />
+                <div className="opacity-40 pointer-events-none">
+                  <Toggle
+                    on={false}
+                    disabled
+                    ariaLabel={t("settings.modIncoming")}
+                    onClick={() => undefined}
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -671,9 +706,15 @@ export default function SettingsPage() {
                 </h2>
                 {mods.scheduleAccess === "public" ? (
                   <div className="mt-4 flex items-center justify-between gap-3">
-                    <p className="min-w-0 text-sm font-medium text-foreground">
-                      {t("settings.scheduleSeeAllStores")}
-                    </p>
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <p className="text-sm font-medium text-foreground">
+                        {t("settings.scheduleSeeAllStores")}
+                      </p>
+                      <InfoHint
+                        title={t("settings.scheduleSeeAllInfoTitle")}
+                        body={t("settings.scheduleSeeAllInfoBody")}
+                      />
+                    </div>
                     <div
                       role="radiogroup"
                       aria-label={t("settings.scheduleSeeAllStores")}

@@ -6,10 +6,10 @@ import { CameraCapture, uploadImage } from "@/components/camera-capture";
 import { CelsiusStepper } from "@/components/celsius-stepper";
 import { ConfirmButton } from "@/components/confirm-button";
 import { CameraIcon, CheckIcon } from "@/components/app-nav-icons";
-import { HubTemperatureIcon } from "@/components/home-hub-icons";
 import { MenuSelect } from "@/components/menu-select";
 import { MobilePageHeader } from "@/components/mobile-page-header";
 import { ProductImage } from "@/components/product-image";
+import { TemperatureKindIcon } from "@/components/temperature-kind-icon";
 import { useT } from "@/components/i18n-provider";
 import { useViewportInsets } from "@/hooks/use-viewport-insets";
 import {
@@ -24,9 +24,8 @@ import {
 import {
   TEMPERATURE_MAX_COMMENT_IMAGES,
   TEMPERATURE_POINT_KIND_IDS,
+  coerceTemperaturePointKind,
   parseCommentImagePaths,
-  parseTemperaturePointTitle,
-  resolveTemperaturePointKind,
   serializeCommentImagePaths,
   temperaturePointKindDefaults,
   type TemperaturePointDto,
@@ -34,7 +33,9 @@ import {
 } from "@/lib/temperature";
 
 export type TemperatureDraft = {
+  /** Display name (Наименование). */
   title: string;
+  kind: TemperaturePointKindId | "";
   note: string;
   minCelsius: string;
   maxCelsius: string;
@@ -63,11 +64,10 @@ type Props = {
   onRemove?: () => void;
 };
 
-const CUSTOM_KIND = "__custom__";
-
 function emptyDraft(): TemperatureDraft {
   return {
     title: "",
+    kind: "",
     note: "",
     minCelsius: "",
     maxCelsius: "",
@@ -79,13 +79,13 @@ function emptyDraft(): TemperatureDraft {
 }
 
 function draftFromPoint(point: TemperaturePointDto): TemperatureDraft {
-  const kind = resolveTemperaturePointKind(point.title);
   const paths =
     point.commentImagePaths?.length
       ? point.commentImagePaths
       : parseCommentImagePaths(point.commentImagePath);
   return {
-    title: kind ?? point.title,
+    title: point.title,
+    kind: coerceTemperaturePointKind(point.kind, point.title),
     note: point.note ?? "",
     minCelsius:
       point.minCelsius != null && Number.isFinite(point.minCelsius)
@@ -112,15 +112,6 @@ function kindLabel(
   if (kind === "chilled_display") return t("temperature.kindChilledDisplay");
   if (kind === "fridge") return t("temperature.kindFridge");
   return t("temperature.kindFreezer");
-}
-
-function displayPointTitle(
-  title: string,
-  t: ReturnType<typeof useT>["t"],
-): string {
-  const ref = parseTemperaturePointTitle(title);
-  if (!ref) return title;
-  return `${kindLabel(ref.kind, t)} ${ref.index}`;
 }
 
 export function TemperaturePointSheet({
@@ -160,27 +151,16 @@ export function TemperaturePointSheet({
   const canAddPhoto =
     photoPreviews.length < TEMPERATURE_MAX_COMMENT_IMAGES;
 
-  const kindOptions = useMemo(() => {
-    const base = TEMPERATURE_POINT_KIND_IDS.map((id) => ({
-      value: id as string,
-      label: kindLabel(id, t),
-    }));
-    const kind = resolveTemperaturePointKind(draft.title);
-    if (draft.title.trim() && !kind) {
-      return [
-        ...base,
-        { value: CUSTOM_KIND, label: draft.title.trim() },
-      ];
-    }
-    return base;
-  }, [draft.title, t]);
+  const kindOptions = useMemo(
+    () =>
+      TEMPERATURE_POINT_KIND_IDS.map((id) => ({
+        value: id as string,
+        label: kindLabel(id, t),
+      })),
+    [t],
+  );
 
-  const selectedKind = useMemo(() => {
-    const kind = resolveTemperaturePointKind(draft.title);
-    if (kind) return kind;
-    if (draft.title.trim()) return CUSTOM_KIND;
-    return "";
-  }, [draft.title]);
+  const headerKind = draft.kind || initial?.kind || "fridge";
 
   const title =
     mode === "create"
@@ -193,7 +173,7 @@ export function TemperaturePointSheet({
     const defaults = temperaturePointKindDefaults(kind);
     setDraft((prev) => ({
       ...prev,
-      title: kind,
+      kind,
       minCelsius: String(defaults.minCelsius),
       maxCelsius: String(defaults.maxCelsius),
     }));
@@ -201,8 +181,12 @@ export function TemperaturePointSheet({
 
   async function handleSave() {
     if (!onSave) return;
+    if (!draft.kind) {
+      setError(t("temperature.kindRequired"));
+      return;
+    }
     if (!draft.title.trim()) {
-      setError(t("temperature.titleRequired"));
+      setError(t("temperature.nameRequired"));
       return;
     }
     setSaving(true);
@@ -263,7 +247,7 @@ export function TemperaturePointSheet({
         <MobilePageHeader className="mb-2" onBack={onClose} />
         <div className="mb-3 flex items-center gap-2">
           <div className="flex size-10 items-center justify-center rounded-lg border border-card-border text-sky-300">
-            <HubTemperatureIcon className="size-6" />
+            <TemperatureKindIcon kind={headerKind} className="size-6" />
           </div>
           <h1 className="text-2xl font-semibold text-foreground">{title}</h1>
         </div>
@@ -273,7 +257,7 @@ export function TemperaturePointSheet({
             <>
               <MenuSelect
                 label={t("temperature.type")}
-                value={selectedKind}
+                value={draft.kind}
                 options={kindOptions}
                 placeholder={t("temperature.kindPlaceholder")}
                 onChange={(value) => {
@@ -286,6 +270,21 @@ export function TemperaturePointSheet({
                   }
                 }}
               />
+              <label className="block">
+                <span className="mb-1 block text-sm font-semibold text-foreground">
+                  {t("temperature.name")}
+                </span>
+                <input
+                  type="text"
+                  className={appFormInput}
+                  value={draft.title}
+                  onChange={(e) =>
+                    setDraft((prev) => ({ ...prev, title: e.target.value }))
+                  }
+                  maxLength={200}
+                  placeholder={t("temperature.namePlaceholder")}
+                />
+              </label>
               <label className="block">
                 <span className="mb-1 block text-sm font-semibold text-foreground">
                   {t("temperature.note")}
@@ -340,8 +339,16 @@ export function TemperaturePointSheet({
           ) : (
             <div className="rounded-2xl border border-card-border bg-zinc-950/40 p-3">
               <p className="text-sm font-semibold text-foreground">
-                {initial ? displayPointTitle(initial.title, t) : ""}
+                {initial?.title ?? ""}
               </p>
+              {initial?.kind ? (
+                <p className="mt-0.5 text-xs text-muted">
+                  {kindLabel(
+                    coerceTemperaturePointKind(initial.kind, initial.title),
+                    t,
+                  )}
+                </p>
+              ) : null}
               <p className="mt-1 text-sm text-muted">
                 {initial?.note?.trim() || t("temperature.noDescription")}
               </p>

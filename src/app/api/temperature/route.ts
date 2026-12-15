@@ -8,14 +8,12 @@ import {
   temperatureDisabledResponse,
 } from "@/lib/temperature-access";
 import {
-  formatTemperaturePointTitle,
+  isTemperaturePointKindId,
   isValidCommentImagePathValue,
   isValidTemperatureYmd,
-  nextTemperaturePointIndex,
   normalizeCommentImagePathForStorage,
   normalizeTemperatureRange,
   purgeTemperatureRetention,
-  resolveTemperaturePointKind,
   temperatureCalendarYmd,
   toTemperaturePointDto,
 } from "@/lib/temperature";
@@ -25,7 +23,9 @@ import { apiT } from "@/i18n";
 
 const createSchema = z.object({
   storeId: z.string().min(1),
+  /** Display name (Наименование). */
   title: z.string().trim().min(1).max(200),
+  kind: z.string().trim().min(1),
   note: z.string().trim().max(2000).optional().nullable(),
   minCelsius: z.number().finite().optional().nullable(),
   maxCelsius: z.number().finite().optional().nullable(),
@@ -164,24 +164,14 @@ export async function POST(request: Request) {
     );
   }
 
-  const kind = resolveTemperaturePointKind(parsed.data.title);
-  if (!kind) {
+  if (!isTemperaturePointKindId(parsed.data.kind)) {
     return NextResponse.json(
       { error: apiT(request, "errors.invalidData") },
       { status: 400 },
     );
   }
-  const existing = await db.temperaturePoint.findMany({
-    where: { storeId: parsed.data.storeId, active: true },
-    select: { title: true },
-  });
-  const title = formatTemperaturePointTitle(
-    kind,
-    nextTemperaturePointIndex(
-      existing.map((row) => row.title),
-      kind,
-    ),
-  );
+  const kind = parsed.data.kind;
+  const title = parsed.data.title.trim();
   const note = parsed.data.note?.trim() || null;
   const comment = parsed.data.comment?.trim() || null;
   const commentImagePath = normalizeCommentImagePathForStorage(
@@ -192,6 +182,7 @@ export async function POST(request: Request) {
     data: {
       storeId: parsed.data.storeId,
       title,
+      kind,
       note,
       minCelsius: range.minCelsius,
       maxCelsius: range.maxCelsius,

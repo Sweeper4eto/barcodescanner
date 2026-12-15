@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { CancelButton } from "@/components/cancel-button";
+import { InfoHint } from "@/components/info-hint";
 import { LoadingSpinnerPage } from "@/components/loading-spinner";
 import { MobilePageHeader, appPageClassName } from "@/components/mobile-page-header";
 import { MenuSelect } from "@/components/menu-select";
@@ -164,6 +165,8 @@ function FieldColumn({
 function TierRow({
   title,
   titleClassName,
+  infoTitle,
+  infoBody,
   enabled,
   onEnabledChange,
   days,
@@ -175,6 +178,8 @@ function TierRow({
 }: {
   title: string;
   titleClassName: string;
+  infoTitle: string;
+  infoBody: string;
   enabled: boolean;
   onEnabledChange: (value: boolean) => void;
   days: number;
@@ -188,7 +193,7 @@ function TierRow({
     <div className="rounded-xl border border-card-border px-2.5 py-2">
       <div className={`flex gap-2 ${enabled ? "items-end" : "items-center"}`}>
         <div
-          className={`flex w-[4.25rem] shrink-0 items-center ${
+          className={`flex min-w-[4.25rem] shrink-0 items-center gap-1 ${
             enabled ? "h-8" : ""
           }`}
         >
@@ -197,6 +202,7 @@ function TierRow({
           >
             {title}
           </p>
+          <InfoHint title={infoTitle} body={infoBody} />
         </div>
 
         {enabled ? (
@@ -458,6 +464,8 @@ export function ExpiryNotificationSettingsForm() {
           <TierRow
             title={t("pushSettings.urgentTitle")}
             titleClassName="text-danger"
+            infoTitle={t("pushSettings.urgentInfoTitle")}
+            infoBody={t("pushSettings.urgentInfoBody")}
             enabled={prefs.urgentEnabled}
             onEnabledChange={(urgentEnabled) => patch({ urgentEnabled })}
             days={prefs.urgentDays}
@@ -470,6 +478,8 @@ export function ExpiryNotificationSettingsForm() {
           <TierRow
             title={t("pushSettings.earlyTitle")}
             titleClassName="text-primary"
+            infoTitle={t("pushSettings.earlyInfoTitle")}
+            infoBody={t("pushSettings.earlyInfoBody")}
             enabled={prefs.earlyEnabled}
             onEnabledChange={(earlyEnabled) => patch({ earlyEnabled })}
             days={prefs.earlyDays}

@@ -35,6 +35,7 @@ import {
   mondayOfWeek,
   parseYmd,
   scheduleBoardGridTemplate,
+  scheduleBoardJustifyClass,
   scheduleBoardRowSpan,
   scheduleBoardRowsTemplate,
   scheduleCoverageRatio,
@@ -826,7 +827,9 @@ function SchedulePageInner() {
           <>
             <div className="-mx-1.5 overflow-x-auto px-1.5 pb-1">
               <div
-                className="grid gap-x-2 gap-y-1"
+                className={`grid gap-x-2 gap-y-1 ${scheduleBoardJustifyClass(
+                  storeWeeks.length,
+                )}`}
                 style={{
                   gridTemplateColumns: scheduleBoardGridTemplate(
                     storeWeeks.length,
@@ -913,7 +916,7 @@ function SchedulePageInner() {
                             <div className="flex min-h-0 min-w-0 flex-1 flex-col px-2 py-1.5">
                               <div className="flex items-center gap-2">
                                 <div className="min-w-0 flex-1 text-left">
-                                  <p className="text-[0.7rem] font-semibold uppercase tracking-wide text-muted">
+                                  <p className="text-xs font-semibold uppercase tracking-wide text-foreground">
                                     {formatDayShort(ymd)}{" "}
                                     {t(DAY_FULL_LABELS[idx]!)}
                                   </p>
@@ -958,15 +961,15 @@ function SchedulePageInner() {
                                   return (
                                     <li
                                       key={shift.id}
-                                      className="flex w-full items-baseline justify-between gap-2 text-sm"
+                                      className="flex w-full items-baseline justify-between gap-2"
                                     >
                                       <span
-                                        className="min-w-0 truncate font-semibold"
+                                        className="min-w-0 truncate text-[0.7rem] font-medium"
                                         style={{ color }}
                                       >
                                         {name}
                                       </span>
-                                      <span className="shrink-0 tabular-nums text-xs text-muted">
+                                      <span className="shrink-0 tabular-nums text-xs font-medium text-foreground/75">
                                         {formatMinutesAsClock(shift.startMin)}-
                                         {formatMinutesAsClock(shift.endMin)}
                                       </span>

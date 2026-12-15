@@ -2,9 +2,9 @@
 
 import { useT } from "@/components/i18n-provider";
 import { CheckIcon } from "@/components/app-nav-icons";
-import { HubTemperatureIcon } from "@/components/home-hub-icons";
+import { TemperatureKindIcon } from "@/components/temperature-kind-icon";
 import {
-  parseTemperaturePointTitle,
+  coerceTemperaturePointKind,
   type TemperaturePointDto,
 } from "@/lib/temperature";
 
@@ -24,7 +24,7 @@ function formatCelsius(value: number | null): string | null {
 
 function rangeCaption(point: TemperaturePointDto): string {
   if (point.minCelsius != null && point.maxCelsius != null) {
-    return `${point.minCelsius}–${point.maxCelsius} °C`;
+    return `${point.minCelsius}\u2013${point.maxCelsius} °C`;
   }
   if (point.minCelsius != null) return `≥ ${point.minCelsius} °C`;
   if (point.maxCelsius != null) return `≤ ${point.maxCelsius} °C`;
@@ -43,17 +43,8 @@ export function TemperatureCard({
   const range = rangeCaption(point);
   const warn =
     point.rangeStatus === "high" || point.rangeStatus === "low";
-  const ref = parseTemperaturePointTitle(point.title);
-  const kindName = ref
-    ? ref.kind === "chilled_display"
-      ? t("temperature.kindChilledDisplay")
-      : ref.kind === "fridge"
-        ? t("temperature.kindFridge")
-        : t("temperature.kindFreezer")
-    : null;
-  const titleLabel = kindName
-    ? `${kindName} ${ref!.index}`
-    : point.title;
+  const kind = coerceTemperaturePointKind(point.kind, point.title);
+  const titleLabel = point.title;
 
   return (
     <article
@@ -88,7 +79,7 @@ export function TemperatureCard({
             title={t("temperature.dailyBadge")}
             aria-hidden
           >
-            <HubTemperatureIcon className="size-6" />
+            <TemperatureKindIcon kind={kind} className="size-6" />
             <span className="mt-0.5 text-[9px] font-semibold leading-none text-muted">
               {t("temperature.dailyBadge")}
             </span>

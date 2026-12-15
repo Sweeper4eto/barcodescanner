@@ -67,6 +67,21 @@ describe("resolveScheduleBoardStores", () => {
     assert.ok(rows.every((r) => r.canEdit));
   });
 
+  test("owner always sees all stores even when see-all is off", () => {
+    const rows = resolveScheduleBoardStores({
+      role: "OWNER",
+      selectedStoreId: "a",
+      seeAllStores: false,
+      clientStores: stores,
+      managedStoreIds: [],
+    });
+    assert.deepEqual(
+      rows.map((r) => r.id),
+      ["a", "b", "d"],
+    );
+    assert.ok(rows.every((r) => r.canEdit));
+  });
+
   test("manager edits only managed stores but can see others when see-all is on", () => {
     const rows = resolveScheduleBoardStores({
       role: "STORE_MANAGER",

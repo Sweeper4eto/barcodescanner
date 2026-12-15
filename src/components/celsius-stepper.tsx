@@ -63,11 +63,8 @@ export function CelsiusStepper({
   const atMin = Number.isFinite(parsed) && parsed <= min;
   const atMax = Number.isFinite(parsed) && parsed >= max;
 
-  const display = draft.trim() || placeholder || "0";
-  const widthCh = Math.max(String(display).length, 3);
-
   return (
-    <div className="inline-flex items-center gap-1">
+    <div className="inline-flex h-8 items-center gap-1">
       <button
         type="button"
         aria-label={t("temperature.decreaseCelsius")}
@@ -77,7 +74,7 @@ export function CelsiusStepper({
       >
         <ChevronLeftIcon className="size-4" />
       </button>
-      <label className="inline-flex min-w-12 cursor-text items-baseline justify-center gap-0.5 rounded-md px-0.5 text-sm font-semibold tabular-nums text-foreground">
+      <label className="inline-flex h-8 w-14 cursor-text items-center justify-center gap-0.5 rounded-md text-sm font-semibold tabular-nums text-foreground">
         <input
           type="text"
           inputMode="decimal"
@@ -114,10 +111,9 @@ export function CelsiusStepper({
               bump(-1);
             }
           }}
-          style={{ width: `${widthCh}ch` }}
-          className="max-w-[5.5ch] border-0 bg-transparent p-0 text-center text-sm font-semibold tabular-nums text-foreground outline-none placeholder:font-normal placeholder:text-muted disabled:opacity-50"
+          className="h-8 w-8 border-0 bg-transparent p-0 text-center text-sm font-semibold leading-8 tabular-nums text-foreground outline-none placeholder:font-normal placeholder:leading-8 placeholder:text-muted disabled:opacity-50"
         />
-        <span className="font-medium text-muted">°C</span>
+        <span className="shrink-0 leading-8 font-medium text-muted">°C</span>
       </label>
       <button
         type="button"

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { InfoHint } from "@/components/info-hint";
 import { useT } from "@/components/i18n-provider";
 import {
   appToggleKnobOff,
@@ -229,9 +230,12 @@ export function PushNotifications({
           <BellIcon className={bellIconClass} />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold text-foreground">
-            {t("push.title")}
-          </h2>
+          <div className="flex items-center gap-1.5">
+            <h2 className="text-sm font-semibold text-foreground">
+              {t("push.title")}
+            </h2>
+            <InfoHint title={t("push.infoTitle")} body={t("push.infoBody")} />
+          </div>
         </div>
         <span aria-hidden className={appToggleTrackOff}>
           <span className={appToggleKnobOff} />
@@ -254,9 +258,12 @@ export function PushNotifications({
         <BellIcon className={bellIconClass} />
       </span>
       <div className="min-w-0 flex-1">
-        <h2 className="text-sm font-semibold leading-snug text-foreground">
-          {t("push.title")}
-        </h2>
+        <div className="flex items-center gap-1.5">
+          <h2 className="text-sm font-semibold leading-snug text-foreground">
+            {t("push.title")}
+          </h2>
+          <InfoHint title={t("push.infoTitle")} body={t("push.infoBody")} />
+        </div>
 
         {showCustomizeLink ? (
           <Link

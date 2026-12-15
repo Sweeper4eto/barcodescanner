@@ -1938,6 +1938,38 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "График, нова смяна: смяната на човек запазва часовете, които сте писали (освен ако той вече има смяна). На телефон 0800 се приема като 08:00.",
     href: "/app/schedule",
   },
+  {
+    key: "2026-12-schedule-owner-see-all-center",
+    titleEn:
+      "Schedule: owners always see every location. A single location column is centered. Tap (i) next to settings toggles for a short explanation.",
+    titleBg:
+      "График: собственикът винаги вижда всички обекти. При един обект колоната е центрирана. До тогълите в Настройки има (i) с кратко обяснение.",
+    href: "/app/schedule",
+  },
+  {
+    key: "2026-12-schedule-shift-type-hierarchy",
+    titleEn:
+      "Schedule board: weekdays and times read clearer; staff names are smaller with softer colors.",
+    titleBg:
+      "График: дните и часовете се четат по-ясно; имената са по-малки и с по-меки цветове.",
+    href: "/app/schedule",
+  },
+  {
+    key: "2026-12-temperature-name-kind-icons",
+    titleEn:
+      "Temp. log: name each fridge, freezer, or display; the type only changes the icon.",
+    titleBg:
+      "°C дневник: дайте наименование на витрина, хладилник или фризер; типът сменя само иконката.",
+    href: "/app/temperature",
+  },
+  {
+    key: "2026-12-temperature-save-reading",
+    titleEn:
+      "Temp. log: Save keeps the °C you entered for that day. The temperature field text is no longer cut off.",
+    titleBg:
+      "°C дневник: Запази записва въведената температура за деня. Текстът в полето за °C вече не се отрязва.",
+    href: "/app/temperature",
+  },
 ];
 
 

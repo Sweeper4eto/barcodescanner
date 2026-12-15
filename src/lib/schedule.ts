@@ -357,27 +357,28 @@ export function shiftsOverlap(
  * Distinct accents for schedule people (readable on dark UI and light export).
  * Assigned by sorted user id so the same person keeps one color across stores.
  */
+/** Soft staff colors: a step brighter than muted, still below neon. */
 export const SCHEDULE_STAFF_PALETTE = [
-  "#f97316", // orange
-  "#22c55e", // green
-  "#3b82f6", // blue
-  "#eab308", // yellow
-  "#ec4899", // pink
-  "#14b8a6", // teal
-  "#a855f7", // purple
-  "#ef4444", // red
-  "#84cc16", // lime
-  "#06b6d4", // cyan
-  "#f43f5e", // rose
-  "#8b5cf6", // violet
-  "#fb923c", // light orange
-  "#10b981", // emerald
-  "#6366f1", // indigo
-  "#d946ef", // fuchsia
-  "#0ea5e9", // sky
-  "#65a30d", // olive
-  "#e11d48", // crimson
-  "#7c3aed", // deep violet
+  "#d49a68", // orange
+  "#7eba92", // green
+  "#8aa6d4", // blue
+  "#c8b468", // gold
+  "#c88aa4", // pink
+  "#6eb8b0", // teal
+  "#aa94c8", // purple
+  "#d48a8a", // red
+  "#9eb87a", // olive
+  "#7ab8c8", // cyan
+  "#d494a0", // rose
+  "#a094c8", // violet
+  "#d4a680", // amber
+  "#7abba4", // emerald
+  "#949cd4", // indigo
+  "#c894c0", // fuchsia
+  "#7aacc4", // sky
+  "#a4b87a", // lime
+  "#d48a9c", // crimson
+  "#a490d4", // deep violet
 ] as const;
 
 /** Unique color per user among `userIds` (stable sort by id). */
@@ -448,6 +449,14 @@ export function scheduleBoardRowSpan(dayCount = 7): number {
 export function scheduleBoardGridTemplate(storeCount: number): string {
   const n = Math.max(1, Math.floor(storeCount));
   return `repeat(${n}, ${SCHEDULE_BOARD_COL_TRACK})`;
+}
+
+/**
+ * Horizontal alignment of the board tracks inside the scroll area.
+ * One store: center the column. Two or more: keep left-aligned scroll.
+ */
+export function scheduleBoardJustifyClass(storeCount: number): string {
+  return Math.floor(storeCount) === 1 ? "justify-center" : "justify-start";
 }
 
 export function scheduleBoardRowsTemplate(dayCount = 7): string {

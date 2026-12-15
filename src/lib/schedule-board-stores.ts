@@ -17,7 +17,8 @@ export type ScheduleBoardStore = {
 /**
  * Which store columns appear on the schedule board.
  *
- * - seeAllStores off → only the header-selected store (if allowed).
+ * - Account owner always sees every non-disabled location (ignores seeAllStores).
+ * - seeAllStores off (managers/staff) → only the header-selected store (if allowed).
  * - seeAllStores on → every non-disabled location; members only see public ones.
  * - canEdit: account owner → all shown stores; manager → managed ids only; member → never.
  */
@@ -34,6 +35,8 @@ export function resolveScheduleBoardStores(args: {
   const selected = args.selectedStoreId?.trim() || "";
   const owner = isAccountOwner(args.role);
   const managerLike = isStoreManagerLike(args.role);
+  // Toggle is for managers/staff only; owners always get the multi-store board.
+  const showAll = owner || args.seeAllStores;
 
   const canSeeStore = (store: ScheduleBoardStoreInput): boolean => {
     if (store.scheduleAccess === "disabled") return false;
@@ -51,7 +54,7 @@ export function resolveScheduleBoardStores(args: {
 
   const visible = args.clientStores.filter(canSeeStore);
 
-  if (!args.seeAllStores) {
+  if (!showAll) {
     if (!selected) return [];
     const one = visible.find((store) => store.id === selected);
     return one ? [withEdit(one)] : [];

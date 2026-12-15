@@ -53,6 +53,11 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 - [x] **Temperature monitoring logs** — checklist-like °C дневник (always-daily, no periods/assignees); local only (not pushed)
 - [x] **Temp hub staff lock** — disabled icon until fridge/freezer exists; owner/manager add; staff fill only
 - [x] **Temp point UX** — kind dropdown, °C steppers; comment+photo only on measure
+- [x] **Temp name + kind icons** — Наименование display; type only sets icon (витрина/хладилник/фризер)
+- [x] **Temp save °C + stepper clip** — Save persists day reading; CelsiusStepper text not cut off; integration tests
+- [x] **Schedule owner see-all** — owners always multi-column; toggle only managers/staff
+- [x] **Schedule single-store center** — 1 column centered; 2+ left-aligned
+- [x] **Toggle InfoHint (i)** — settings modules, see-all, push, alert tiers, price reduced
 
 ### БАБХ (open)
 
