@@ -13,6 +13,8 @@ import {
   scheduleDayMark,
   shiftsOverlap,
   stepScheduleMinutes,
+  suggestedShiftTimes,
+  timesWhenSelectingShiftPerson,
   sumShiftMinutesInRange,
   validateDayShifts,
   validateWindow,
@@ -203,7 +205,11 @@ describe("schedule overlap and coverage", () => {
     assert.equal(parseClockToMinutes("2101"), 21 * 60 + 1);
     assert.equal(parseClockToMinutes("9:30"), 9 * 60 + 30);
     assert.equal(parseClockToMinutes("930"), 9 * 60 + 30);
+    assert.equal(parseClockToMinutes("0800"), 8 * 60);
+    assert.equal(parseClockToMinutes("080"), 8 * 60);
+    assert.equal(parseClockToMinutes("800"), 8 * 60);
     assert.equal(parseClockToMinutes("0830"), 8 * 60 + 30);
+    assert.equal(parseClockToMinutes("08"), 8 * 60);
     assert.equal(parseClockToMinutes("24:00"), 24 * 60);
     assert.equal(parseClockToMinutes("2400"), 24 * 60);
     assert.equal(parseClockToMinutes("25"), null);
@@ -216,6 +222,48 @@ describe("schedule overlap and coverage", () => {
     assert.equal(stepScheduleMinutes(22 * 60 + 50, -1), 22 * 60 + 45);
     assert.equal(stepScheduleMinutes(22 * 60, 1), 22 * 60 + 15);
     assert.equal(stepScheduleMinutes(22 * 60, -1), 21 * 60 + 45);
+  });
+
+  test("timesWhenSelectingShiftPerson keeps typed times unless person has a shift", () => {
+    const existingByUser = new Map([
+      ["u-existing", { startMin: 9 * 60, endMin: 17 * 60 }],
+    ]);
+    const typed = { startMin: 8 * 60, endMin: 12 * 60 };
+    assert.deepEqual(
+      timesWhenSelectingShiftPerson({
+        nextUserId: "u-new",
+        existingByUser,
+        current: typed,
+      }),
+      typed,
+    );
+    assert.deepEqual(
+      timesWhenSelectingShiftPerson({
+        nextUserId: "u-existing",
+        existingByUser,
+        current: typed,
+      }),
+      { startMin: 9 * 60, endMin: 17 * 60 },
+    );
+  });
+
+  test("suggestedShiftTimes uses store window then chains after last end", () => {
+    const window = { openMin: 8 * 60, closeMin: 20 * 60 };
+    assert.deepEqual(suggestedShiftTimes(window), {
+      startMin: 8 * 60,
+      endMin: 20 * 60,
+    });
+    assert.deepEqual(
+      suggestedShiftTimes(window, [
+        { startMin: 8 * 60, endMin: 12 * 60 },
+        { startMin: 10 * 60, endMin: 14 * 60 },
+      ]),
+      { startMin: 14 * 60, endMin: 20 * 60 },
+    );
+    assert.deepEqual(
+      suggestedShiftTimes(window, [{ startMin: 8 * 60, endMin: 20 * 60 }]),
+      { startMin: 8 * 60, endMin: 20 * 60 },
+    );
   });
 
   test("custom hours UI partitions configured vs available stores", () => {

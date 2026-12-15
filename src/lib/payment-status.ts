@@ -151,6 +151,25 @@ export function countUnpaidMonths(options: {
 }
 
 /**
+ * Oldest unpaid billed month from billing start through `current` (inclusive).
+ * Used by admin quick-pay on the portfolio list.
+ */
+export function firstUnpaidBillingPeriod(options: {
+  billingStart: BillingPeriod | null | undefined;
+  current: BillingPeriod;
+  paidKeys: ReadonlySet<string>;
+}): BillingPeriod | null {
+  const start = options.billingStart ?? options.current;
+  if (comparePeriods(start, options.current) > 0) return null;
+  for (const period of monthsInclusive(start, options.current)) {
+    if (!options.paidKeys.has(periodKey(period.year, period.month))) {
+      return period;
+    }
+  }
+  return null;
+}
+
+/**
  * Unpaid months that affect standing / overdue (past months only).
  * Current calendar month may stay open without counting as behind.
  * Example: billing starts Nov → Nov unpaid → 0; Oct unpaid in Nov → 1.

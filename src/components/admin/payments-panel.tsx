@@ -21,6 +21,7 @@ import { looksLikePaymentReference } from "@/lib/payment-reference";
 import {
   addMonths,
   comparePeriods,
+  firstUnpaidBillingPeriod,
   monthsInclusive,
   periodFromDate,
   type BillingPeriod,
@@ -390,6 +391,68 @@ export function PaymentsPanel({
     setSaveMessage("");
   }
 
+  function canQuickPay(row: StatusRow): boolean {
+    if (row.client.homeUser || !row.client.paymentsRequired) return false;
+    if (row.expectedAmount <= 0 || row.activeStoreCount <= 0) return false;
+    return (
+      row.standing === "due" ||
+      row.standing === "behind1" ||
+      row.standing === "behind2plus"
+    );
+  }
+
+  async function quickPayFromList(row: StatusRow) {
+    if (!canQuickPay(row) || saving) return;
+    setSaving(true);
+    setSaveMessage("");
+    setSelectedClientId(row.client.id);
+    try {
+      const detailRes = await fetch(
+        `/api/admin/payments?clientId=${encodeURIComponent(row.client.id)}`,
+      );
+      if (!detailRes.ok) {
+        setSaveMessage(t("errors.saveFailed"));
+        return;
+      }
+      const data = (await detailRes.json()) as ClientDetail;
+      const unpaid = firstUnpaidBillingPeriod({
+        billingStart: data.billingStart,
+        current: periodFromDate(new Date()),
+        paidKeys: new Set(
+          data.payments.map((payment) =>
+            periodKey(payment.year, payment.month),
+          ),
+        ),
+      });
+      if (!unpaid) {
+        await loadStatusList();
+        return;
+      }
+      const response = await fetch("/api/admin/payments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientId: row.client.id,
+          year: unpaid.year,
+          month: unpaid.month,
+        }),
+      });
+      if (!response.ok) {
+        setSaveMessage(t("errors.saveFailed"));
+        return;
+      }
+      setMarkYear(unpaid.year);
+      setMarkMonth(unpaid.month);
+      await loadStatusList();
+      await loadClientDetail(row.client.id);
+      setSaveMessage(t("admin.saveSuccess"));
+    } catch {
+      setSaveMessage(t("errors.saveFailed"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const selectedMonthRow = rows.find((row) => row.client.id === selectedClientId);
   const paymentDirty =
     view === "month"
@@ -617,11 +680,9 @@ export function PaymentsPanel({
                 <p className="text-sm text-muted">{t("admin.noClientsFound")}</p>
               ) : (
                 filteredStatusRows.map((row) => (
-                  <button
+                  <div
                     key={row.client.id}
-                    type="button"
-                    onClick={() => selectClient(row.client.id)}
-                    className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left text-sm ${standingRowClass(
+                    className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-sm ${standingRowClass(
                       row.standing,
                       selectedClientId === row.client.id,
                       {
@@ -632,7 +693,11 @@ export function PaymentsPanel({
                       },
                     )} ${!row.client.active ? "opacity-60" : ""}`}
                   >
-                    <span className="min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => selectClient(row.client.id)}
+                      className="min-w-0 flex-1 text-left"
+                    >
                       <span className="block truncate font-semibold text-foreground">
                         {row.client.name}
                       </span>
@@ -660,17 +725,29 @@ export function PaymentsPanel({
                           </>
                         ) : null}
                       </span>
-                    </span>
-                    <span
-                      className={`shrink-0 text-xs font-semibold ${
-                        row.standing === "behind2plus"
-                          ? "text-error"
-                          : "text-foreground"
-                      }`}
-                    >
-                      {standingLabel(row)}
-                    </span>
-                  </button>
+                    </button>
+                    <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center">
+                      <span
+                        className={`text-xs font-semibold ${
+                          row.standing === "behind2plus"
+                            ? "text-error"
+                            : "text-foreground"
+                        }`}
+                      >
+                        {standingLabel(row)}
+                      </span>
+                      {canQuickPay(row) ? (
+                        <button
+                          type="button"
+                          disabled={saving}
+                          className={`${appButtonPrimary} px-2.5 py-1.5 text-xs`}
+                          onClick={() => void quickPayFromList(row)}
+                        >
+                          {t("admin.payMonth")}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
                 ))
               )}
             </div>

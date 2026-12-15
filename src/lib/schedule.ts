@@ -189,22 +189,45 @@ export function stepScheduleMinutes(
   return bound(prevGrid + (deltaSteps + 1) * SCHEDULE_STEP_MIN);
 }
 
-/** Sensible default shift inside a working window (prefers 10:00–16:00). */
+/** First shift defaults to the full store working window. */
 export function defaultShiftTimes(
   window: ScheduleHoursWindow = defaultScheduleHours(),
 ): { startMin: number; endMin: number } {
-  const preferredStart = 10 * 60;
-  const preferredEnd = 16 * 60;
-  let startMin = clampScheduleMinutes(preferredStart, window);
-  let endMin = clampScheduleMinutes(preferredEnd, window);
-  if (endMin - startMin < SCHEDULE_STEP_MIN) {
-    startMin = window.openMin;
-    endMin = Math.min(
-      window.closeMin,
-      window.openMin + Math.max(SCHEDULE_STEP_MIN, Math.min(6 * 60, scheduleSpanMin(window))),
-    );
+  return { startMin: window.openMin, endMin: window.closeMin };
+}
+
+/**
+ * Next new shift: after the latest existing end, through store close.
+ * If there is no room left, falls back to the full working window.
+ */
+export function suggestedShiftTimes(
+  window: ScheduleHoursWindow,
+  existing: Array<{ startMin: number; endMin: number }> = [],
+): { startMin: number; endMin: number } {
+  if (existing.length === 0) return defaultShiftTimes(window);
+  const lastEnd = Math.max(...existing.map((shift) => shift.endMin));
+  const startMin = boundScheduleMinutes(lastEnd, window);
+  if (window.closeMin - startMin < SCHEDULE_STEP_MIN) {
+    return defaultShiftTimes(window);
   }
-  return { startMin, endMin };
+  return { startMin, endMin: window.closeMin };
+}
+
+/**
+ * When switching the person in the add-shift sheet: load that person's
+ * existing times if they already have a shift; otherwise keep what the
+ * user already typed (do not snap back to store open/close).
+ */
+export function timesWhenSelectingShiftPerson(args: {
+  nextUserId: string;
+  existingByUser: Map<string, { startMin: number; endMin: number }>;
+  current: { startMin: number; endMin: number };
+}): { startMin: number; endMin: number } {
+  const existing = args.existingByUser.get(args.nextUserId);
+  if (existing) {
+    return { startMin: existing.startMin, endMin: existing.endMin };
+  }
+  return args.current;
 }
 
 export function formatMinutesAsClock(min: number): string {
@@ -256,27 +279,44 @@ export function formatDurationMinutes(
 /**
  * Parse a clock string to minutes from midnight.
  * Accepts `HH:MM`, hour-only (`23` → 23:00), and digit-only mobile
- * entry (`2300` → 23:00, `930` → 09:30) because numeric keypads often
- * have no colon.
+ * entry (`2300` / `0800` → 23:00 / 08:00, `930` → 09:30).
+ * Phone keyboards often blur mid-entry on `080`, so leading-zero
+ * 3-digit values are treated as `HH` + one minute digit (`080` → 08:00).
  */
 export function parseClockToMinutes(value: string): number | null {
-  const raw = value.trim();
+  let raw = value.trim().replace(/\s+/g, "");
+  if (!raw) return null;
+  raw = raw.replace(/[.,;]/g, ":");
+  raw = raw.replace(/[^\d:]/g, "");
   if (!raw) return null;
 
   let h: number;
   let m: number;
 
-  const colon = /^(\d{1,2}):(\d{1,2})$/.exec(raw);
-  if (colon) {
-    h = Number(colon[1]);
-    m = Number(colon[2]);
+  if (raw.includes(":")) {
+    const parts = raw.split(":");
+    if (parts.length !== 2) return null;
+    const hourPart = parts[0] ?? "";
+    const minPart = parts[1] ?? "";
+    if (!hourPart || !/^\d{1,2}$/.test(hourPart)) return null;
+    h = Number(hourPart);
+    if (minPart === "") m = 0;
+    else if (!/^\d{1,2}$/.test(minPart)) return null;
+    else if (minPart.length === 1) m = Number(minPart) * 10;
+    else m = Number(minPart);
   } else if (/^\d{1,4}$/.test(raw)) {
     if (raw.length <= 2) {
       h = Number(raw);
       m = 0;
     } else if (raw.length === 3) {
-      h = Number(raw.slice(0, 1));
-      m = Number(raw.slice(1));
+      // 800 → 8:00; 080 → 08:00 (mobile often blurs before the last 0)
+      if (raw.startsWith("0")) {
+        h = Number(raw.slice(0, 2));
+        m = Number(raw.slice(2)) * 10;
+      } else {
+        h = Number(raw.slice(0, 1));
+        m = Number(raw.slice(1));
+      }
     } else {
       h = Number(raw.slice(0, 2));
       m = Number(raw.slice(2));

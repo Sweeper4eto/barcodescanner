@@ -1930,6 +1930,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Настройки → Детайли за график: задайте работно време по подразбиране за всички обекти или персонално за един. Запълнеността и часовете на смените следват този диапазон.",
     href: "/app/settings",
   },
+  {
+    key: "2026-12-schedule-shift-time-keep",
+    titleEn:
+      "Schedule add shift: changing the person keeps the times you typed (unless that person already has a shift). Phone entry like 0800 is accepted as 08:00.",
+    titleBg:
+      "График, нова смяна: смяната на човек запазва часовете, които сте писали (освен ако той вече има смяна). На телефон 0800 се приема като 08:00.",
+    href: "/app/schedule",
+  },
 ];
 
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronBackIcon, ChevronRightIcon } from "@/components/app-nav-icons";
 import {
   boundScheduleHoursConfigMinutes,
@@ -36,8 +36,11 @@ function TimeStepper({
   shiftWindow?: ScheduleHoursWindow;
 }) {
   const [text, setText] = useState(() => formatMinutesAsClock(valueMin));
+  const focusedRef = useRef(false);
 
   useEffect(() => {
+    // Do not overwrite while the user is typing a partial value like "14".
+    if (focusedRef.current) return;
     setText(formatMinutesAsClock(valueMin));
   }, [valueMin]);
 
@@ -54,7 +57,9 @@ function TimeStepper({
       setText(formatMinutesAsClock(valueMin));
       return;
     }
-    onChange(boundTyped(parsed));
+    const next = boundTyped(parsed);
+    setText(formatMinutesAsClock(next));
+    if (next !== valueMin) onChange(next);
   }
 
   function stepByArrow(delta: number) {
@@ -91,11 +96,20 @@ function TimeStepper({
           value={text}
           disabled={disabled}
           onChange={(event) => setText(event.target.value)}
-          onBlur={() => commitText(text)}
+          onFocus={() => {
+            focusedRef.current = true;
+          }}
+          onBlur={() => {
+            // Commit first; keep focus guard until after parent value updates
+            // so a keyboard-resize re-render cannot wipe a just-typed time.
+            commitText(text);
+            window.setTimeout(() => {
+              focusedRef.current = false;
+            }, 50);
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
               event.preventDefault();
-              commitText(text);
               (event.target as HTMLInputElement).blur();
             }
           }}

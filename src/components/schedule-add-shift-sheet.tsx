@@ -12,7 +12,8 @@ import {
 } from "@/lib/app-ui";
 import {
   defaultScheduleHours,
-  defaultShiftTimes,
+  suggestedShiftTimes,
+  timesWhenSelectingShiftPerson,
   validateWindow,
   type ScheduleHoursWindow,
 } from "@/lib/schedule";
@@ -65,12 +66,13 @@ export function ScheduleAddShiftSheet({
   onRemove?: (userId: string) => void;
 }) {
   const { t } = useT();
-  const defaults = defaultShiftTimes(hours);
+  const defaults = suggestedShiftTimes(hours, existingShifts);
   const [userId, setUserId] = useState("");
   const [startMin, setStartMin] = useState(defaults.startMin);
   const [endMin, setEndMin] = useState(defaults.endMin);
   /** Ignore the mouse `click` that follows the pointer-up that opened us. */
   const ignoreBackdropUntil = useRef(0);
+  const wasOpen = useRef(false);
 
   const existingByUser = useMemo(() => {
     const map = new Map<string, ScheduleExistingShift>();
@@ -79,33 +81,39 @@ export function ScheduleAddShiftSheet({
   }, [existingShifts]);
 
   function applyPerson(nextUserId: string) {
+    if (nextUserId === userId) return;
     setUserId(nextUserId);
-    const existing = existingByUser.get(nextUserId);
-    if (existing) {
-      setStartMin(existing.startMin);
-      setEndMin(existing.endMin);
-      return;
-    }
-    const next = defaultShiftTimes(hours);
-    setStartMin(next.startMin);
-    setEndMin(next.endMin);
-  }
-
-  useEffect(() => {
-    if (!open) return;
-    ignoreBackdropUntil.current = Date.now() + 400;
-    const first = people[0]?.id ?? "";
-    setUserId(first);
-    const existing = existingShifts.find((shift) => shift.userId === first);
-    if (existing) {
-      setStartMin(existing.startMin);
-      setEndMin(existing.endMin);
-    } else {
-      const next = defaultShiftTimes(hours);
+    const next = timesWhenSelectingShiftPerson({
+      nextUserId,
+      existingByUser,
+      current: { startMin, endMin },
+    });
+    // Only rewrite times when loading an existing shift; otherwise keep
+    // whatever the user already typed for the previous person.
+    if (existingByUser.has(nextUserId)) {
       setStartMin(next.startMin);
       setEndMin(next.endMin);
     }
-  }, [open, people, existingShifts, hours]);
+  }
+
+  // Init only when the sheet opens. Re-running on people/hours identity
+  // resets the selected person while typing times.
+  useEffect(() => {
+    if (open && !wasOpen.current) {
+      ignoreBackdropUntil.current = Date.now() + 400;
+      const first = people[0]?.id ?? "";
+      setUserId(first);
+      const existing = existingByUser.get(first);
+      const next = existing
+        ? { startMin: existing.startMin, endMin: existing.endMin }
+        : suggestedShiftTimes(hours, existingShifts);
+      setStartMin(next.startMin);
+      setEndMin(next.endMin);
+    }
+    wasOpen.current = open;
+    // existingByUser/hours intentionally read from latest render when open flips.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const options = useMemo(
     () => people.map((person) => ({ value: person.id, label: person.label })),

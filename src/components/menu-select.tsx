@@ -368,8 +368,11 @@ export function MenuSelect<T extends string>({
                         }
                         onClick={() => {
                           if (option.disabled) return;
-                          onChange(option.value);
+                          if (option.value !== value) onChange(option.value);
                           setOpen(false);
+                          // Drop focus so the next tap/type goes to fields below
+                          // (e.g. schedule shift times), not typeahead on this button.
+                          buttonRef.current?.blur();
                         }}
                       >
                         {option.icon ? (

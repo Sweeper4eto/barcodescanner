@@ -4,6 +4,7 @@ import {
   billingStartPeriod,
   countStandingUnpaidMonths,
   countUnpaidMonths,
+  firstUnpaidBillingPeriod,
   hasOverdueUnpaidMonths,
   isPaymentAccessBlocked,
   monthsInclusive,
@@ -33,6 +34,25 @@ describe("payment standing", () => {
       paidKeys: new Set([periodKey(2026, 1), periodKey(2026, 3)]),
     });
     assert.equal(unpaid, 1);
+  });
+
+  test("firstUnpaidBillingPeriod returns the oldest open month", () => {
+    assert.deepEqual(
+      firstUnpaidBillingPeriod({
+        billingStart: { year: 2026, month: 1 },
+        current: { year: 2026, month: 3 },
+        paidKeys: new Set([periodKey(2026, 1)]),
+      }),
+      { year: 2026, month: 2 },
+    );
+    assert.equal(
+      firstUnpaidBillingPeriod({
+        billingStart: { year: 2026, month: 1 },
+        current: { year: 2026, month: 2 },
+        paidKeys: new Set([periodKey(2026, 1), periodKey(2026, 2)]),
+      }),
+      null,
+    );
   });
 
   test("standing maps past unpaid and current-month due", () => {
