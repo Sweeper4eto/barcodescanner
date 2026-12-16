@@ -55,6 +55,7 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 - [x] **Temp point UX** — kind dropdown, °C steppers; comment+photo only on measure
 - [x] **Temp name + kind icons** — Наименование display; type only sets icon (витрина/хладилник/фризер)
 - [x] **Temp save °C + stepper clip** — Save persists day reading; CelsiusStepper text not cut off; integration tests
+- [x] **Temp kinds hot + other** — Топла витрина / Друго + icons and defaults
 - [x] **Schedule owner see-all** — owners always multi-column; toggle only managers/staff
 - [x] **Schedule single-store center** — 1 column centered; 2+ left-aligned
 - [x] **Toggle InfoHint (i)** — settings modules, see-all, push, alert tiers, price reduced

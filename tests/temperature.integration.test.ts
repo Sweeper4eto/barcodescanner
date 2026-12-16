@@ -121,6 +121,40 @@ test("POST creates temperature point with kind and display name", async () => {
   assert.equal(row?.kind, "fridge");
 });
 
+test("POST creates hot display and other kinds", async () => {
+  const { store } = await seedOwnerStore();
+
+  const hot = await jsonRequest(temperaturePost, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      title: "Топла витрина месо",
+      kind: "hot_display",
+      minCelsius: 60,
+      maxCelsius: 75,
+    }),
+  });
+  assert.equal(hot.response.status, 201);
+  assert.equal(hot.data.point.kind, "hot_display");
+
+  const other = await jsonRequest(temperaturePost, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      title: "Склад",
+      kind: "other",
+      minCelsius: null,
+      maxCelsius: null,
+    }),
+  });
+  assert.equal(other.response.status, 201);
+  assert.equal(other.data.point.kind, "other");
+  assert.equal(other.data.point.minCelsius, null);
+  assert.equal(other.data.point.maxCelsius, null);
+});
+
 test("POST rejects create without kind", async () => {
   const { store } = await seedOwnerStore();
 

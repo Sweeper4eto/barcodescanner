@@ -13,7 +13,7 @@ import { TemperatureKindIcon } from "@/components/temperature-kind-icon";
 import { useT } from "@/components/i18n-provider";
 import { useViewportInsets } from "@/hooks/use-viewport-insets";
 import {
-  appButtonDanger,
+  appButtonDangerFull,
   appButtonNeutral,
   appButtonNeutralFull,
   appButtonPrimaryFull,
@@ -110,8 +110,10 @@ function kindLabel(
   t: ReturnType<typeof useT>["t"],
 ): string {
   if (kind === "chilled_display") return t("temperature.kindChilledDisplay");
+  if (kind === "hot_display") return t("temperature.kindHotDisplay");
   if (kind === "fridge") return t("temperature.kindFridge");
-  return t("temperature.kindFreezer");
+  if (kind === "freezer") return t("temperature.kindFreezer");
+  return t("temperature.kindOther");
 }
 
 export function TemperaturePointSheet({
@@ -174,8 +176,10 @@ export function TemperaturePointSheet({
     setDraft((prev) => ({
       ...prev,
       kind,
-      minCelsius: String(defaults.minCelsius),
-      maxCelsius: String(defaults.maxCelsius),
+      minCelsius:
+        defaults.minCelsius != null ? String(defaults.minCelsius) : "",
+      maxCelsius:
+        defaults.maxCelsius != null ? String(defaults.maxCelsius) : "",
     }));
   }
 
@@ -263,8 +267,10 @@ export function TemperaturePointSheet({
                 onChange={(value) => {
                   if (
                     value === "chilled_display" ||
+                    value === "hot_display" ||
                     value === "fridge" ||
-                    value === "freezer"
+                    value === "freezer" ||
+                    value === "other"
                   ) {
                     applyKind(value);
                   }
@@ -531,7 +537,7 @@ export function TemperaturePointSheet({
           {isOwner && mode === "edit" && onRemove ? (
             <button
               type="button"
-              className={appButtonDanger}
+              className={appButtonDangerFull}
               disabled={saving}
               onClick={onRemove}
             >

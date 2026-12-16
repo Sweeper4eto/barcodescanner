@@ -267,3 +267,26 @@ export function TemperatureFreezerIcon({ className }: IconProps) {
     </Glyph>
   );
 }
+
+/** Hot display / топла витрина — wide counter + heat waves */
+export function TemperatureHotDisplayIcon({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path d="M3.5 10h17v8H3.5z" {...base} />
+      <path d="M3.5 10 5 7h14l1.5 3" {...base} />
+      <path d="M7 18V21M17 18V21" {...base} />
+      <path d="M8 4.2c0 1.2-.8 1.8-.8 3M12 3.5c0 1.4-1 2.1-1 3.5M16 4.2c0 1.2-.8 1.8-.8 3" {...finer} />
+    </Glyph>
+  );
+}
+
+/** Other / друго — simple box + thermometer mark */
+export function TemperatureOtherIcon({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <rect x="4.5" y="5" width="15" height="14" rx="2" {...base} />
+      <path d="M12 8.5v5" {...base} />
+      <circle cx="12" cy="15.2" r="1.2" fill="currentColor" stroke="none" />
+    </Glyph>
+  );
+}

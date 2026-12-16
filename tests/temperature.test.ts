@@ -60,7 +60,7 @@ test("legacy temperature point titles number same kinds 1/2/3", () => {
   assert.equal(nextTemperaturePointIndex([], "chilled_display"), 1);
 });
 
-test("temperature point kind defaults cover chilled and frozen bands", () => {
+test("temperature point kind defaults cover chilled, hot, frozen, and other", () => {
   assert.deepEqual(temperaturePointKindDefaults("fridge"), {
     minCelsius: 0,
     maxCelsius: 4,
@@ -69,10 +69,25 @@ test("temperature point kind defaults cover chilled and frozen bands", () => {
     minCelsius: 0,
     maxCelsius: 4,
   });
+  assert.deepEqual(temperaturePointKindDefaults("hot_display"), {
+    minCelsius: 60,
+    maxCelsius: 75,
+  });
   assert.deepEqual(temperaturePointKindDefaults("freezer"), {
     minCelsius: -25,
     maxCelsius: -18,
   });
+  assert.deepEqual(temperaturePointKindDefaults("other"), {
+    minCelsius: null,
+    maxCelsius: null,
+  });
+});
+
+test("resolveTemperaturePointKind maps hot display and other labels", () => {
+  assert.equal(resolveTemperaturePointKind("hot_display"), "hot_display");
+  assert.equal(resolveTemperaturePointKind("Топла витрина"), "hot_display");
+  assert.equal(resolveTemperaturePointKind("other"), "other");
+  assert.equal(resolveTemperaturePointKind("Друго"), "other");
 });
 
 test("stepCelsiusValue bumps by half degrees from empty or typed values", () => {

@@ -42,8 +42,10 @@ export function isTemperatureHubLocked(input: {
 /** Preset equipment kinds for the °C log “Point” dropdown. */
 export const TEMPERATURE_POINT_KIND_IDS = [
   "chilled_display",
+  "hot_display",
   "fridge",
   "freezer",
+  "other",
 ] as const;
 
 export type TemperaturePointKindId =
@@ -64,8 +66,14 @@ const TEMPERATURE_POINT_KIND_ALIASES: Record<
     "Хладилна витрина",
     "Display",
   ],
+  hot_display: [
+    "hot_display",
+    "Hot display",
+    "Топла витрина",
+  ],
   fridge: ["fridge", "Fridge", "Хладилник"],
   freezer: ["freezer", "Freezer", "Фризер"],
+  other: ["other", "Other", "Друго"],
 };
 
 export type TemperaturePointRef = {
@@ -100,7 +108,10 @@ export function parseTemperaturePointTitle(
   const trimmed = title?.trim();
   if (!trimmed) return null;
 
-  const hashed = /^(chilled_display|fridge|freezer)#(\d+)$/.exec(trimmed);
+  const hashed =
+    /^(chilled_display|hot_display|fridge|freezer|other)#(\d+)$/.exec(
+      trimmed,
+    );
   if (hashed) {
     const index = Number(hashed[2]);
     if (!Number.isFinite(index) || index < 1) return null;
@@ -168,9 +179,15 @@ export function coerceTemperaturePointKind(
 /** Typical BABH/HACCP bands applied when picking a kind. */
 export function temperaturePointKindDefaults(
   kind: TemperaturePointKindId,
-): { minCelsius: number; maxCelsius: number } {
+): { minCelsius: number | null; maxCelsius: number | null } {
   if (kind === "freezer") {
     return { minCelsius: -25, maxCelsius: -18 };
+  }
+  if (kind === "hot_display") {
+    return { minCelsius: 60, maxCelsius: 75 };
+  }
+  if (kind === "other") {
+    return { minCelsius: null, maxCelsius: null };
   }
   return { minCelsius: 0, maxCelsius: 4 };
 }

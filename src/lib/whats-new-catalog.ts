@@ -1970,6 +1970,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "°C дневник: Запази записва въведената температура за деня. Текстът в полето за °C вече не се отрязва.",
     href: "/app/temperature",
   },
+  {
+    key: "2026-12-temperature-hot-other-kinds",
+    titleEn:
+      "Temp. log: new types Hot display and Other, each with its own icon.",
+    titleBg:
+      "°C дневник: нови типове Топла витрина и Друго, всеки със своя иконка.",
+    href: "/app/temperature",
+  },
 ];
 
 
