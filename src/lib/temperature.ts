@@ -176,6 +176,10 @@ export function coerceTemperaturePointKind(
   return resolveTemperaturePointKind(title) ?? "fridge";
 }
 
+/** Absolute bounds for stored readings and configured min/max ranges. */
+export const CELSIUS_ABS_MIN = -80;
+export const CELSIUS_ABS_MAX = 120;
+
 /** Typical BABH/HACCP bands applied when picking a kind. */
 export function temperaturePointKindDefaults(
   kind: TemperaturePointKindId,
@@ -190,6 +194,19 @@ export function temperaturePointKindDefaults(
     return { minCelsius: null, maxCelsius: null };
   }
   return { minCelsius: 0, maxCelsius: 4 };
+}
+
+/**
+ * UI stepper limits for typed/stepped °C (readings and range fields).
+ * Hot display needs values above the old global 40°C cap (defaults 60–75).
+ */
+export function celsiusStepperBoundsForKind(
+  kind: TemperaturePointKindId | "" | null | undefined,
+): { min: number; max: number } {
+  if (kind === "hot_display") return { min: 0, max: 120 };
+  if (kind === "freezer") return { min: -40, max: 10 };
+  if (kind === "other") return { min: -40, max: 120 };
+  return { min: -40, max: 40 };
 }
 
 /** Step a typed °C string by ±step (empty starts at 0). */
@@ -299,8 +316,18 @@ export function normalizeTemperatureRange(input: {
     input.maxCelsius == null || Number.isNaN(input.maxCelsius)
       ? null
       : input.maxCelsius;
-  if (min != null && (min < -80 || min > 80)) return { error: "range" };
-  if (max != null && (max < -80 || max > 80)) return { error: "range" };
+  if (
+    min != null &&
+    (min < CELSIUS_ABS_MIN || min > CELSIUS_ABS_MAX)
+  ) {
+    return { error: "range" };
+  }
+  if (
+    max != null &&
+    (max < CELSIUS_ABS_MIN || max > CELSIUS_ABS_MAX)
+  ) {
+    return { error: "range" };
+  }
   if (min != null && max != null && min > max) return { error: "range" };
   return { minCelsius: min, maxCelsius: max };
 }
@@ -309,7 +336,11 @@ export function normalizeReadingCelsius(
   value: number | null | undefined,
 ): number | null | { error: "celsius" } {
   if (value == null || Number.isNaN(value)) return null;
-  if (!Number.isFinite(value) || value < -80 || value > 80) {
+  if (
+    !Number.isFinite(value) ||
+    value < CELSIUS_ABS_MIN ||
+    value > CELSIUS_ABS_MAX
+  ) {
     return { error: "celsius" };
   }
   return Math.round(value * 10) / 10;

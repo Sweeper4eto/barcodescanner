@@ -24,6 +24,7 @@ import {
 import {
   TEMPERATURE_MAX_COMMENT_IMAGES,
   TEMPERATURE_POINT_KIND_IDS,
+  celsiusStepperBoundsForKind,
   coerceTemperaturePointKind,
   parseCommentImagePaths,
   serializeCommentImagePaths,
@@ -161,6 +162,15 @@ export function TemperaturePointSheet({
       })),
     [t],
   );
+
+  const celsiusBounds = useMemo(() => {
+    const kind =
+      draft.kind ||
+      (initial
+        ? coerceTemperaturePointKind(initial.kind, initial.title)
+        : "");
+    return celsiusStepperBoundsForKind(kind);
+  }, [draft.kind, initial]);
 
   const headerKind = draft.kind || initial?.kind || "fridge";
 
@@ -319,6 +329,8 @@ export function TemperaturePointSheet({
                       onChange={(minCelsius) =>
                         setDraft((prev) => ({ ...prev, minCelsius }))
                       }
+                      min={celsiusBounds.min}
+                      max={celsiusBounds.max}
                       aria-label={t("temperature.minCelsius")}
                       placeholder="0"
                     />
@@ -332,6 +344,8 @@ export function TemperaturePointSheet({
                       onChange={(maxCelsius) =>
                         setDraft((prev) => ({ ...prev, maxCelsius }))
                       }
+                      min={celsiusBounds.min}
+                      max={celsiusBounds.max}
                       aria-label={t("temperature.maxCelsius")}
                       placeholder="4"
                     />
@@ -386,6 +400,8 @@ export function TemperaturePointSheet({
                   onChange={(celsius) =>
                     setDraft((prev) => ({ ...prev, celsius }))
                   }
+                  min={celsiusBounds.min}
+                  max={celsiusBounds.max}
                   aria-label={t("temperature.celsius")}
                   placeholder={t("temperature.celsiusPlaceholder")}
                   disabled={!canComplete && !checked}

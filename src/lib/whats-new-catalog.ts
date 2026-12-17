@@ -1994,6 +1994,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Скан на документ: ако някой ред изглежда вече изтекъл, тези редове минават втори OCR преглед преди вашия review.",
     href: "/app/add-document",
   },
+  {
+    key: "2026-12-temp-hot-display-celsius-range",
+    titleEn:
+      "Temp. log: hot display readings can go above 40 °C (up to 120 °C), so 60-75 °C bands work.",
+    titleBg:
+      "°C дневник: за топла витрина температурата може да е над 40 °C (до 120 °C), така че диапазон 60-75 °C работи.",
+    href: "/app/temperature",
+  },
 ];
 
 

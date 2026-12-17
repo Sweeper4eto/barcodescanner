@@ -10,6 +10,8 @@ import {
   normalizeTemperatureRange,
   parseTemperaturePointTitle,
   resolveTemperaturePointKind,
+  CELSIUS_ABS_MAX,
+  celsiusStepperBoundsForKind,
   stepCelsiusValue,
   temperaturePointKindDefaults,
   temperatureRangeStatus,
@@ -97,6 +99,25 @@ test("stepCelsiusValue bumps by half degrees from empty or typed values", () => 
   assert.equal(stepCelsiusValue("40", 1, 0.5, -40, 40), "40");
 });
 
+test("celsiusStepperBoundsForKind allows hot display readings above 40", () => {
+  assert.deepEqual(celsiusStepperBoundsForKind("hot_display"), {
+    min: 0,
+    max: 120,
+  });
+  assert.deepEqual(celsiusStepperBoundsForKind("fridge"), {
+    min: -40,
+    max: 40,
+  });
+  assert.equal(
+    stepCelsiusValue("74.5", 1, 0.5, 0, 120),
+    "75",
+  );
+  assert.equal(
+    stepCelsiusValue("120", 1, 0.5, 0, 120),
+    "120",
+  );
+});
+
 test("temperature hub stays open for managers; staff wait for points", () => {
   assert.equal(
     isTemperatureHubLocked({ canManage: true, hasPoints: false }),
@@ -137,8 +158,19 @@ test("normalizeTemperatureRange accepts min/max and rejects inverted", () => {
     normalizeTemperatureRange({ minCelsius: 8, maxCelsius: 2 }).error,
     "range",
   );
+  assert.deepEqual(
+    normalizeTemperatureRange({ minCelsius: 60, maxCelsius: 75 }),
+    { minCelsius: 60, maxCelsius: 75 },
+  );
+  assert.deepEqual(
+    normalizeTemperatureRange({ minCelsius: 100, maxCelsius: null }),
+    { minCelsius: 100, maxCelsius: null },
+  );
   assert.equal(
-    normalizeTemperatureRange({ minCelsius: 100, maxCelsius: null }).error,
+    normalizeTemperatureRange({
+      minCelsius: CELSIUS_ABS_MAX + 1,
+      maxCelsius: null,
+    }).error,
     "range",
   );
 });
@@ -147,6 +179,7 @@ test("normalizeReadingCelsius rounds to one decimal and rejects extremes", () =>
   assert.equal(normalizeReadingCelsius(3.44), 3.4);
   assert.equal(normalizeReadingCelsius(null), null);
   assert.equal(normalizeReadingCelsius(undefined), null);
+  assert.equal(normalizeReadingCelsius(72.5), 72.5);
   assert.equal(normalizeReadingCelsius(999).error, "celsius");
 });
 
