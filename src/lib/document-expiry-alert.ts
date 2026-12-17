@@ -1,6 +1,5 @@
 import { readFile } from "fs/promises";
 import type { DocumentOcrRow } from "@/lib/document-ai";
-import { isGodnostBeforeLotProduction } from "@/lib/expiry-parse";
 import { db } from "@/lib/db";
 import { isPushConfigured, sendPushToUser } from "@/lib/push";
 import { formatSupportTicketNumber } from "@/lib/support-ticket";
@@ -39,9 +38,9 @@ function isLongExpiredRow(row: DocumentOcrRow, cutoff: string): boolean {
 }
 
 /**
- * Rows that need a human look:
- * - expiry more than one month in the past on the scan day, or
- * - Godnost before a clear L-lot production stamp (often a 2027→2026 mix-up).
+ * Rows that need a human look: expiry more than one month in the past
+ * on the scan day. Lot codes are never compared to Godnost here (lot is
+ * only a last-resort date when OCR finds no Godnost at all).
  * Never rewrites dates — only flags.
  */
 export function findLongExpiredDocumentRows(
@@ -52,10 +51,7 @@ export function findLongExpiredDocumentRows(
   const seen = new Set<DocumentOcrRow>();
   const out: DocumentOcrRow[] = [];
   for (const row of rows) {
-    const suspicious =
-      isLongExpiredRow(row, cutoff) ||
-      isGodnostBeforeLotProduction(row.expiryYmd, row.lot);
-    if (!suspicious || seen.has(row)) continue;
+    if (!isLongExpiredRow(row, cutoff) || seen.has(row)) continue;
     seen.add(row);
     out.push(row);
   }
@@ -136,7 +132,7 @@ function alertMessage(input: {
     return `- ${parts.join(" · ")}`;
   });
   return [
-    `Document scan by ${input.username} in store "${input.storeName}" flagged ${input.flagged.length} of ${input.totalRows} rows (expiry more than 1 month past, and/or Godnost before the L-lot production digits).`,
+    `Document scan by ${input.username} in store "${input.storeName}" flagged ${input.flagged.length} of ${input.totalRows} rows with expiry more than 1 month in the past.`,
     "Check whether the date was misread before it is imported. Dates are not auto-changed.",
     "",
     ...lines,

@@ -327,6 +327,102 @@ describe("parseDocumentExpiry", () => {
       parseExpiryAfterLotSlash("L268623/15.06.2027"),
       "2027-06-15",
     );
+    // Combined cells: header order wins; else page-wide format; else shape.
+    const {
+      splitSrokPartidaSlashCell,
+      parseCombinedSrokLotHeaderOrder,
+      classifyCombinedSrokLotToken,
+      inferCombinedSrokLotOrderFromCells,
+    } = await import("../src/lib/expiry-parse");
+    assert.equal(
+      parseCombinedSrokLotHeaderOrder("Срок/Партида"),
+      "srok_first",
+    );
+    assert.equal(
+      parseCombinedSrokLotHeaderOrder("Срок Партида"),
+      "srok_first",
+    );
+    assert.equal(
+      parseCombinedSrokLotHeaderOrder("Партида/Срок"),
+      "lot_first",
+    );
+    assert.equal(
+      parseCombinedSrokLotHeaderOrder("Партида Срок"),
+      "lot_first",
+    );
+    assert.equal(classifyCombinedSrokLotToken("20291005"), "date");
+    assert.equal(classifyCombinedSrokLotToken("334"), "lot");
+    assert.equal(classifyCombinedSrokLotToken("02791V1"), "lot");
+    assert.equal(
+      inferCombinedSrokLotOrderFromCells([
+        "20291005/334",
+        "20291023/338",
+        "20270413/17072026",
+      ]),
+      "srok_first",
+    );
+    assert.equal(
+      inferCombinedSrokLotOrderFromCells([
+        "334/20291005",
+        "338/20291023",
+        "17072026/20270413",
+      ]),
+      "lot_first",
+    );
+    assert.equal(
+      inferCombinedSrokLotOrderFromCells([
+        "20291005/334",
+        "338/20291023",
+      ]),
+      null,
+    );
+    assert.equal(
+      parseExpiryAfterLotSlash("20270413/17072026"),
+      "2027-04-13",
+    );
+    assert.equal(
+      parseExpiryAfterLotSlash("17072026/20270413"),
+      "2027-04-13",
+    );
+    assert.deepEqual(splitSrokPartidaSlashCell("20270413/17072026"), {
+      expiryPrinted: "20270413",
+      lot: "17072026",
+      expiryYmd: "2027-04-13",
+    });
+    assert.deepEqual(splitSrokPartidaSlashCell("17072026/20270413"), {
+      expiryPrinted: "20270413",
+      lot: "17072026",
+      expiryYmd: "2027-04-13",
+    });
+    // Space instead of slash; header order when both sides look like dates.
+    assert.deepEqual(
+      splitSrokPartidaSlashCell("20270413 17072026", "srok_first"),
+      {
+        expiryPrinted: "20270413",
+        lot: "17072026",
+        expiryYmd: "2027-04-13",
+      },
+    );
+    assert.deepEqual(
+      splitSrokPartidaSlashCell("17072026 20270413", "lot_first"),
+      {
+        expiryPrinted: "20270413",
+        lot: "17072026",
+        expiryYmd: "2027-04-13",
+      },
+    );
+    assert.equal(
+      resolveDocumentExpiry(null, null, "20270413/17072026"),
+      "2027-04-13",
+    );
+    assert.equal(
+      resolveDocumentExpiry(null, "20360201/01022036", null),
+      "2036-02-01",
+    );
+    assert.equal(
+      resolveDocumentExpiry(null, null, "20291005/334"),
+      "2029-10-05",
+    );
     // Visible calendar date after / is normal path, not exception-first.
     assert.equal(
       parsePrintedExpiry("L268623/15.06.2027"),

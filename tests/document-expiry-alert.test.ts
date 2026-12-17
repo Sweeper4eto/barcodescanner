@@ -56,20 +56,21 @@ describe("document expiry alert", () => {
     assert.equal(flagged.length, 1);
   });
 
-  it("flags Godnost before L-lot production without rewriting the date", () => {
+  it("does not flag future Godnost just because lot digits look later", () => {
     const now = new Date("2026-12-16T12:00:00Z");
     const flagged = findLongExpiredDocumentRows(
       [
-        row("Trapezitsa", "2026-06-06", "L0710264008"),
+        row("Coca Cola", "2027-05-29", "L0710264008"),
         row("Starbucks ok", "2027-03-24", "L25102026"),
         row("Future plain", "2027-08-30"),
+        // Still flags truly long-expired rows even when a lot is present.
+        row("Old juice", "2026-06-06", "L0710264008"),
       ],
       now,
     );
     assert.deepEqual(
       flagged.map((item) => item.name),
-      ["Trapezitsa"],
+      ["Old juice"],
     );
-    assert.equal(flagged[0]?.expiryYmd, "2026-06-06");
   });
 });

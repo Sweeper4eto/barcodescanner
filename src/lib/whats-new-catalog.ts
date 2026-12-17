@@ -2002,6 +2002,22 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "°C дневник: за топла витрина температурата може да е над 40 °C (до 120 °C), така че диапазон 60-75 °C работи.",
     href: "/app/temperature",
   },
+  {
+    key: "2026-12-ocr-alert-no-lot-compare",
+    titleEn:
+      "Document scan alerts only for expiry more than 1 month past. Lot codes are not compared to Godnost.",
+    titleBg:
+      "Алармите при скан на документ са само при годност изтекла преди повече от 1 месец. Партидата не се сравнява с годността.",
+    href: "/app/add-document",
+  },
+  {
+    key: "2026-12-ocr-srok-partida-yyyyymmdd",
+    titleEn:
+      "Document scan: combined expiry+batch cells follow the table header, or the same date-vs-lot format across all rows on the page.",
+    titleBg:
+      "Скан на документ: комбинирани клетки срок+партида следват заглавието на таблицата или един и същ формат дата-срещу-партида във всички редове на страницата.",
+    href: "/app/add-document",
+  },
 ];
 
 

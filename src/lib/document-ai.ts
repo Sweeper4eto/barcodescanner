@@ -10,8 +10,13 @@ import {
   mimeFromFilename,
 } from "@/lib/document-upload-types";
 import {
+  inferCombinedSrokLotOrderFromCells,
   looksLikeLotCodeNotExpiry,
+  parseCombinedSrokLotHeaderOrder,
   resolveDocumentExpiry,
+  splitCombinedSrokLotParts,
+  splitSrokPartidaSlashCell,
+  type CombinedSrokLotOrder,
 } from "@/lib/expiry-parse";
 import { resolveLocalUploadPath } from "@/lib/upload";
 
@@ -35,6 +40,13 @@ const rowSchema = z.object({
 
 const rowsSchema = z.object({
   items: z.array(rowSchema),
+  /**
+   * Combined column header as printed (with or without `/`), e.g. "Срок/Партида"
+   * or "Партида Срок". Server uses word order to split glued cells.
+   */
+  combinedSrokLotHeader: z.string().optional().nullable(),
+  /** Explicit order when the model already resolved the header. */
+  combinedSrokLotOrder: z.enum(["srok_first", "lot_first"]).optional().nullable(),
 });
 
 export type DocumentOcrRow = {
@@ -185,27 +197,66 @@ function extractJsonObject(text: string): unknown {
   throw new Error("OCR_PARSE_FAILED");
 }
 
+function resolveCombinedSrokLotOrder(payload: {
+  combinedSrokLotOrder?: string | null;
+  combinedSrokLotHeader?: string | null;
+}): CombinedSrokLotOrder | null {
+  if (
+    payload.combinedSrokLotOrder === "srok_first" ||
+    payload.combinedSrokLotOrder === "lot_first"
+  ) {
+    return payload.combinedSrokLotOrder;
+  }
+  return parseCombinedSrokLotHeaderOrder(payload.combinedSrokLotHeader);
+}
+
 function toRows(payload: unknown): DocumentOcrRow[] {
   const parsed = rowsSchema.safeParse(payload);
   if (!parsed.success) {
     throw new Error("OCR_PARSE_FAILED");
   }
 
+  const gluedCells = parsed.data.items.map((item) => {
+    const printed = item.expiryPrinted?.trim() || null;
+    const lot = item.lot?.trim() || null;
+    if (printed && splitCombinedSrokLotParts(printed)) return printed;
+    if (!printed && lot && splitCombinedSrokLotParts(lot)) return lot;
+    return null;
+  });
+
+  const combinedOrder =
+    resolveCombinedSrokLotOrder(parsed.data) ??
+    inferCombinedSrokLotOrderFromCells(gluedCells);
+
   const rows = parsed.data.items
     .map((item) => {
       const name = item.name?.trim() ?? "";
       const barcode = item.barcode?.trim() || null;
       const articul = item.articul?.trim() || null;
-      const printed = item.expiryPrinted?.trim() || null;
+      let printed = item.expiryPrinted?.trim() || null;
       // If the model stuffed a lot code into Godnost (L11122026), keep it as lot.
       let lot = item.lot?.trim() || null;
       if (!lot && printed && looksLikeLotCodeNotExpiry(printed)) {
         lot = printed;
       }
+      // Combined Срок/Партида cell (`/` or space): header order, else page-wide format.
+      const gluedSource =
+        printed && splitCombinedSrokLotParts(printed)
+          ? printed
+          : !printed && lot && splitCombinedSrokLotParts(lot)
+            ? lot
+            : null;
+      if (gluedSource) {
+        const split = splitSrokPartidaSlashCell(gluedSource, combinedOrder);
+        if (split) {
+          printed = split.expiryPrinted;
+          if (!lot || lot === gluedSource) lot = split.lot;
+        }
+      }
       // Normal path = Godnost/printed date. Lot→date and lot/date slash are exceptions only.
       const expiryYmd = resolveDocumentExpiry(
         item.expiryDate,
-        item.expiryPrinted,
+        printed,
         lot,
       );
       const quantity = normalizeQuantity(item.quantity);
@@ -273,14 +324,19 @@ The input may be a photo, a PDF page, or a spreadsheet/CSV export of the same ki
 OUTPUT FORMAT (mandatory — violations break import):
 - Return ONLY one JSON object. No markdown fences, no commentary, no trailing text.
 - Root MUST be an object with key "items" (array). Shape:
-{"items":[{"name":"...","barcode":null,"articul":"...","lot":null,"expiryPrinted":"DD.MM.YYYY","expiryDate":null,"quantity":1}]}
+{"combinedSrokLotHeader":null,"items":[{"name":"...","barcode":null,"articul":"...","lot":null,"expiryPrinted":"DD.MM.YYYY","expiryDate":null,"quantity":1}]}
 - NEVER return a bare array like [{"name":"..."}, ...] — that is INVALID. Always wrap: {"items":[...]}
 - NEVER wrap items as {"products":[...]} or {"rows":[...]} — the key must be exactly "items".
 - First character of the response must be { and last meaningful character must be }.
+- If the table has a COMBINED expiry+batch column, set combinedSrokLotHeader to that header text exactly as printed (with or without `/`). Example: "Срок/Партида", "Срок Партида", "Партида/Срок". If expiry and batch are separate columns (or absent), set combinedSrokLotHeader to null.
 
 STEP 1 — FIND THE COLUMNS FIRST (before reading any product):
-- Locate the table header row (e.g. №, Наименование / Артикул / Код / Баркод / К-во / Количество / Годност / Срок на годност / Партида / Пар. / Лот / Серия / Емисия / Lot / Batch). Header text is never a product.
+- Locate the table header row (e.g. №, Наименование / Артикул / Код / Баркод / К-во / Количество / Годност / Срок на годност / Срок/Партида / Срок Партида / Партида/Срок / Партида / Пар. / Лот / Серия / Емисия / Lot / Batch). Header text is never a product.
 - Fix the horizontal position of each column: name, articul (SKU), barcode (EAN), quantity, Godnost, lot (batch). Not every page has every column — a missing column means that field is null for every item.
+- COMBINED expiry+batch column (header may use `/`, spaces, or a line break — not only a slash): ONE column holds both values. Word order in the HEADER decides which side is which — if "Срок"/"Годност" appears BEFORE "Партида"/"Лот"/"Batch", LEFT/first token=Godnost (expiryPrinted) and RIGHT/second=lot; if "Партида" comes first, reverse. Never assume the date is always on the left.
+- Cell values may join with /, \\, or only a space (e.g. "20270413/17072026" or "20270413 17072026"). Still split by the HEADER order into expiryPrinted + lot. Do not leave both tokens glued in one field when the header defines the structure.
+- If the header does not name the order, still keep the SAME side for Godnost across every product on the page. Example: when several rows have a short letter/digit batch on the second token (334, V1) and a YYYYMMDD on the first, treat first=expiryPrinted and second=lot for the whole page.
+- Example under "Срок/Партида" or "Срок Партида": "20270413/17072026" → expiryPrinted="20270413", lot="17072026". Under "Партида/Срок" the same digits reverse.
 - Then follow each column straight down the page (along the table's tilt if the photo is angled) — a value belongs to a field only if it sits inside that column. Never move a value into a neighboring column.
 - Only after the columns are fixed, go product by product (STEP 2 below).
 
@@ -343,7 +399,7 @@ OTHER:
 - Lot codes often LOOK like dates (e.g. L11122026 encodes 11.12.2026). A leading L / Л / Lot / Партида / … means LOT — put the full code in lot (and expiryPrinted null when there is no separate Godnost date). Only a real Godnost column date goes in expiryPrinted.
 - When LOT and Godnost are printed next to each other (L260326 / 26.03.2028, or L260326 03.2029), put the batch in lot and the calendar date in expiryPrinted. NEVER copy the lot digits into expiryPrinted or invent expiryDate from the lot.
 - CRITICAL — year vs lot: Godnost "06.06.2027 L0710264008" or "24.03.2027 L25102026" — copy the Godnost YEAR exactly (2027). Do NOT replace it with 2026/26 digits from the lot. The lot year is production/batch, not Godnost.
-- EXCEPTIONS (server-side only, never invent in JSON): if Godnost is empty, the server MAY derive a date from the lot (L11122026, L2027) or from lot/date glued with / or \\ (date usually after the slash). Do not replace a real Godnost date with these.
+- EXCEPTIONS (server-side only, never invent in JSON): if Godnost is empty, the server MAY derive a date from the lot (L11122026, L2027) or from a glued lot/date cell. Prefer splitting by header order and by which side looks like YYYYMMDD vs batch — do not always take the left side. Do not replace a real Godnost date with lot digits.
 - quantity = pieces if printed, else 1.
 - Ignore headers, addresses, totals, signatures.
 - Page-edge cut-off crumbs (1–2 words with no columns): omit; do not attach a neighbor's qty/date.

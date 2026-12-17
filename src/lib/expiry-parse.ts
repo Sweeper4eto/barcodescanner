@@ -1001,10 +1001,212 @@ function parseLotDateFragment(fragment: string): string | null {
   return null;
 }
 
+/** Compact 8-digit blob that is clearly YYYYMMDD (year 20xx), not DDMMYYYY. */
+export function parseYearFirstCompactYmd(
+  value: string | null | undefined,
+): string | null {
+  if (!value || looksLikeLotCodeNotExpiry(value)) return null;
+  const digits = value.replace(/\D/g, "");
+  if (!/^\d{8}$/.test(digits)) return null;
+  const year = Number(digits.slice(0, 4));
+  if (year < 2000 || year > 2100) return null;
+  const ymd = parseCompactDigitExpiry(digits);
+  return ymd && ymd.startsWith(`${year}-`) ? ymd : null;
+}
+
+export type CombinedSrokLotOrder = "srok_first" | "lot_first";
+
+export type SrokPartidaSlashSplit = {
+  expiryPrinted: string;
+  lot: string;
+  expiryYmd: string;
+};
+
+const COMBINED_SROK_HEADER_RE =
+  /срок(?:\s*на\s*годност)?|годност|godnost|expir|best\s*before|use\s*by/iu;
+const COMBINED_LOT_HEADER_RE =
+  /партид|пар\.|лот\b|batch|\blot\b|сери|емиси/iu;
+
+/**
+ * Read combined-column order from the table header text.
+ * Works with or without `/` (e.g. "Срок/Партида", "Срок Партида", "Партида Срок").
+ */
+export function parseCombinedSrokLotHeaderOrder(
+  header: string | null | undefined,
+): CombinedSrokLotOrder | null {
+  if (!header) return null;
+  const raw = header.trim();
+  if (!raw) return null;
+  const srokAt = raw.search(COMBINED_SROK_HEADER_RE);
+  const lotAt = raw.search(COMBINED_LOT_HEADER_RE);
+  if (srokAt < 0 || lotAt < 0) return null;
+  return srokAt < lotAt ? "srok_first" : "lot_first";
+}
+
+/** Two tokens joined by `/`, `\`, or whitespace. */
+export function splitCombinedSrokLotParts(
+  value: string | null | undefined,
+): [string, string] | null {
+  if (!value) return null;
+  const raw = value.trim();
+  if (!raw) return null;
+
+  if (/[/\\]/.test(raw)) {
+    const parts = raw
+      .split(/[/\\]/)
+      .map((part) => part.trim())
+      .filter((part) => part.length > 0);
+    if (parts.length < 2) return null;
+    return [parts[0]!, parts.slice(1).join("/")];
+  }
+
+  const tokens = raw.split(/\s+/).filter((part) => part.length > 0);
+  if (tokens.length === 2) return [tokens[0]!, tokens[1]!];
+  return null;
+}
+
+function ymdFromCombinedPart(part: string): string | null {
+  if (looksLikeLotCodeNotExpiry(part)) return null;
+  return (
+    parseYearFirstCompactYmd(part) ??
+    parseLotDateFragment(part) ??
+    parseDocumentExpiry(part)
+  );
+}
+
+/**
+ * Token shape in a combined expiry+batch cell (for document-wide column inference).
+ * "lot" = letters / short non-date codes (e.g. 334, 02791V1). "date" = calendar-like.
+ */
+export function classifyCombinedSrokLotToken(
+  part: string | null | undefined,
+): "date" | "lot" | "ambiguous" {
+  if (!part) return "ambiguous";
+  const raw = part.trim();
+  if (!raw) return "ambiguous";
+  if (looksLikeLotCodeNotExpiry(raw)) return "lot";
+  if (/[A-Za-zА-Яа-я]/.test(raw) && !ymdFromCombinedPart(raw)) return "lot";
+
+  const yearFirst = parseYearFirstCompactYmd(raw);
+  if (yearFirst) return "date";
+
+  const digits = raw.replace(/\D/g, "");
+  // Short digit-only blobs are batch codes, not calendar dates (334, 338).
+  if (/^\d+$/.test(raw) && digits.length > 0 && digits.length <= 5) return "lot";
+
+  if (parseLotDateFragment(raw) || parseDocumentExpiry(raw)) return "date";
+  if (/[A-Za-zА-Яа-я]/.test(raw)) return "lot";
+  return "ambiguous";
+}
+
+/**
+ * When the header does not say Срок vs Партида order, infer from all glued cells
+ * on the page: if one side is consistently date-shaped and the other lot-shaped
+ * (letters / short codes), use that column order. Requires agreement across
+ * every clear row (no contradictions).
+ */
+export function inferCombinedSrokLotOrderFromCells(
+  cells: Array<string | null | undefined>,
+): CombinedSrokLotOrder | null {
+  let srokFirst = 0;
+  let lotFirst = 0;
+
+  for (const cell of cells) {
+    const parts = splitCombinedSrokLotParts(cell);
+    if (!parts) continue;
+    const leftKind = classifyCombinedSrokLotToken(parts[0]);
+    const rightKind = classifyCombinedSrokLotToken(parts[1]);
+    if (leftKind === "ambiguous" || rightKind === "ambiguous") continue;
+    if (leftKind === rightKind) continue;
+    if (leftKind === "date" && rightKind === "lot") srokFirst += 1;
+    else if (leftKind === "lot" && rightKind === "date") lotFirst += 1;
+  }
+
+  if (srokFirst > 0 && lotFirst === 0) return "srok_first";
+  if (lotFirst > 0 && srokFirst === 0) return "lot_first";
+  return null;
+}
+
+function splitFromOrderedParts(
+  left: string,
+  right: string,
+  order: CombinedSrokLotOrder,
+): SrokPartidaSlashSplit | null {
+  if (order === "srok_first") {
+    const ymd = ymdFromCombinedPart(left);
+    if (!ymd) return null;
+    return { expiryPrinted: left, lot: right, expiryYmd: ymd };
+  }
+  const ymd = ymdFromCombinedPart(right);
+  if (!ymd) return null;
+  return { expiryPrinted: right, lot: left, expiryYmd: ymd };
+}
+
+/**
+ * Split a combined warehouse cell into Godnost + batch.
+ * 1) If header / document-wide order is known, trust that.
+ * 2) Else pick by shape (YYYYMMDD vs batch / L-code / dotted date).
+ * Cells may use `/`, `\`, or only a space between the two values.
+ */
+export function splitSrokPartidaSlashCell(
+  value: string | null | undefined,
+  order: CombinedSrokLotOrder | null = null,
+): SrokPartidaSlashSplit | null {
+  const parts = splitCombinedSrokLotParts(value);
+  if (!parts) return null;
+  const [left, right] = parts;
+
+  if (order) {
+    const ordered = splitFromOrderedParts(left, right, order);
+    if (ordered) return ordered;
+  }
+
+  const leftYearFirst = parseYearFirstCompactYmd(left);
+  const rightYearFirst = parseYearFirstCompactYmd(right);
+  const leftLotish = looksLikeLotCodeNotExpiry(left);
+  const rightLotish = looksLikeLotCodeNotExpiry(right);
+  const leftDotted = !leftLotish ? parseLotDateFragment(left) : null;
+  const rightDotted = !rightLotish ? parseLotDateFragment(right) : null;
+
+  // L… / date  or  date / L…
+  if (leftLotish && (rightYearFirst || rightDotted)) {
+    return {
+      expiryPrinted: right,
+      lot: left,
+      expiryYmd: (rightYearFirst ?? rightDotted)!,
+    };
+  }
+  if (rightLotish && (leftYearFirst || leftDotted)) {
+    return {
+      expiryPrinted: left,
+      lot: right,
+      expiryYmd: (leftYearFirst ?? leftDotted)!,
+    };
+  }
+
+  // Only one side is clear YYYYMMDD (common: 20270413/17072026 or reverse).
+  if (leftYearFirst && !rightYearFirst) {
+    return { expiryPrinted: left, lot: right, expiryYmd: leftYearFirst };
+  }
+  if (rightYearFirst && !leftYearFirst) {
+    return { expiryPrinted: right, lot: left, expiryYmd: rightYearFirst };
+  }
+
+  // Only one side is a dotted/compact calendar date.
+  if (leftDotted && !rightDotted) {
+    return { expiryPrinted: left, lot: right, expiryYmd: leftDotted };
+  }
+  if (rightDotted && !leftDotted) {
+    return { expiryPrinted: right, lot: left, expiryYmd: rightDotted };
+  }
+
+  return null;
+}
+
 /**
  * EXCEPTION ONLY (not normal Godnost parsing).
- * Lot glued to a date with / or \ (date is usually AFTER the slash).
- * Examples: L268623/15.06.2027, 12345\01.12.2026, LOT99/15062027
+ * Slash/backslash cells: pick the Godnost side by shape (see splitSrokPartidaSlashCell),
+ * else fall back to a date after the slash (L268623/15.06.2027).
  * Call only after the normal printed/ISO path returned null.
  */
 export function parseExpiryAfterLotSlash(
@@ -1013,6 +1215,9 @@ export function parseExpiryAfterLotSlash(
   if (!value) return null;
   const raw = value.trim();
   if (!raw || !/[/\\]/.test(raw)) return null;
+
+  const split = splitSrokPartidaSlashCell(raw);
+  if (split) return split.expiryYmd;
 
   const parts = raw
     .split(/[/\\]/)

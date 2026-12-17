@@ -17,8 +17,9 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 
 ## Build next (todo — important only)
 
+- [ ] **Capacitor / native shell** — doing: Android project + Camera plugin wired (`saveToGallery: false`); iOS folder needs Mac `cap sync`; web Safari stays in-app preview
 - [x] **Admin expiry edit** — open/edit/remove inventory per account location from Admin → Clients → Expiry list
-- [x] **OCR Godnost year vs lot** — never rewrite Godnost from lot digits; alert when Godnost is before L-lot production (russibg76 Трапезица)
+- [x] **OCR Godnost year vs lot** — never rewrite Godnost from lot digits; lot only as last-resort date when Godnost missing (no alert vs lot)
 - [x] **OCR expired 2nd pass** — before review, re-OCR only rows with Godnost before today
 
 - [x] **Schedule board redesign** — multi-store columns, day rows with +, add-shift popup; live shifts (no finalize UI / day strip); cross-store overlap; fill bar; hold multi-select export; header calendar+disk; no auto-schedule
