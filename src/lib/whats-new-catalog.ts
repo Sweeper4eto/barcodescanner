@@ -1978,6 +1978,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "°C дневник: нови типове Топла витрина и Друго, всеки със своя иконка.",
     href: "/app/temperature",
   },
+  {
+    key: "2026-12-ocr-godnost-year-vs-lot",
+    titleEn:
+      "Document scan: when Godnost is 2027 next to a lot with 2026 digits, the expiry year stays 2027 (less 2027→2026 mix-ups).",
+    titleBg:
+      "Скан на документ: когато Годност е 2027 до партида с цифри 2026, годината на годност остава 2027 (по-малко обърквания 2027→2026).",
+    href: "/app/add-document",
+  },
 ];
 
 

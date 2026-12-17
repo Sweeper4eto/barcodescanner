@@ -482,6 +482,32 @@ describe("resolveDocumentExpiry", () => {
     );
   });
 
+  it("bumps Godnost year when OCR flipped 2027→2026 next to lot production digits", () => {
+    // Printed on photo: 06.06.2027 L0710264008 — model often emits 06.06.2026.
+    assert.equal(
+      resolveDocumentExpiry(null, "06.06.2026 L0710264008", "L0710264008"),
+      "2027-06-06",
+    );
+    assert.equal(
+      resolveDocumentExpiry(null, "06.06.2026", "L0710264008"),
+      "2027-06-06",
+    );
+    assert.equal(
+      resolveDocumentExpiry("2026-06-06", "06.06.2026", "L0710264008"),
+      "2027-06-06",
+    );
+    // Correct 2027 stays; lot production 25.10.2026 is earlier.
+    assert.equal(
+      resolveDocumentExpiry(null, "24.03.2027", "L25102026"),
+      "2027-03-24",
+    );
+    // Same-year Godnost after production in lot is left alone.
+    assert.equal(
+      resolveDocumentExpiry(null, "20.12.2026", "L9131"),
+      "2026-12-20",
+    );
+  });
+
   it("Univista-style: clear date + Годно до label wins over PD production date", () => {
     assert.equal(
       parseDocumentExpiry(
