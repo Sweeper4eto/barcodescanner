@@ -692,6 +692,7 @@ async function extractWithGeminiOnce(
   model: string,
   mime: string,
   base64: string,
+  systemPrompt: string = SYSTEM_PROMPT,
 ): Promise<string> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
@@ -731,7 +732,7 @@ async function extractWithGeminiOnce(
             // no-borrow rules closest to where the model starts answering.
             parts: [
               { inlineData: { mimeType: mime, data: base64 } },
-              { text: SYSTEM_PROMPT },
+              { text: systemPrompt },
             ],
           },
         ],
@@ -805,6 +806,7 @@ async function extractWithGemini(
   preferredModel: string,
   mime: string,
   base64: string,
+  systemPrompt: string = SYSTEM_PROMPT,
 ): Promise<GeminiExtractResult> {
   const models = geminiModelsToTry(preferredModel);
   let lastError: Error | null = null;
@@ -823,7 +825,7 @@ async function extractWithGemini(
     );
     try {
       const text = await withProviderRetries(`gemini-paid:${model}`, () =>
-        extractWithGeminiOnce(paidKey, model, mime, base64),
+        extractWithGeminiOnce(paidKey, model, mime, base64, systemPrompt),
       );
       documentAiLog(
         "log",
@@ -854,7 +856,7 @@ async function extractWithGemini(
     const startedAt = Date.now();
     try {
       const text = await withProviderRetries(`gemini:${model}`, () =>
-        extractWithGeminiOnce(apiKey, model, mime, base64),
+        extractWithGeminiOnce(apiKey, model, mime, base64, systemPrompt),
       );
       geminiModelCooldown.delete(model);
       documentAiLog(
@@ -965,6 +967,7 @@ async function extractWithOpenAI(
   model: string,
   mime: string,
   base64: string,
+  systemPrompt: string = SYSTEM_PROMPT,
 ): Promise<string> {
   const baseUrl =
     process.env.DOCUMENT_AI_BASE_URL?.trim().replace(/\/$/, "") ||
@@ -984,7 +987,7 @@ async function extractWithOpenAI(
         temperature: 0,
         response_format: { type: "json_object" },
         messages: [
-          { role: "system", content: SYSTEM_PROMPT },
+          { role: "system", content: systemPrompt },
           {
             role: "user",
             content: [
@@ -994,7 +997,10 @@ async function extractWithOpenAI(
               },
               {
                 type: "text",
-                text: "Extract all product rows from this document photo.",
+                text:
+                  systemPrompt === SYSTEM_PROMPT
+                    ? "Extract all product rows from this document photo."
+                    : "Re-read Godnost for the suspect products listed in the system instructions.",
               },
             ],
           },
@@ -1030,6 +1036,7 @@ async function extractDocumentRowsOnce(
   config: { provider: "gemini" | "openai"; apiKey: string; model: string },
   mime: string,
   base64: string,
+  systemPrompt: string = SYSTEM_PROMPT,
 ): Promise<DocumentOcrExtractResult> {
   if (config.provider === "gemini") {
     const result = await extractWithGemini(
@@ -1037,6 +1044,7 @@ async function extractDocumentRowsOnce(
       config.model,
       mime,
       base64,
+      systemPrompt,
     );
     return {
       rows: toRows(extractJsonObject(result.text)),
@@ -1044,7 +1052,7 @@ async function extractDocumentRowsOnce(
     };
   }
   const text = await withProviderRetries(`openai:${config.model}`, () =>
-    extractWithOpenAI(config.apiKey, config.model, mime, base64),
+    extractWithOpenAI(config.apiKey, config.model, mime, base64, systemPrompt),
   );
   return {
     rows: toRows(extractJsonObject(text)),
@@ -1079,6 +1087,7 @@ async function prepareMimeAndBase64ForOcr(
 
 export async function extractDocumentRows(
   dataUrl: string,
+  systemPrompt: string = SYSTEM_PROMPT,
 ): Promise<DocumentOcrExtractResult> {
   const config = documentAiConfigured();
   if (!config) {
@@ -1099,10 +1108,31 @@ export async function extractDocumentRows(
     if (!gemini) {
       throw new Error("OCR_DOCUMENT_NEEDS_GEMINI");
     }
-    return extractDocumentRowsOnce(gemini, prepared.mime, prepared.base64);
+    return extractDocumentRowsOnce(
+      gemini,
+      prepared.mime,
+      prepared.base64,
+      systemPrompt,
+    );
   }
 
-  return extractDocumentRowsOnce(config, prepared.mime, prepared.base64);
+  return extractDocumentRowsOnce(
+    config,
+    prepared.mime,
+    prepared.base64,
+    systemPrompt,
+  );
+}
+
+/**
+ * Second OCR pass with a custom system prompt (e.g. expiry confirmation).
+ * Same image pipeline as {@link extractDocumentRows}.
+ */
+export async function extractDocumentRowsWithSystemPrompt(
+  dataUrl: string,
+  systemPrompt: string,
+): Promise<DocumentOcrExtractResult> {
+  return extractDocumentRows(dataUrl, systemPrompt);
 }
 
 function documentAiConfiguredPreferGemini(): {
@@ -1121,6 +1151,7 @@ function documentAiConfiguredPreferGemini(): {
 
 export async function extractDocumentRowsFromPath(
   imagePath: string,
+  systemPrompt: string = SYSTEM_PROMPT,
 ): Promise<DocumentOcrExtractResult> {
   const filePath = await resolveLocalUploadPath(imagePath);
   if (!filePath) {
@@ -1130,5 +1161,19 @@ export async function extractDocumentRowsFromPath(
   const name = filePath.split(/[/\\]/).pop() || "file.jpg";
   const mime = mimeFromFilename(name) ?? "image/jpeg";
   const dataUrl = `data:${mime};base64,${buffer.toString("base64")}`;
-  return extractDocumentRows(dataUrl);
+  return extractDocumentRows(dataUrl, systemPrompt);
+}
+
+/** Build a data URL from a temp upload path (for a second OCR pass). */
+export async function documentDataUrlFromPath(
+  imagePath: string,
+): Promise<string> {
+  const filePath = await resolveLocalUploadPath(imagePath);
+  if (!filePath) {
+    throw new Error("INVALID_IMAGE");
+  }
+  const buffer = await readFile(filePath);
+  const name = filePath.split(/[/\\]/).pop() || "file.jpg";
+  const mime = mimeFromFilename(name) ?? "image/jpeg";
+  return `data:${mime};base64,${buffer.toString("base64")}`;
 }

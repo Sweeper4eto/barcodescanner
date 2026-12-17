@@ -1,5 +1,6 @@
 import { readFile } from "fs/promises";
 import type { DocumentOcrRow } from "@/lib/document-ai";
+import { isGodnostBeforeLotProduction } from "@/lib/expiry-parse";
 import { db } from "@/lib/db";
 import { isPushConfigured, sendPushToUser } from "@/lib/push";
 import { formatSupportTicketNumber } from "@/lib/support-ticket";
@@ -29,21 +30,36 @@ export function oneMonthBeforeYmd(ymd: string): string {
   return target.toISOString().slice(0, 10);
 }
 
+function isLongExpiredRow(row: DocumentOcrRow, cutoff: string): boolean {
+  return (
+    typeof row.expiryYmd === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(row.expiryYmd) &&
+    row.expiryYmd < cutoff
+  );
+}
+
 /**
- * Rows whose expiry is more than one month in the past on the scan day —
- * usually a misread date (e.g. 30.01.2026 instead of 30.08.2027).
+ * Rows that need a human look:
+ * - expiry more than one month in the past on the scan day, or
+ * - Godnost before a clear L-lot production stamp (often a 2027→2026 mix-up).
+ * Never rewrites dates — only flags.
  */
 export function findLongExpiredDocumentRows(
   rows: DocumentOcrRow[],
   now: Date = new Date(),
 ): DocumentOcrRow[] {
   const cutoff = oneMonthBeforeYmd(todayYmdInZone(now, ALERT_TIME_ZONE));
-  return rows.filter(
-    (row) =>
-      typeof row.expiryYmd === "string" &&
-      /^\d{4}-\d{2}-\d{2}$/.test(row.expiryYmd) &&
-      row.expiryYmd < cutoff,
-  );
+  const seen = new Set<DocumentOcrRow>();
+  const out: DocumentOcrRow[] = [];
+  for (const row of rows) {
+    const suspicious =
+      isLongExpiredRow(row, cutoff) ||
+      isGodnostBeforeLotProduction(row.expiryYmd, row.lot);
+    if (!suspicious || seen.has(row)) continue;
+    seen.add(row);
+    out.push(row);
+  }
+  return out;
 }
 
 function extFromImageHeader(header: string): string {
@@ -120,8 +136,8 @@ function alertMessage(input: {
     return `- ${parts.join(" · ")}`;
   });
   return [
-    `Document scan by ${input.username} in store "${input.storeName}" read ${input.flagged.length} of ${input.totalRows} rows with an expiry date more than 1 month in the past.`,
-    "Check whether the date was misread before it is imported.",
+    `Document scan by ${input.username} in store "${input.storeName}" flagged ${input.flagged.length} of ${input.totalRows} rows (expiry more than 1 month past, and/or Godnost before the L-lot production digits).`,
+    "Check whether the date was misread before it is imported. Dates are not auto-changed.",
     "",
     ...lines,
   ].join("\n");

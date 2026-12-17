@@ -1151,7 +1151,7 @@ function acceptResolvedExpiry(
 /**
  * Prefer an explicit L… lot field; else an L… token glued after a printed date.
  * Bare compact digits in `lot` (170827) are often alternate Godnost encodings,
- * not production stamps — do not use those for year reconciliation.
+ * not production stamps.
  */
 function lotHintForProduction(
   lot: string | null | undefined,
@@ -1165,7 +1165,7 @@ function lotHintForProduction(
 
 /**
  * Production / batch date embedded in a lot code (L25102026, L0710264008).
- * Used only to sanity-check Godnost, never as the preferred expiry itself.
+ * Used only for suspicion checks (alert) — never to rewrite Godnost.
  */
 export function parseLotEmbeddedProductionYmd(
   lot: string | null | undefined,
@@ -1173,48 +1173,26 @@ export function parseLotEmbeddedProductionYmd(
   if (!lot) return null;
   return (
     parseLotCodeDigitEcho(lot) ??
-    // Slash form keeps the head digits as production when present.
     parseLotCodeDigitEcho(lot.split(/[/\\]/)[0] ?? lot)
   );
 }
 
 /**
- * OCR often flips Godnost year 2027→2026 when the adjacent lot embeds "26"
- * (e.g. printed "06.06.2027 L0710264008" → model "06.06.2026").
- * If resolved Godnost is before a clear lot production date, bump the year
- * until Godnost is on/after production (usually +1).
+ * True when a resolved Godnost date falls before a clear L-lot production
+ * stamp (often means the model mixed lot "26" into a 2027 Godnost year).
+ * Does NOT change the date — callers may alert for human review.
  */
-export function reconcileGodnostWithLotProduction(
-  godnostYmd: string,
+export function isGodnostBeforeLotProduction(
+  godnostYmd: string | null | undefined,
   lot: string | null | undefined,
   printed?: string | null,
-  now: Date = new Date(),
-): string {
+): boolean {
+  if (!godnostYmd || !/^\d{4}-\d{2}-\d{2}$/.test(godnostYmd)) return false;
   const production = parseLotEmbeddedProductionYmd(
     lotHintForProduction(lot, printed),
   );
-  if (!production) return godnostYmd;
-  if (godnostYmd >= production) return godnostYmd;
-
-  const [y, m, d] = godnostYmd.split("-").map(Number);
-  if (!y || !m || !d) return godnostYmd;
-
-  for (let bump = 1; bump <= 2; bump += 1) {
-    const alt = formatYmd(y + bump, m, d);
-    if (!alt || !isPlausibleDocumentExpiryYmd(alt, now)) continue;
-    if (alt >= production) return alt;
-  }
-  return godnostYmd;
-}
-
-function acceptGodnostWithLotCheck(
-  ymd: string | null | undefined,
-  lot: string | null | undefined,
-  printed?: string | null,
-): string | null {
-  const accepted = acceptResolvedExpiry(ymd);
-  if (!accepted) return null;
-  return reconcileGodnostWithLotProduction(accepted, lot, printed);
+  if (!production) return false;
+  return godnostYmd < production;
 }
 
 /**
@@ -1265,40 +1243,24 @@ export function resolveDocumentExpiry(
     // Calendar date beside the lot is real Godnost (not the batch digits).
     ...extractLotAdjacentExpiryYmds(lot),
   ]);
-  const acceptedVisible = acceptGodnostWithLotCheck(
-    visible,
-    lot,
-    expiryPrinted,
-  );
+  const acceptedVisible = acceptResolvedExpiry(visible);
   if (acceptedVisible) return acceptedVisible;
 
   const fromExpiryDate = parseDocumentExpiry(expiryDate);
   if (fromExpiryDate && !isLotEcho(fromExpiryDate)) {
-    const accepted = acceptGodnostWithLotCheck(
-      fromExpiryDate,
-      lot,
-      expiryPrinted,
-    );
+    const accepted = acceptResolvedExpiry(fromExpiryDate);
     if (accepted) return accepted;
   }
 
   const fromPrintedLoose = parseDocumentExpiry(expiryPrinted);
   if (fromPrintedLoose && !isLotEcho(fromPrintedLoose)) {
-    const accepted = acceptGodnostWithLotCheck(
-      fromPrintedLoose,
-      lot,
-      expiryPrinted,
-    );
+    const accepted = acceptResolvedExpiry(fromPrintedLoose);
     if (accepted) return accepted;
   }
 
   const fromCompactPrinted = parseCompactExpiryFallback(expiryPrinted);
   if (fromCompactPrinted && !isLotEcho(fromCompactPrinted)) {
-    const accepted = acceptGodnostWithLotCheck(
-      fromCompactPrinted,
-      lot,
-      expiryPrinted,
-    );
+    const accepted = acceptResolvedExpiry(fromCompactPrinted);
     if (accepted) return accepted;
   }
 

@@ -5,8 +5,10 @@ import { z } from "zod";
 import { requireSession } from "@/lib/auth";
 import { userCanAccessRetailStore } from "@/lib/store-access";
 import {
+  documentDataUrlFromPath,
   extractDocumentRows,
   extractDocumentRowsFromPath,
+  extractDocumentRowsWithSystemPrompt,
   GEMINI_PAID_FALLBACK_MODEL,
   getDocumentAiStatus,
   isDocumentAiConfigured,
@@ -27,6 +29,11 @@ import {
   findLongExpiredDocumentRows,
   readDocumentAlertImage,
 } from "@/lib/document-expiry-alert";
+import {
+  buildExpiryConfirmSystemPrompt,
+  findExpiredDocumentRows,
+  mergeExpiryConfirmRows,
+} from "@/lib/document-expiry-reocr";
 import { deleteLocalUpload } from "@/lib/upload";
 import { apiT } from "@/i18n";
 
@@ -170,7 +177,44 @@ export async function POST(request: Request) {
           ? await extractDocumentRowsFromPath(parsed.data.imagePath)
           : await extractDocumentRows(parsed.data.dataUrl!);
         rows = extracted.rows;
-        if (extracted.usedPaidFallback) {
+        let usedPaidFallback = extracted.usedPaidFallback;
+
+        // Before review: if any Godnost is already expired today, re-OCR only
+        // those lines for confirmation (year mix-ups with lot digits, etc.).
+        const expiredSuspects = findExpiredDocumentRows(rows);
+        if (expiredSuspects.length > 0) {
+          try {
+            const dataUrl =
+              parsed.data.dataUrl ??
+              (parsed.data.imagePath
+                ? await documentDataUrlFromPath(parsed.data.imagePath)
+                : null);
+            if (dataUrl) {
+              const confirmPrompt =
+                buildExpiryConfirmSystemPrompt(expiredSuspects);
+              const confirmStarted = Date.now();
+              const confirmed = await extractDocumentRowsWithSystemPrompt(
+                dataUrl,
+                confirmPrompt,
+              );
+              const merged = mergeExpiryConfirmRows(rows, confirmed.rows);
+              rows = merged.rows;
+              usedPaidFallback =
+                usedPaidFallback || confirmed.usedPaidFallback;
+              console.log(
+                `document parse: expiry confirm OCR suspects=${expiredSuspects.length} updated=${merged.updated} ms=${Date.now() - confirmStarted} user=${session.username}`,
+              );
+            }
+          } catch (confirmError) {
+            // Keep first-pass rows — confirmation must not fail the scan.
+            console.warn(
+              "document parse: expiry confirm OCR failed; keeping first pass",
+              confirmError,
+            );
+          }
+        }
+
+        if (usedPaidFallback) {
           void recordDocumentOcrPaidUse({
             userId: session.userId,
             username: session.username,

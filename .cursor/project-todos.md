@@ -18,7 +18,8 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 ## Build next (todo — important only)
 
 - [x] **Admin expiry edit** — open/edit/remove inventory per account location from Admin → Clients → Expiry list
-- [x] **OCR Godnost year vs lot** — bump year when model flips 2027→2026 next to L… production digits (russibg76 Трапезица)
+- [x] **OCR Godnost year vs lot** — never rewrite Godnost from lot digits; alert when Godnost is before L-lot production (russibg76 Трапезица)
+- [x] **OCR expired 2nd pass** — before review, re-OCR only rows with Godnost before today
 
 - [x] **Schedule board redesign** — multi-store columns, day rows with +, add-shift popup; live shifts (no finalize UI / day strip); cross-store overlap; fill bar; hold multi-select export; header calendar+disk; no auto-schedule
 - [x] **Location module settings** — `/app/settings` per store: schedule 3-state, checklists/temp toggles; incoming disabled; Team links here

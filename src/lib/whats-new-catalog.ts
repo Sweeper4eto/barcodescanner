@@ -1981,9 +1981,17 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
   {
     key: "2026-12-ocr-godnost-year-vs-lot",
     titleEn:
-      "Document scan: when Godnost is 2027 next to a lot with 2026 digits, the expiry year stays 2027 (less 2027→2026 mix-ups).",
+      "Document scan: Godnost year is not rewritten from lot digits. Suspicious Godnost-before-lot cases alert admins to check.",
     titleBg:
-      "Скан на документ: когато Годност е 2027 до партида с цифри 2026, годината на годност остава 2027 (по-малко обърквания 2027→2026).",
+      "Скан на документ: годината на годност не се пренаписва от цифри в партидата. При съмнителни случаи админът получава сигнал да провери.",
+    href: "/app/add-document",
+  },
+  {
+    key: "2026-12-ocr-expired-second-pass",
+    titleEn:
+      "Document scan: if any line looks already expired, those lines get a second OCR check before you review.",
+    titleBg:
+      "Скан на документ: ако някой ред изглежда вече изтекъл, тези редове минават втори OCR преглед преди вашия review.",
     href: "/app/add-document",
   },
 ];

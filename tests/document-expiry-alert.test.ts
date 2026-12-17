@@ -6,12 +6,16 @@ import {
 } from "../src/lib/document-expiry-alert";
 import type { DocumentOcrRow } from "../src/lib/document-ai";
 
-function row(name: string, expiryYmd: string | null): DocumentOcrRow {
+function row(
+  name: string,
+  expiryYmd: string | null,
+  lot: string | null = null,
+): DocumentOcrRow {
   return {
     name,
     barcode: null,
     articul: null,
-    lot: null,
+    lot,
     expiryYmd,
     quantity: 1,
   };
@@ -50,5 +54,22 @@ describe("document expiry alert", () => {
     const now = new Date("2026-10-23T23:30:00Z");
     const flagged = findLongExpiredDocumentRows([row("Edge", "2026-09-23")], now);
     assert.equal(flagged.length, 1);
+  });
+
+  it("flags Godnost before L-lot production without rewriting the date", () => {
+    const now = new Date("2026-12-16T12:00:00Z");
+    const flagged = findLongExpiredDocumentRows(
+      [
+        row("Trapezitsa", "2026-06-06", "L0710264008"),
+        row("Starbucks ok", "2027-03-24", "L25102026"),
+        row("Future plain", "2027-08-30"),
+      ],
+      now,
+    );
+    assert.deepEqual(
+      flagged.map((item) => item.name),
+      ["Trapezitsa"],
+    );
+    assert.equal(flagged[0]?.expiryYmd, "2026-06-06");
   });
 });

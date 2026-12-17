@@ -22,6 +22,7 @@ import {
   resolveDocumentExpiry,
   shouldTryGeminiPaidFallback,
 } from "../src/lib/document-ai";
+import { isGodnostBeforeLotProduction } from "../src/lib/expiry-parse";
 
 describe("isGeminiFreeTierQuotaError", () => {
   it("detects free-tier quota 429s that need hours, not seconds", () => {
@@ -482,29 +483,33 @@ describe("resolveDocumentExpiry", () => {
     );
   });
 
-  it("bumps Godnost year when OCR flipped 2027→2026 next to lot production digits", () => {
-    // Printed on photo: 06.06.2027 L0710264008 — model often emits 06.06.2026.
+  it("keeps Godnost calendar digits as-is; lot digits never rewrite the year", () => {
+    // Model already wrote 2026 in the date token — we do not invent 2027 from the lot.
     assert.equal(
       resolveDocumentExpiry(null, "06.06.2026 L0710264008", "L0710264008"),
-      "2027-06-06",
+      "2026-06-06",
     );
     assert.equal(
       resolveDocumentExpiry(null, "06.06.2026", "L0710264008"),
-      "2027-06-06",
+      "2026-06-06",
     );
-    assert.equal(
-      resolveDocumentExpiry("2026-06-06", "06.06.2026", "L0710264008"),
-      "2027-06-06",
-    );
-    // Correct 2027 stays; lot production 25.10.2026 is earlier.
+    // Correct printed year stays.
     assert.equal(
       resolveDocumentExpiry(null, "24.03.2027", "L25102026"),
       "2027-03-24",
     );
-    // Same-year Godnost after production in lot is left alone.
     assert.equal(
-      resolveDocumentExpiry(null, "20.12.2026", "L9131"),
-      "2026-12-20",
+      resolveDocumentExpiry(null, "06.06.2027", "L0710264008"),
+      "2027-06-06",
+    );
+    // Suspicion only (for admin alert) — still no rewrite.
+    assert.equal(
+      isGodnostBeforeLotProduction("2026-06-06", "L0710264008"),
+      true,
+    );
+    assert.equal(
+      isGodnostBeforeLotProduction("2027-06-06", "L0710264008"),
+      false,
     );
   });
 
