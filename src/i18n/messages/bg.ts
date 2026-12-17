@@ -1667,7 +1667,7 @@ export const bg = {
     storeExpiryCount: "{count} артикула",
     storeExpiryCountUnit: "артикула",
     selectStoreForExpiry:
-      "Изберете обект от Клиенти, за да видите списъка с годност.",
+      "Изберете обект от Клиенти, за да видите и редактирате списъка с годност.",
     storeCart: "Количка на обект",
     storeCartTitle: "Количка: {name}",
     storeCartCount: "{count} артикула",

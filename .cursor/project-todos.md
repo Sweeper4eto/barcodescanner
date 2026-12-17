@@ -17,6 +17,8 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 
 ## Build next (todo — important only)
 
+- [x] **Admin expiry edit** — open/edit/remove inventory per account location from Admin → Clients → Expiry list
+
 - [x] **Schedule board redesign** — multi-store columns, day rows with +, add-shift popup; live shifts (no finalize UI / day strip); cross-store overlap; fill bar; hold multi-select export; header calendar+disk; no auto-schedule
 - [x] **Location module settings** — `/app/settings` per store: schedule 3-state, checklists/temp toggles; incoming disabled; Team links here
 - [x] **Schedule see-all stores** — Details when Everyone; view all columns vs selected only; owner edits all, manager edits managed only

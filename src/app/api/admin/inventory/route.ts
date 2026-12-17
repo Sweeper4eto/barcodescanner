@@ -2,6 +2,10 @@ import { requireAdminResponse } from "@/lib/admin-guard";
 import { NextResponse } from "next/server";
 import { expiryListDateBounds, parseExpiryWithinDays } from "@/lib/expiry";
 import { activeInventoryWhere } from "@/lib/inventory";
+import {
+  applyInventoryEntryPatch,
+  inventoryEntryPatchSchema,
+} from "@/lib/inventory-entry-patch";
 import { filterInventoryEntriesBySearch } from "@/lib/inventory-search";
 import { db } from "@/lib/db";
 import { apiT } from "@/i18n";
@@ -102,5 +106,23 @@ export async function GET(request: Request) {
       total,
       totalPages: Math.max(1, Math.ceil(total / limit)),
     },
+  });
+}
+
+export async function PATCH(request: Request) {
+  const admin = await requireAdminResponse(request);
+  if (admin instanceof NextResponse) return admin;
+
+  const json = await request.json().catch(() => null);
+  const parsed = inventoryEntryPatchSchema.safeParse(json);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: apiT(request, "errors.invalidData") },
+      { status: 400 },
+    );
+  }
+
+  return applyInventoryEntryPatch(request, admin, parsed.data, {
+    asAdmin: true,
   });
 }

@@ -1652,7 +1652,8 @@ export const en = {
     storeExpiryTitle: "Expiry: {name}",
     storeExpiryCount: "{count} items",
     storeExpiryCountUnit: "items",
-    selectStoreForExpiry: "Select a location from Clients to view its expiry list.",
+    selectStoreForExpiry:
+      "Select a location from Clients to view and edit its expiry list.",
     storeCart: "Store cart list",
     storeCartTitle: "Cart: {name}",
     storeCartCount: "{count} items",

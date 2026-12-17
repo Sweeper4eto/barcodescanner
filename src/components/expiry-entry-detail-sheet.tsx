@@ -112,6 +112,8 @@ type Props = {
   homeUser?: boolean;
   favourite?: boolean;
   onToggleFavourite?: () => void;
+  /** Defaults to `/api/inventory`. Admin store expiry uses `/api/admin/inventory`. */
+  patchUrl?: string;
   onClose: () => void;
   onUpdated: (entry: ExpiryDetailEntry, meta?: UpdateMeta) => void;
 };
@@ -133,6 +135,7 @@ export function ExpiryEntryDetailSheet({
   homeUser = false,
   favourite = false,
   onToggleFavourite,
+  patchUrl = "/api/inventory",
   onClose,
   onUpdated,
 }: Props) {
@@ -325,7 +328,7 @@ export function ExpiryEntryDetailSheet({
         body.barcode = barcodeDraft.trim() || null;
       }
 
-      const response = await fetch("/api/inventory", {
+      const response = await fetch(patchUrl, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
