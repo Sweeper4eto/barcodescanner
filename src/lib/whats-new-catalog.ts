@@ -2018,6 +2018,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Скан на документ: комбинирани клетки срок+партида следват заглавието на таблицата или един и същ формат дата-срещу-партида във всички редове на страницата.",
     href: "/app/add-document",
   },
+  {
+    key: "2026-12-ocr-prompt-minifier-fix",
+    titleEn:
+      "Document scan OCR stays reliable after the first request (server prompt no longer gets wiped).",
+    titleBg:
+      "Сканът на документи остава стабилен след първата заявка (сървърният OCR prompt вече не се затрива).",
+    href: "/app/add-document",
+  },
 ];
 
 

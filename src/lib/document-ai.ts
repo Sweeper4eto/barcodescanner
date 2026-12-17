@@ -318,7 +318,15 @@ function toRows(payload: unknown): DocumentOcrRow[] {
   return sanitized;
 }
 
-const SYSTEM_PROMPT = `Extract product lines from a Bulgarian store document (delivery note / izpisvane / expiry list / invoice).
+/**
+ * Next.js may bundle this module into the same scope as the App Router
+ * request wrapper. SWC minification has reused one binding for both the OCR
+ * prompt and `NodeNextRequest`, then overwritten the prompt after the first
+ * hit. Keep the string inside a closure — module-scope lets can be clobbered;
+ * a const captured by an IIFE cannot.
+ */
+const getDefaultDocumentAiSystemPrompt: () => string = (() => {
+  const PROMPT = `Extract product lines from a Bulgarian store document (delivery note / izpisvane / expiry list / invoice).
 The input may be a photo, a PDF page, or a spreadsheet/CSV export of the same kind of table.
 
 OUTPUT FORMAT (mandatory — violations break import):
@@ -328,12 +336,12 @@ OUTPUT FORMAT (mandatory — violations break import):
 - NEVER return a bare array like [{"name":"..."}, ...] — that is INVALID. Always wrap: {"items":[...]}
 - NEVER wrap items as {"products":[...]} or {"rows":[...]} — the key must be exactly "items".
 - First character of the response must be { and last meaningful character must be }.
-- If the table has a COMBINED expiry+batch column, set combinedSrokLotHeader to that header text exactly as printed (with or without `/`). Example: "Срок/Партида", "Срок Партида", "Партида/Срок". If expiry and batch are separate columns (or absent), set combinedSrokLotHeader to null.
+- If the table has a COMBINED expiry+batch column, set combinedSrokLotHeader to that header text exactly as printed (with or without a slash). Example: "Срок/Партида", "Срок Партида", "Партида/Срок". If expiry and batch are separate columns (or absent), set combinedSrokLotHeader to null.
 
 STEP 1 — FIND THE COLUMNS FIRST (before reading any product):
 - Locate the table header row (e.g. №, Наименование / Артикул / Код / Баркод / К-во / Количество / Годност / Срок на годност / Срок/Партида / Срок Партида / Партида/Срок / Партида / Пар. / Лот / Серия / Емисия / Lot / Batch). Header text is never a product.
 - Fix the horizontal position of each column: name, articul (SKU), barcode (EAN), quantity, Godnost, lot (batch). Not every page has every column — a missing column means that field is null for every item.
-- COMBINED expiry+batch column (header may use `/`, spaces, or a line break — not only a slash): ONE column holds both values. Word order in the HEADER decides which side is which — if "Срок"/"Годност" appears BEFORE "Партида"/"Лот"/"Batch", LEFT/first token=Godnost (expiryPrinted) and RIGHT/second=lot; if "Партида" comes first, reverse. Never assume the date is always on the left.
+- COMBINED expiry+batch column (header may use slash, spaces, or a line break — not only a slash): ONE column holds both values. Word order in the HEADER decides which side is which — if "Срок"/"Годност" appears BEFORE "Партида"/"Лот"/"Batch", LEFT/first token=Godnost (expiryPrinted) and RIGHT/second=lot; if "Партида" comes first, reverse. Never assume the date is always on the left.
 - Cell values may join with /, \\, or only a space (e.g. "20270413/17072026" or "20270413 17072026"). Still split by the HEADER order into expiryPrinted + lot. Do not leave both tokens glued in one field when the header defines the structure.
 - If the header does not name the order, still keep the SAME side for Godnost across every product on the page. Example: when several rows have a short letter/digit batch on the second token (334, V1) and a YYYYMMDD on the first, treat first=expiryPrinted and second=lot for the whole page.
 - Example under "Срок/Партида" or "Срок Партида": "20270413/17072026" → expiryPrinted="20270413", lot="17072026". Under "Партида/Срок" the same digits reverse.
@@ -404,6 +412,23 @@ OTHER:
 - Ignore headers, addresses, totals, signatures.
 - Page-edge cut-off crumbs (1–2 words with no columns): omit; do not attach a neighbor's qty/date.
 - Final check: for the last 3 items, confirm each name still matches the Godnost printed on its own band.`;
+  return () => PROMPT;
+})();
+
+/** Canonical OCR system prompt (closure-backed — safe after Next minifier clobber). */
+export function getDocumentAiSystemPrompt(): string {
+  return getDefaultDocumentAiSystemPrompt();
+}
+
+/** Prefer a caller prompt when it is a real string; else the default. */
+export function resolveDocumentAiSystemPrompt(
+  systemPrompt?: string | null,
+): string {
+  if (typeof systemPrompt === "string" && systemPrompt.trim()) {
+    return systemPrompt;
+  }
+  return getDocumentAiSystemPrompt();
+}
 
 // gemini-3.5-flash is deprecated (Google auto-routes it to 3.6) — call 3.6 by name.
 const DEFAULT_GEMINI_MODEL = "gemini-3.6-flash";
@@ -748,8 +773,9 @@ async function extractWithGeminiOnce(
   model: string,
   mime: string,
   base64: string,
-  systemPrompt: string = SYSTEM_PROMPT,
+  systemPrompt?: string | null,
 ): Promise<string> {
+  const prompt = resolveDocumentAiSystemPrompt(systemPrompt);
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
   // Gemini 2.5: disable thinking via budget 0 (faster OCR, more JSON room).
@@ -781,15 +807,13 @@ async function extractWithGeminiOnce(
       },
       signal: AbortSignal.timeout(timeoutMs),
       body: JSON.stringify({
+        // Rules in systemInstruction so contents stays a single image part.
+        // Also avoids empty user-text parts when a minified binding is clobbered.
+        systemInstruction: { parts: [{ text: prompt }] },
         contents: [
           {
             role: "user",
-            // Image first, rules last — Google's single-image guidance; keeps the
-            // no-borrow rules closest to where the model starts answering.
-            parts: [
-              { inlineData: { mimeType: mime, data: base64 } },
-              { text: systemPrompt },
-            ],
+            parts: [{ inlineData: { mimeType: mime, data: base64 } }],
           },
         ],
         generationConfig,
@@ -862,8 +886,9 @@ async function extractWithGemini(
   preferredModel: string,
   mime: string,
   base64: string,
-  systemPrompt: string = SYSTEM_PROMPT,
+  systemPrompt?: string | null,
 ): Promise<GeminiExtractResult> {
+  const prompt = resolveDocumentAiSystemPrompt(systemPrompt);
   const models = geminiModelsToTry(preferredModel);
   let lastError: Error | null = null;
   let hangTimeouts = 0;
@@ -881,7 +906,7 @@ async function extractWithGemini(
     );
     try {
       const text = await withProviderRetries(`gemini-paid:${model}`, () =>
-        extractWithGeminiOnce(paidKey, model, mime, base64, systemPrompt),
+        extractWithGeminiOnce(paidKey, model, mime, base64, prompt),
       );
       documentAiLog(
         "log",
@@ -912,7 +937,7 @@ async function extractWithGemini(
     const startedAt = Date.now();
     try {
       const text = await withProviderRetries(`gemini:${model}`, () =>
-        extractWithGeminiOnce(apiKey, model, mime, base64, systemPrompt),
+        extractWithGeminiOnce(apiKey, model, mime, base64, prompt),
       );
       geminiModelCooldown.delete(model);
       documentAiLog(
@@ -1023,8 +1048,10 @@ async function extractWithOpenAI(
   model: string,
   mime: string,
   base64: string,
-  systemPrompt: string = SYSTEM_PROMPT,
+  systemPrompt?: string | null,
 ): Promise<string> {
+  const prompt = resolveDocumentAiSystemPrompt(systemPrompt);
+  const defaultPrompt = getDocumentAiSystemPrompt();
   const baseUrl =
     process.env.DOCUMENT_AI_BASE_URL?.trim().replace(/\/$/, "") ||
     "https://api.openai.com/v1";
@@ -1043,7 +1070,7 @@ async function extractWithOpenAI(
         temperature: 0,
         response_format: { type: "json_object" },
         messages: [
-          { role: "system", content: systemPrompt },
+          { role: "system", content: prompt },
           {
             role: "user",
             content: [
@@ -1054,7 +1081,7 @@ async function extractWithOpenAI(
               {
                 type: "text",
                 text:
-                  systemPrompt === SYSTEM_PROMPT
+                  prompt === defaultPrompt
                     ? "Extract all product rows from this document photo."
                     : "Re-read Godnost for the suspect products listed in the system instructions.",
               },
@@ -1092,15 +1119,16 @@ async function extractDocumentRowsOnce(
   config: { provider: "gemini" | "openai"; apiKey: string; model: string },
   mime: string,
   base64: string,
-  systemPrompt: string = SYSTEM_PROMPT,
+  systemPrompt?: string | null,
 ): Promise<DocumentOcrExtractResult> {
+  const prompt = resolveDocumentAiSystemPrompt(systemPrompt);
   if (config.provider === "gemini") {
     const result = await extractWithGemini(
       config.apiKey,
       config.model,
       mime,
       base64,
-      systemPrompt,
+      prompt,
     );
     return {
       rows: toRows(extractJsonObject(result.text)),
@@ -1108,7 +1136,7 @@ async function extractDocumentRowsOnce(
     };
   }
   const text = await withProviderRetries(`openai:${config.model}`, () =>
-    extractWithOpenAI(config.apiKey, config.model, mime, base64, systemPrompt),
+    extractWithOpenAI(config.apiKey, config.model, mime, base64, prompt),
   );
   return {
     rows: toRows(extractJsonObject(text)),
@@ -1143,12 +1171,14 @@ async function prepareMimeAndBase64ForOcr(
 
 export async function extractDocumentRows(
   dataUrl: string,
-  systemPrompt: string = SYSTEM_PROMPT,
+  systemPrompt?: string | null,
 ): Promise<DocumentOcrExtractResult> {
   const config = documentAiConfigured();
   if (!config) {
     throw new Error("OCR_NOT_CONFIGURED");
   }
+
+  const prompt = resolveDocumentAiSystemPrompt(systemPrompt);
 
   // Server deskew (document-deskew.ts) was removed from this path — it slowed
   // every scan and often forced ±8° rotations. Keep that module opt-in later.
@@ -1168,7 +1198,7 @@ export async function extractDocumentRows(
       gemini,
       prepared.mime,
       prepared.base64,
-      systemPrompt,
+      prompt,
     );
   }
 
@@ -1176,7 +1206,7 @@ export async function extractDocumentRows(
     config,
     prepared.mime,
     prepared.base64,
-    systemPrompt,
+    prompt,
   );
 }
 
@@ -1207,7 +1237,7 @@ function documentAiConfiguredPreferGemini(): {
 
 export async function extractDocumentRowsFromPath(
   imagePath: string,
-  systemPrompt: string = SYSTEM_PROMPT,
+  systemPrompt?: string | null,
 ): Promise<DocumentOcrExtractResult> {
   const filePath = await resolveLocalUploadPath(imagePath);
   if (!filePath) {

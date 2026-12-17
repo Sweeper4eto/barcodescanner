@@ -18,7 +18,9 @@ import {
   parseDocumentExpiry,
   parseGeminiRetryAfterMs,
   parsePrintedExpiry,
+  getDocumentAiSystemPrompt,
   repairTruncatedItemsJson,
+  resolveDocumentAiSystemPrompt,
   resolveDocumentExpiry,
   shouldTryGeminiPaidFallback,
 } from "../src/lib/document-ai";
@@ -721,5 +723,27 @@ describe("repairTruncatedItemsJson", () => {
 
   it("returns null when there is no complete object", () => {
     assert.equal(repairTruncatedItemsJson('{"items":[{"name":"A'), null);
+  });
+});
+
+describe("resolveDocumentAiSystemPrompt", () => {
+  it("returns the stashed default for null/undefined/non-string (minifier clobber)", () => {
+    const def = getDocumentAiSystemPrompt();
+    assert.ok(def.includes("Extract product lines"));
+    assert.equal(resolveDocumentAiSystemPrompt(undefined), def);
+    assert.equal(resolveDocumentAiSystemPrompt(null), def);
+    assert.equal(
+      resolveDocumentAiSystemPrompt({ kind: "NodeNextRequest" } as unknown as string),
+      def,
+    );
+    assert.equal(resolveDocumentAiSystemPrompt(""), def);
+    assert.equal(resolveDocumentAiSystemPrompt("   "), def);
+  });
+
+  it("keeps a real custom prompt", () => {
+    assert.equal(
+      resolveDocumentAiSystemPrompt("Re-check Godnost only"),
+      "Re-check Godnost only",
+    );
   });
 });
