@@ -9,7 +9,13 @@ import {
 } from "@/lib/audit-log";
 import { apiT } from "@/i18n";
 
-const FILTERS: OwnerActivityFilter[] = ["all", "auth", "inventory", "products"];
+const FILTERS: OwnerActivityFilter[] = [
+  "all",
+  "auth",
+  "inventory",
+  "schedule",
+  "products",
+];
 
 async function ownerOrForbidden(request: Request) {
   try {

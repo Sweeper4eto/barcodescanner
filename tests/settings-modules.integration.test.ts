@@ -133,6 +133,27 @@ test("settings modules GET/PATCH per store for owner", async () => {
   assert.equal(row?.moduleAnalytics, false);
   assert.equal(row?.scheduleOpenMin, 9 * 60);
   assert.equal(row?.scheduleCloseMin, 18 * 60);
+
+  const scheduleLogs = await db.auditLog.findMany({
+    where: { event: "schedule_settings_updated" },
+    orderBy: { occurredAt: "asc" },
+  });
+  assert.equal(scheduleLogs.length, 2);
+  assert.match(scheduleLogs[0]!.details, /access private → public/);
+  assert.match(scheduleLogs[0]!.details, /see all stores no → yes/);
+  assert.match(scheduleLogs[0]!.details, /default hours 07:00-22:00 → 08:00-20:00/);
+  assert.match(scheduleLogs[1]!.details, /hours Store A default → 09:00-18:00/);
+
+  const checklistsOnly = await jsonRequest(modulesPatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ storeId: store.id, checklists: true }),
+  });
+  assert.equal(checklistsOnly.response.status, 200);
+  const afterChecklists = await db.auditLog.count({
+    where: { event: "schedule_settings_updated" },
+  });
+  assert.equal(afterChecklists, 2);
 });
 
 test("settings modules PATCH forbidden for staff", async () => {

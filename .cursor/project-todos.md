@@ -17,6 +17,9 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 
 ## Build next (todo — important only)
 
+- [x] **Team hours: projected + month history** — worked 1st–yesterday; projected full month from schedule; previous 12 months worked
+- [x] **Schedule audit logs** — shifts, participants, finalize/reopen, hours/access settings in Team Activity + Admin audit
+- [x] **Owner open own Team card** — same as other users (see hours worked / edit self)
 - [ ] **Capacitor / native shell** — doing: Android project + Camera plugin wired (`saveToGallery: false`); iOS folder needs Mac `cap sync`; web Safari stays in-app preview
 - [x] **Admin expiry edit** — open/edit/remove inventory per account location from Admin → Clients → Expiry list
 - [x] **OCR Godnost year vs lot** — never rewrite Godnost from lot digits; lot only as last-resort date when Godnost missing (no alert vs lot)

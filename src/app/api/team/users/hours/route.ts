@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { requireStoreManagerOrOwner } from "@/lib/client-owner";
 import { db } from "@/lib/db";
 import { apiT } from "@/i18n";
-import { hoursThisMonthByUserIds } from "@/lib/schedule-month-hours";
+import { teamUserHoursSummary } from "@/lib/schedule-month-hours";
 
-/** Hours this month for one team member (edit sheet). */
+/** Worked / projected hours this month + previous-month history (edit sheet). */
 export async function GET(request: Request) {
   let owner;
   try {
@@ -47,9 +47,11 @@ export async function GET(request: Request) {
     );
   }
 
-  const hours = await hoursThisMonthByUserIds(owner.clientId, [target.id]);
+  const summary = await teamUserHoursSummary(owner.clientId, target.id);
   return NextResponse.json({
     userId: target.id,
-    hoursThisMonthMin: hours[target.id] ?? 0,
+    hoursThisMonthMin: summary.hoursWorkedMin,
+    hoursProjectedThisMonthMin: summary.hoursProjectedMin,
+    history: summary.history,
   });
 }

@@ -6,7 +6,9 @@ import {
   auditClientCreated,
   auditClientDeleted,
   auditClientUpdated,
+  auditFieldChange,
   auditJoin,
+  auditScheduleSettingsUpdated,
 } from "@/lib/audit-details";
 import { db } from "@/lib/db";
 import { clientDefaultsSchema, clientDefaultsToData } from "@/lib/expiry-notification-prefs";
@@ -265,6 +267,22 @@ export async function PATCH(request: Request) {
           : null,
     ]),
   );
+  if (before.scheduleEnabled !== client.scheduleEnabled) {
+    await logAuditEvent(
+      request,
+      admin,
+      "schedule_settings_updated",
+      auditScheduleSettingsUpdated({
+        changes: [
+          auditFieldChange(
+            "enabled",
+            before.scheduleEnabled ? "yes" : "no",
+            client.scheduleEnabled ? "yes" : "no",
+          ),
+        ],
+      }),
+    );
+  }
   return NextResponse.json({ client });
 }
 

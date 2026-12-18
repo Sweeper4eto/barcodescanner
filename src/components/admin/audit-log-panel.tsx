@@ -41,6 +41,7 @@ type AuditFilter =
   | "inventory_removed"
   | "inventory_write_off"
   | "checklists"
+  | "schedule"
   | "products"
   | "admin";
 type AccountKind = "business" | "household";
@@ -369,6 +370,10 @@ export function AuditLogPanel() {
               {
                 value: "checklists",
                 label: t("admin.auditFilters.checklists"),
+              },
+              {
+                value: "schedule",
+                label: t("admin.auditFilters.schedule"),
               },
               { value: "products", label: t("admin.auditFilters.products") },
               { value: "admin", label: t("admin.auditFilters.admin") },

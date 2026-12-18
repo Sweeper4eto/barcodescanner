@@ -22,6 +22,7 @@ import {
   appPageShell,
 } from "@/lib/app-ui";
 import { formatDurationMinutes } from "@/lib/schedule";
+import { canOpenTeamPersonCard } from "@/lib/team-ui";
 
 type Store = { id: string; name: string; active: boolean };
 type TeamUser = {
@@ -180,7 +181,7 @@ function PasswordField({
 }
 
 export default function TeamPage() {
-  const { t } = useT();
+  const { t, monthName } = useT();
   const { offsetTop, keyboardInset, height: viewportHeight } = useViewportInsets();
   const usernameRef = useRef<HTMLInputElement>(null);
 
@@ -211,6 +212,10 @@ export default function TeamPage() {
   const [deleteTarget, setDeleteTarget] = useState<TeamUser | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [editingHoursMin, setEditingHoursMin] = useState(0);
+  const [editingHoursProjectedMin, setEditingHoursProjectedMin] = useState(0);
+  const [editingHoursHistory, setEditingHoursHistory] = useState<
+    { month: string; hoursWorkedMin: number }[]
+  >([]);
   const [canRemoveExpiry, setCanRemoveExpiry] = useState(true);
 
   const activeStores = useMemo(
@@ -309,6 +314,9 @@ export default function TeamPage() {
           : [],
     );
     setEditingUserId(null);
+    setEditingHoursMin(0);
+    setEditingHoursProjectedMin(0);
+    setEditingHoursHistory([]);
   }
 
   function openCreate() {
@@ -340,6 +348,8 @@ export default function TeamPage() {
     );
     setStoreIds(user.stores.map((store) => store.id));
     setEditingHoursMin(0);
+    setEditingHoursProjectedMin(0);
+    setEditingHoursHistory([]);
     setError("");
     setMessage("");
     setSheetOpen(true);
@@ -351,6 +361,22 @@ export default function TeamPage() {
         if (!ok) return;
         const minutes = Number(body?.hoursThisMonthMin);
         if (Number.isFinite(minutes)) setEditingHoursMin(minutes);
+        const projected = Number(body?.hoursProjectedThisMonthMin);
+        if (Number.isFinite(projected)) setEditingHoursProjectedMin(projected);
+        if (Array.isArray(body?.history)) {
+          setEditingHoursHistory(
+            body.history
+              .map((row: { month?: unknown; hoursWorkedMin?: unknown }) => ({
+                month: typeof row?.month === "string" ? row.month : "",
+                hoursWorkedMin: Number(row?.hoursWorkedMin),
+              }))
+              .filter(
+                (row: { month: string; hoursWorkedMin: number }) =>
+                  /^\d{4}-\d{2}$/.test(row.month) &&
+                  Number.isFinite(row.hoursWorkedMin),
+              ),
+          );
+        }
       })
       .catch(() => {
         /* keep 0 */
@@ -550,7 +576,10 @@ export default function TeamPage() {
             const isSelf = user.id === currentUserId;
             const isOwner = user.clientRole === "OWNER";
             const isStoreManager = user.clientRole === "STORE_MANAGER";
-            const interactive = !isSelf;
+            const interactive = canOpenTeamPersonCard({
+              personUserId: user.id,
+              viewerUserId: currentUserId,
+            });
 
             const cardInner = (
               <>
@@ -644,7 +673,7 @@ export default function TeamPage() {
           })}
         </ul>
 
-        {users.some((user) => user.id !== currentUserId) ? (
+        {users.length > 0 ? (
           <p className="mt-2 text-center text-xs text-muted">{t("team.tapToEdit")}</p>
         ) : null}
       </section>
@@ -887,20 +916,81 @@ export default function TeamPage() {
                 </div>
 
                 {sheetMode === "edit" ? (
-                  <div className="mt-2.5">
-                    <p className="text-sm font-medium text-foreground">
-                      {t("team.hoursThisMonth")}
-                    </p>
-                    <p className="mt-0.5 rounded-xl border border-card-border px-3 py-2 text-sm tabular-nums text-foreground">
-                      {formatDurationMinutes(
-                        editingHoursMin,
-                        t("schedule.hoursShort"),
-                        t("schedule.minutesShort"),
+                  <div className="mt-2.5 space-y-2.5">
+                    <div>
+                      <p className="text-sm font-medium text-foreground">
+                        {t("team.hoursThisMonth")}
+                      </p>
+                      <div className="mt-0.5 space-y-1.5 rounded-xl border border-card-border px-3 py-2">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <p className="text-sm text-muted">
+                            {t("team.hoursWorkedLabel")}
+                          </p>
+                          <p className="text-sm tabular-nums text-foreground">
+                            {formatDurationMinutes(
+                              editingHoursMin,
+                              t("schedule.hoursShort"),
+                              t("schedule.minutesShort"),
+                            )}
+                          </p>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-2">
+                          <p className="text-sm text-muted">
+                            {t("team.hoursProjectedLabel")}
+                          </p>
+                          <p className="text-sm tabular-nums text-foreground">
+                            {formatDurationMinutes(
+                              editingHoursProjectedMin,
+                              t("schedule.hoursShort"),
+                              t("schedule.minutesShort"),
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                      <p className="mt-0.5 text-xs text-muted">
+                        {t("team.hoursThisMonthHint")}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-foreground">
+                        {t("team.hoursHistory")}
+                      </p>
+                      {editingHoursHistory.length === 0 ? (
+                        <p className="mt-0.5 text-xs text-muted">
+                          {t("team.hoursHistoryEmpty")}
+                        </p>
+                      ) : (
+                        <ul className="mt-0.5 max-h-40 space-y-1 overflow-y-auto rounded-xl border border-card-border px-3 py-2">
+                          {editingHoursHistory.map((row) => {
+                            const monthNum = Number(row.month.slice(5, 7));
+                            const year = row.month.slice(0, 4);
+                            const label =
+                              Number.isFinite(monthNum) && monthNum >= 1
+                                ? `${monthName(monthNum)} ${year}`
+                                : row.month;
+                            return (
+                              <li
+                                key={row.month}
+                                className="flex items-baseline justify-between gap-2 text-sm"
+                              >
+                                <span className="min-w-0 truncate text-muted">
+                                  {label}
+                                </span>
+                                <span className="shrink-0 tabular-nums text-foreground">
+                                  {t("team.hoursHistoryWorked", {
+                                    hours: formatDurationMinutes(
+                                      row.hoursWorkedMin,
+                                      t("schedule.hoursShort"),
+                                      t("schedule.minutesShort"),
+                                    ),
+                                  })}
+                                </span>
+                              </li>
+                            );
+                          })}
+                        </ul>
                       )}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted">
-                      {t("team.hoursThisMonthHint")}
-                    </p>
+                    </div>
                   </div>
                 ) : null}
 

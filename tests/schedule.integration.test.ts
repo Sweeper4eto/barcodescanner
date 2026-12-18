@@ -459,4 +459,92 @@ test("team schedule-access can switch public/private/disabled", async () => {
 
   const stored = await db.client.findUnique({ where: { id: client.id } });
   assert.equal(stored?.scheduleAccess, "public");
+
+  const accessLogs = await db.auditLog.findMany({
+    where: { event: "schedule_settings_updated" },
+  });
+  assert.equal(accessLogs.length, 1);
+  assert.match(accessLogs[0]!.details, /access private → public/);
+});
+
+test("schedule PATCH writes audit rows for shifts, participant, finalize and reopen", async () => {
+  const { store, member, weekStart } = await seedScheduleTeam("public");
+  const login = await loginUser("sched_owner", "password123");
+  assert.equal(login.ok, true);
+  if (!login.ok) return;
+  await setMockSession(login.token);
+
+  const dayIndex = 1;
+  const saved = await jsonRequest(schedulePatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      weekStart,
+      dayIndex,
+      action: "setShifts",
+      shifts: [
+        {
+          userId: member.id,
+          dayIndex,
+          startMin: 10 * 60,
+          endMin: 16 * 60,
+        },
+      ],
+    }),
+  });
+  assert.equal(saved.response.status, 200);
+
+  const excluded = await jsonRequest(schedulePatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      weekStart,
+      dayIndex,
+      action: "setParticipant",
+      userId: member.id,
+      scheduleParticipant: false,
+    }),
+  });
+  assert.equal(excluded.response.status, 200);
+
+  const reopened = await jsonRequest(schedulePatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      weekStart,
+      dayIndex,
+      action: "reopen",
+    }),
+  });
+  assert.equal(reopened.response.status, 200);
+
+  const finalized = await jsonRequest(schedulePatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      weekStart,
+      dayIndex,
+      action: "finalize",
+    }),
+  });
+  assert.equal(finalized.response.status, 200);
+
+  const rows = await db.auditLog.findMany({
+    where: { storeId: store.id },
+    orderBy: { occurredAt: "asc" },
+  });
+  const events = rows.map((row) => row.event);
+  assert.deepEqual(events, [
+    "schedule_shifts_updated",
+    "schedule_participant_updated",
+    "schedule_day_reopened",
+    "schedule_day_finalized",
+  ]);
+  assert.match(rows[0]!.details, /sched_member 10:00-16:00/);
+  assert.match(rows[1]!.details, /schedule participant off/);
+  assert.equal(rows.every((row) => row.username === "sched_owner"), true);
 });

@@ -51,6 +51,11 @@ export type AuditEvent =
   | "temperature_removed"
   | "temperature_completed"
   | "temperature_uncompleted"
+  | "schedule_shifts_updated"
+  | "schedule_participant_updated"
+  | "schedule_day_finalized"
+  | "schedule_day_reopened"
+  | "schedule_settings_updated"
   | "activity_reverted";
 
 export type AuditFilter =
@@ -61,6 +66,7 @@ export type AuditFilter =
   | "inventory_removed"
   | "inventory_write_off"
   | "checklists"
+  | "schedule"
   | "products"
   | "admin";
 
@@ -87,6 +93,14 @@ const TEMPERATURE_EVENTS: AuditEvent[] = [
   "temperature_removed",
   "temperature_completed",
   "temperature_uncompleted",
+];
+
+export const SCHEDULE_EVENTS: AuditEvent[] = [
+  "schedule_shifts_updated",
+  "schedule_participant_updated",
+  "schedule_day_finalized",
+  "schedule_day_reopened",
+  "schedule_settings_updated",
 ];
 
 const INVENTORY_EVENTS: AuditEvent[] = [
@@ -179,14 +193,22 @@ function auditActor(actor: AuditActor) {
     : actor;
 }
 
+export type AuditLogStoreRef = { storeId: string };
+
 export async function logAuditEvent(
   request: Request,
   user: AuditActor,
   event: AuditEvent,
   details = "",
-  meta?: AuditMutationMeta,
+  meta?: AuditMutationMeta | AuditLogStoreRef,
 ): Promise<string | null> {
   const actor = auditActor(user);
+  const mutation =
+    meta && "entityType" in meta && "payload" in meta ? meta : null;
+  const storeId =
+    mutation?.storeId ??
+    (meta && "storeId" in meta ? meta.storeId : undefined) ??
+    null;
   try {
     const row = await db.auditLog.create({
       data: {
@@ -196,13 +218,13 @@ export async function logAuditEvent(
         ipAddress: getClientIp(request),
         deviceInfo: describeClientDevice(request),
         details: details.slice(0, AUDIT_DETAILS_MAX),
-        ...(meta
+        storeId,
+        ...(mutation
           ? {
-              entityType: meta.entityType,
-              entityId: meta.entityId,
-              storeId: meta.storeId ?? null,
-              payloadJson: serializeAuditPayload(meta.payload),
-              revertsAuditId: meta.revertsAuditId ?? null,
+              entityType: mutation.entityType,
+              entityId: mutation.entityId,
+              payloadJson: serializeAuditPayload(mutation.payload),
+              revertsAuditId: mutation.revertsAuditId ?? null,
             }
           : {}),
       },
@@ -273,6 +295,8 @@ function eventsForFilter(filter: AuditFilter): AuditEvent[] | null {
       return ["inventory_removed"];
     case "checklists":
       return CHECKLIST_EVENTS;
+    case "schedule":
+      return SCHEDULE_EVENTS;
     case "products":
       return PRODUCT_EVENTS;
     case "admin":
@@ -298,11 +322,17 @@ export const OWNER_ACTIVITY_EVENTS: AuditEvent[] = [
   ...AUTH_EVENTS.filter((event) => event !== "login_failed"),
   ...INVENTORY_EVENTS,
   ...PRODUCT_EVENTS,
+  ...SCHEDULE_EVENTS,
   "user_updated",
   "user_deleted",
 ];
 
-export type OwnerActivityFilter = "all" | "auth" | "inventory" | "products";
+export type OwnerActivityFilter =
+  | "all"
+  | "auth"
+  | "inventory"
+  | "schedule"
+  | "products";
 
 export type AuditLogQuery = {
   filter?: AuditFilter;

@@ -1376,8 +1376,9 @@ export const bg = {
       "Този човек може да премахва продукти от списъка със срокове.",
     expiryRemoveDenyHint:
       "Този човек не може да премахва от срока. Собствениците винаги могат.",
-    aloneHint: "Засега сте само вие в екипа.",
-    tapToEdit: "Докоснете човек за редакция.",
+    aloneHint:
+      "Засега сте само вие в екипа. Докоснете профила си за отработени часове и настройки.",
+    tapToEdit: "Докоснете човек за редакция (и себе си за отработени часове).",
     newUser: "Нов потребител",
     stepOf: "Стъпка {current} от {total}",
     ownerHint: "Пълен достъп до екипа и обектите.",
@@ -1413,9 +1414,14 @@ export const bg = {
     columnStores: "Обекти",
     columnActions: "Действия",
     editUser: "Редактирай",
-    hoursThisMonth: "Отработени часове този месец",
+    hoursThisMonth: "Часове този месец",
+    hoursWorkedLabel: "Отработени",
+    hoursProjectedLabel: "Прогноза",
     hoursThisMonthHint:
-      "От 1-во число до вчера, сбор от назначените смени в графика (всички обекти).",
+      "Отработени: от 1-во число до вчера. Прогноза: целият месец, от назначените смени в графика (всички обекти).",
+    hoursHistory: "Предходни месеци",
+    hoursHistoryEmpty: "Няма часове в предходните месеци.",
+    hoursHistoryWorked: "{hours} отработени",
     deleteUser: "Изтрий потребител",
     deactivate: "Деактивирай",
     activate: "Активирай",
@@ -1531,6 +1537,8 @@ export const bg = {
     changePhotoTitle: "Направи нова снимка",
     iosNativeHint:
       "Отваря камерата на iPhone за по-ясна снимка (по-добре за документи).",
+    nativePluginHint:
+      "Отваря камерата на телефона за ясна снимка. Снимката не се записва в галерията.",
   },
   admin: {
     panel: "Админ панел",
@@ -1915,6 +1923,7 @@ export const bg = {
       inventory_removed: "Премахнати стоки",
       inventory_write_off: "Бракувани",
       checklists: "Задачи",
+      schedule: "График",
       products: "Продукти",
       admin: "Админ промени",
     },
@@ -1957,6 +1966,11 @@ export const bg = {
       temperature_removed: "Премахната температурна точка",
       temperature_completed: "Записана температура",
       temperature_uncompleted: "Изчистен температурен запис",
+      schedule_shifts_updated: "Обновени смени в графика",
+      schedule_participant_updated: "Обновен участник в графика",
+      schedule_day_finalized: "Финализиран ден от графика",
+      schedule_day_reopened: "Отворен отново ден от графика",
+      schedule_settings_updated: "Обновени настройки на графика",
       activity_reverted: "Отменено действие",
     },
     editItem: "Редактирай артикул",

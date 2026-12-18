@@ -2026,6 +2026,30 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Сканът на документи остава стабилен след първата заявка (сървърният OCR prompt вече не се затрива).",
     href: "/app/add-document",
   },
+  {
+    key: "2026-12-team-open-own-profile",
+    titleEn:
+      "Team: tap your own profile to see hours worked this month and edit your details.",
+    titleBg:
+      "Екип: докоснете своя профил за отработени часове този месец и редакция на данните.",
+    href: "/app/team",
+  },
+  {
+    key: "2026-12-team-hours-projected-history",
+    titleEn:
+      "Team: this month shows worked hours plus the schedule forecast, with worked hours for previous months.",
+    titleBg:
+      "Екип: за този месец се виждат отработените часове и прогнозата по графика, плюс отработените часове за предходните месеци.",
+    href: "/app/team",
+  },
+  {
+    key: "2026-12-schedule-audit-log",
+    titleEn:
+      "Team Activity now records schedule changes: shifts, who is on a day, and schedule settings.",
+    titleBg:
+      "В Активност на Екип се записват промените по графика: смени, кой е на смяна за деня и настройките на графика.",
+    href: "/app/team/activity",
+  },
 ];
 
 

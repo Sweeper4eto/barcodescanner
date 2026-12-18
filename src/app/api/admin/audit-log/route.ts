@@ -18,6 +18,7 @@ const FILTERS: AuditFilter[] = [
   "inventory_removed",
   "inventory_write_off",
   "checklists",
+  "schedule",
   "products",
   "admin",
 ];

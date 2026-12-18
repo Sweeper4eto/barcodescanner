@@ -71,7 +71,7 @@ type AuditEntry = {
   revertBlockedReason?: string | null;
 };
 
-type ActivityFilter = "all" | "auth" | "inventory" | "products";
+type ActivityFilter = "all" | "auth" | "inventory" | "schedule" | "products";
 
 type StoreOption = { id: string; name: string; active: boolean };
 
@@ -93,7 +93,8 @@ function eventClass(event: string) {
   if (
     event.startsWith("inventory_") ||
     event.startsWith("buy_list_") ||
-    event.startsWith("checklist_")
+    event.startsWith("checklist_") ||
+    event.startsWith("schedule_")
   ) {
     return "bg-amber-100 text-amber-900";
   }
@@ -458,6 +459,10 @@ export default function TeamActivityPage() {
                   {
                     value: "inventory",
                     label: t("admin.auditFilters.inventory"),
+                  },
+                  {
+                    value: "schedule",
+                    label: t("admin.auditFilters.schedule"),
                   },
                   {
                     value: "products",

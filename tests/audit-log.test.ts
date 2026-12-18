@@ -3,9 +3,14 @@ import assert from "node:assert/strict";
 import {
   auditAuthLoginFailed,
   auditInventoryAdded,
+  auditScheduleDayStatus,
+  auditScheduleParticipantUpdated,
+  auditScheduleSettingsUpdated,
+  auditScheduleShiftsUpdated,
 } from "../src/lib/audit-details";
 import {
   OWNER_ACTIVITY_EVENTS,
+  SCHEDULE_EVENTS,
   auditDetailsHasPositiveWriteOff,
   auditStoreDetailsNeedle,
   buildAuditExpiryFilterSql,
@@ -277,4 +282,57 @@ test("auth filter includes login_failed", () => {
     event: { in: string[] };
   };
   assert.ok(eventClause.event.in.includes("login_failed"));
+});
+
+test("schedule filter lists schedule events and owners can see them", () => {
+  const where = buildAuditLogWhere({ filter: "schedule" });
+  assert.deepEqual(where, {
+    AND: [{ event: { in: SCHEDULE_EVENTS } }],
+  });
+  for (const event of SCHEDULE_EVENTS) {
+    assert.ok(OWNER_ACTIVITY_EVENTS.includes(event));
+  }
+});
+
+test("schedule audit details include date and store", () => {
+  assert.match(
+    auditScheduleShiftsUpdated({
+      storeName: "Store A",
+      dayYmd: "2026-12-18",
+      shifts: [{ label: "sched_member", start: "10:00", end: "16:00" }],
+    }),
+    /schedule shifts · date 2026-12-18 · sched_member 10:00-16:00 · store "Store A"/,
+  );
+  assert.match(
+    auditScheduleShiftsUpdated({
+      storeName: "Store A",
+      dayYmd: "2026-12-18",
+      shifts: [],
+    }),
+    /cleared/,
+  );
+  assert.match(
+    auditScheduleParticipantUpdated({
+      storeName: "Store A",
+      dayYmd: "2026-12-18",
+      username: "sched_member",
+      included: false,
+    }),
+    /schedule participant off · user "sched_member"/,
+  );
+  assert.match(
+    auditScheduleDayStatus({
+      storeName: "Store A",
+      dayYmd: "2026-12-18",
+      finalized: true,
+    }),
+    /schedule day finalized/,
+  );
+  assert.match(
+    auditScheduleSettingsUpdated({
+      storeName: "Store A",
+      changes: ["access private → public"],
+    }),
+    /schedule settings · store "Store A" · changes: access private → public/,
+  );
 });

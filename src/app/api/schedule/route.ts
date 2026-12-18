@@ -8,9 +8,17 @@ import {
 import { isAccountOwner, isStoreManagerLike } from "@/lib/client-roles";
 import { db } from "@/lib/db";
 import { apiT } from "@/i18n";
+import { logAuditEvent } from "@/lib/audit-log";
 import {
+  auditScheduleDayStatus,
+  auditScheduleParticipantUpdated,
+  auditScheduleShiftsUpdated,
+} from "@/lib/audit-details";
+import {
+  addDaysYmd,
   boundScheduleMinutes,
   findCrossStoreOverlap,
+  formatMinutesAsClock,
   isValidWeekStart,
   mondayOfWeek,
   parseScheduleAccess,
@@ -451,11 +459,25 @@ export async function PATCH(request: Request) {
     );
   }
 
+  const dayYmd = addDaysYmd(weekStart, dayIndex);
+  const storeRef = { storeId };
+
   if (action === "reopen") {
     await db.storeScheduleDay.update({
       where: { id: day.id },
       data: { status: "DRAFT", finalizedAt: null, mode: "manual" },
     });
+    await logAuditEvent(
+      request,
+      session,
+      "schedule_day_reopened",
+      auditScheduleDayStatus({
+        storeName: store.name,
+        dayYmd,
+        finalized: false,
+      }),
+      storeRef,
+    );
   } else if (action === "setParticipant") {
     const targetUserId = parsed.data.userId;
     const included = parsed.data.scheduleParticipant;
@@ -472,7 +494,7 @@ export async function PATCH(request: Request) {
         role: "USER",
         active: true,
       },
-      select: { id: true },
+      select: { id: true, username: true },
     });
     if (!target) {
       return NextResponse.json(
@@ -522,6 +544,18 @@ export async function PATCH(request: Request) {
         where: { weekId: week.id, userId: target.id, dayIndex },
       });
     }
+    await logAuditEvent(
+      request,
+      session,
+      "schedule_participant_updated",
+      auditScheduleParticipantUpdated({
+        storeName: store.name,
+        dayYmd,
+        username: target.username,
+        included,
+      }),
+      storeRef,
+    );
   } else if (action === "setShifts") {
     const hours = hoursForStore(store);
     const shifts = (parsed.data.shifts ?? [])
@@ -645,6 +679,34 @@ export async function PATCH(request: Request) {
               finalizedAt: null,
             },
     });
+    const namedUsers =
+      shiftUserIds.length === 0
+        ? []
+        : await db.user.findMany({
+            where: { id: { in: shiftUserIds } },
+            select: { id: true, username: true, displayName: true },
+          });
+    const nameById = new Map(
+      namedUsers.map((user) => [
+        user.id,
+        user.displayName?.trim() || user.username,
+      ]),
+    );
+    await logAuditEvent(
+      request,
+      session,
+      "schedule_shifts_updated",
+      auditScheduleShiftsUpdated({
+        storeName: store.name,
+        dayYmd,
+        shifts: shifts.map((shift) => ({
+          label: nameById.get(shift.userId) ?? shift.userId,
+          start: formatMinutesAsClock(shift.startMin),
+          end: formatMinutesAsClock(shift.endMin),
+        })),
+      }),
+      storeRef,
+    );
   } else if (action === "finalize") {
     await db.storeScheduleDay.update({
       where: { id: day.id },
@@ -653,6 +715,17 @@ export async function PATCH(request: Request) {
         finalizedAt: new Date(),
       },
     });
+    await logAuditEvent(
+      request,
+      session,
+      "schedule_day_finalized",
+      auditScheduleDayStatus({
+        storeName: store.name,
+        dayYmd,
+        finalized: true,
+      }),
+      storeRef,
+    );
   }
 
   const full = await loadFullWeek(week.id);

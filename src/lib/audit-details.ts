@@ -42,6 +42,7 @@ type ClientLike = {
   active: boolean;
   homeUser: boolean;
   referredByClientId?: string | null;
+  scheduleEnabled?: boolean;
 };
 
 export function auditClientCreated(client: ClientLike): string {
@@ -71,6 +72,13 @@ export function auditClientUpdated(before: ClientLike, after: ClientLike): strin
       before.referredByClientId ?? "—",
       after.referredByClientId ?? "—",
     ),
+    before.scheduleEnabled !== undefined || after.scheduleEnabled !== undefined
+      ? auditFieldChange(
+          "schedule",
+          (before.scheduleEnabled ?? true) ? "yes" : "no",
+          (after.scheduleEnabled ?? true) ? "yes" : "no",
+        )
+      : null,
   ]);
 }
 
@@ -566,6 +574,61 @@ export function auditTemperatureUncompleted(input: {
     `date ${input.logDate}`,
     `store "${input.storeName}"`,
   ]);
+}
+
+export function auditScheduleShiftsUpdated(input: {
+  storeName: string;
+  dayYmd: string;
+  shifts: Array<{ label: string; start: string; end: string }>;
+}): string {
+  const list =
+    input.shifts.length === 0
+      ? "cleared"
+      : input.shifts
+          .map((row) => `${row.label} ${row.start}-${row.end}`)
+          .join(", ");
+  return auditJoin([
+    `schedule shifts`,
+    `date ${input.dayYmd}`,
+    list,
+    `store "${input.storeName}"`,
+  ]);
+}
+
+export function auditScheduleParticipantUpdated(input: {
+  storeName: string;
+  dayYmd: string;
+  username: string;
+  included: boolean;
+}): string {
+  return auditJoin([
+    input.included ? "schedule participant on" : "schedule participant off",
+    `user "${input.username}"`,
+    `date ${input.dayYmd}`,
+    `store "${input.storeName}"`,
+  ]);
+}
+
+export function auditScheduleDayStatus(input: {
+  storeName: string;
+  dayYmd: string;
+  finalized: boolean;
+}): string {
+  return auditJoin([
+    input.finalized ? "schedule day finalized" : "schedule day reopened",
+    `date ${input.dayYmd}`,
+    `store "${input.storeName}"`,
+  ]);
+}
+
+export function auditScheduleSettingsUpdated(input: {
+  storeName?: string | null;
+  changes: Array<string | null>;
+}): string {
+  return auditSubjectWithChanges(
+    input.storeName ? `schedule settings · store "${input.storeName}"` : "schedule settings",
+    input.changes,
+  );
 }
 
 export function auditBuyListUpdated(input: {

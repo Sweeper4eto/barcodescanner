@@ -1366,8 +1366,9 @@ export const en = {
     expiryRemoveAllowHint: "This person can remove items from the expiry list.",
     expiryRemoveDenyHint:
       "This person cannot remove expiry items. Owners always can.",
-    aloneHint: "You are the only person on the team so far.",
-    tapToEdit: "Tap a person to edit.",
+    aloneHint:
+      "You are the only person on the team so far. Tap your profile to see hours worked and edit details.",
+    tapToEdit: "Tap a person to edit (including yourself for hours worked).",
     newUser: "New user",
     stepOf: "Step {current} of {total}",
     ownerHint: "Full access to the team and stores.",
@@ -1403,9 +1404,14 @@ export const en = {
     columnStores: "Stores",
     columnActions: "Actions",
     editUser: "Edit user",
-    hoursThisMonth: "Hours worked this month",
+    hoursThisMonth: "Hours this month",
+    hoursWorkedLabel: "Worked",
+    hoursProjectedLabel: "Projected",
     hoursThisMonthHint:
-      "From the 1st through yesterday, summed from assigned schedule shifts (all locations).",
+      "Worked: from the 1st through yesterday. Projected: the whole month, from assigned schedule shifts (all locations).",
+    hoursHistory: "Previous months",
+    hoursHistoryEmpty: "No hours in the previous months.",
+    hoursHistoryWorked: "{hours} worked",
     deleteUser: "Delete user",
     deactivate: "Deactivate",
     activate: "Activate",
@@ -1518,6 +1524,8 @@ export const en = {
     changePhotoTitle: "Take a new photo",
     iosNativeHint:
       "Opens the iPhone camera for a sharper photo (better for document scanning).",
+    nativePluginHint:
+      "Opens the phone camera for a sharp photo. The picture is not saved to your gallery.",
   },
   admin: {
     panel: "Admin panel",
@@ -1901,6 +1909,7 @@ export const en = {
       inventory_removed: "Removed stock",
       inventory_write_off: "Write-offs",
       checklists: "Tasks",
+      schedule: "Schedule",
       products: "Products",
       admin: "Admin changes",
     },
@@ -1943,6 +1952,11 @@ export const en = {
       temperature_removed: "Temperature point removed",
       temperature_completed: "Temperature logged",
       temperature_uncompleted: "Temperature cleared",
+      schedule_shifts_updated: "Schedule shifts updated",
+      schedule_participant_updated: "Schedule participant updated",
+      schedule_day_finalized: "Schedule day finalized",
+      schedule_day_reopened: "Schedule day reopened",
+      schedule_settings_updated: "Schedule settings updated",
       activity_reverted: "Action reverted",
     },
     editItem: "Edit item",

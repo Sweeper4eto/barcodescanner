@@ -8,7 +8,10 @@ import { requireSession } from "@/lib/auth";
 import { isStoreManagerLike } from "@/lib/client-roles";
 import { db } from "@/lib/db";
 import { apiT } from "@/i18n";
+import { auditFieldChange, auditScheduleSettingsUpdated } from "@/lib/audit-details";
+import { logAuditEvent } from "@/lib/audit-log";
 import {
+  formatMinutesAsClock,
   isValidScheduleHoursPair,
   resolveScheduleHours,
   SCHEDULE_ACCESS_OPTIONS,
@@ -23,6 +26,7 @@ async function loadStoreModules(storeId: string, clientId: string) {
     where: { id: storeId, clientId, active: true },
     select: {
       id: true,
+      name: true,
       scheduleAccess: true,
       moduleChecklists: true,
       moduleTemperature: true,
@@ -286,6 +290,25 @@ export async function PATCH(request: Request) {
     }
   }
 
+  let customHoursBefore: {
+    name: string;
+    open: number | null;
+    close: number | null;
+  } | null = null;
+  if (customStoreId) {
+    const hoursStore = await db.store.findFirst({
+      where: { id: customStoreId, clientId: session.clientId, active: true },
+      select: { name: true, scheduleOpenMin: true, scheduleCloseMin: true },
+    });
+    if (hoursStore) {
+      customHoursBefore = {
+        name: hoursStore.name,
+        open: hoursStore.scheduleOpenMin,
+        close: hoursStore.scheduleCloseMin,
+      };
+    }
+  }
+
   if (parsed.data.scheduleSeeAllStores != null || hasDefaultOpen) {
     await db.client.update({
       where: { id: session.clientId },
@@ -333,6 +356,7 @@ export async function PATCH(request: Request) {
     },
     select: {
       id: true,
+      name: true,
       scheduleAccess: true,
       moduleChecklists: true,
       moduleTemperature: true,
@@ -357,6 +381,55 @@ export async function PATCH(request: Request) {
       where: { id: session.clientId },
       data: { scheduleAccess: parsed.data.scheduleAccess },
     });
+  }
+
+  const hoursLabel = (open: number | null | undefined, close: number | null | undefined) => {
+    if (open == null || close == null) return "default";
+    return `${formatMinutesAsClock(open)}-${formatMinutesAsClock(close)}`;
+  };
+  const scheduleChanges = [
+    parsed.data.scheduleAccess != null
+      ? auditFieldChange("access", current.scheduleAccess, parsed.data.scheduleAccess)
+      : null,
+    parsed.data.scheduleSeeAllStores != null
+      ? auditFieldChange(
+          "see all stores",
+          current.client.scheduleSeeAllStores ? "yes" : "no",
+          parsed.data.scheduleSeeAllStores ? "yes" : "no",
+        )
+      : null,
+    hasDefaultOpen
+      ? auditFieldChange(
+          "default hours",
+          hoursLabel(current.client.scheduleOpenMin, current.client.scheduleCloseMin),
+          hoursLabel(
+            parsed.data.scheduleDefaultOpenMin,
+            parsed.data.scheduleDefaultCloseMin,
+          ),
+        )
+      : null,
+    customHoursBefore
+      ? auditFieldChange(
+          `hours ${customHoursBefore.name}`,
+          hoursLabel(customHoursBefore.open, customHoursBefore.close),
+          hoursLabel(
+            parsed.data.scheduleStoreOpenMin ?? null,
+            parsed.data.scheduleStoreCloseMin ?? null,
+          ),
+        )
+      : null,
+  ];
+  if (scheduleChanges.some((change) => Boolean(change))) {
+    await logAuditEvent(
+      request,
+      session,
+      "schedule_settings_updated",
+      auditScheduleSettingsUpdated({
+        storeName: customHoursBefore?.name ?? current.name,
+        changes: scheduleChanges,
+      }),
+      { storeId: parsed.data.storeId },
+    );
   }
 
   const hoursStores = await loadHoursStores(session.clientId, managedIds);

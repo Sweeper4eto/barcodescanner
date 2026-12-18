@@ -6,6 +6,8 @@ import {
 } from "@/lib/client-owner";
 import { db } from "@/lib/db";
 import { apiT } from "@/i18n";
+import { auditFieldChange, auditScheduleSettingsUpdated } from "@/lib/audit-details";
+import { logAuditEvent } from "@/lib/audit-log";
 import {
   SCHEDULE_ACCESS_OPTIONS,
   parseScheduleAccess,
@@ -94,7 +96,7 @@ export async function PATCH(request: Request) {
 
   const current = await db.client.findUnique({
     where: { id: session.clientId },
-    select: { scheduleEnabled: true },
+    select: { scheduleEnabled: true, scheduleAccess: true },
   });
   if (!current?.scheduleEnabled) {
     return NextResponse.json(
@@ -113,6 +115,16 @@ export async function PATCH(request: Request) {
       ? parsed.data.storeId
       : managedIds[0];
 
+  const beforeStore = storeId
+    ? await db.store.findFirst({
+        where: { id: storeId, clientId: session.clientId },
+        select: { name: true, scheduleAccess: true },
+      })
+    : null;
+  const beforeAccess = parseScheduleAccess(
+    beforeStore?.scheduleAccess ?? current.scheduleAccess,
+  );
+
   if (storeId) {
     await db.store.update({
       where: { id: storeId },
@@ -125,6 +137,24 @@ export async function PATCH(request: Request) {
     data: { scheduleAccess: parsed.data.scheduleAccess },
     select: { scheduleEnabled: true, scheduleAccess: true },
   });
+
+  const accessChange = auditFieldChange(
+    "access",
+    beforeAccess,
+    parsed.data.scheduleAccess,
+  );
+  if (accessChange) {
+    await logAuditEvent(
+      request,
+      session,
+      "schedule_settings_updated",
+      auditScheduleSettingsUpdated({
+        storeName: beforeStore?.name ?? null,
+        changes: [accessChange],
+      }),
+      storeId ? { storeId } : undefined,
+    );
+  }
 
   return NextResponse.json({
     scheduleEnabled: updated.scheduleEnabled,

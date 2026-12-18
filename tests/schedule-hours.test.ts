@@ -24,6 +24,12 @@ import {
   scheduleCustomHoursConfigured,
 } from "../src/lib/schedule-custom-hours-ui";
 
+import {
+  nextMonthStartYmd,
+  previousYearMonths,
+  summarizeTeamUserHours,
+} from "../src/lib/schedule-month-hours-summary";
+
 describe("schedule month hours", () => {
   test("monthStartYmd is the first local day of the month", () => {
     assert.equal(monthStartYmd(new Date(2026, 9, 3)), "2026-10-01");
@@ -62,6 +68,54 @@ describe("schedule month hours", () => {
     assert.equal(formatDurationMinutes(195, "ч", "мин"), "3ч 15мин");
     assert.equal(formatDurationMinutes(180, "h", "m"), "3h 00m");
     assert.equal(formatDurationMinutes(45, "h", "m"), "0h 45m");
+  });
+
+  test("worked hours stop at yesterday; projected is the full month", () => {
+    const shifts = [
+      {
+        weekStart: "2026-11-02",
+        dayIndex: 0, // 2026-11-02
+        startMin: 8 * 60,
+        endMin: 11 * 60,
+      },
+      {
+        weekStart: "2026-11-30",
+        dayIndex: 1, // 2026-12-01
+        startMin: 8 * 60,
+        endMin: 12 * 60,
+      },
+      {
+        weekStart: "2026-12-14",
+        dayIndex: 3, // 2026-12-17 yesterday if today is 18
+        startMin: 9 * 60,
+        endMin: 13 * 60,
+      },
+      {
+        weekStart: "2026-12-14",
+        dayIndex: 4, // 2026-12-18 today, not worked yet
+        startMin: 7 * 60,
+        endMin: 15 * 60,
+      },
+      {
+        weekStart: "2026-12-28",
+        dayIndex: 2, // 2026-12-30 future in month
+        startMin: 10 * 60,
+        endMin: 14 * 60,
+      },
+    ];
+    const summary = summarizeTeamUserHours(shifts, "2026-12-18", 2);
+    assert.equal(summary.hoursWorkedMin, 4 * 60 + 4 * 60);
+    assert.equal(summary.hoursProjectedMin, 4 * 60 + 4 * 60 + 8 * 60 + 4 * 60);
+    assert.deepEqual(
+      summary.history.map((row) => row.month),
+      ["2026-11", "2026-10"],
+    );
+    assert.equal(summary.history[0]?.hoursWorkedMin, 3 * 60);
+  });
+
+  test("previousYearMonths lists newest first across a year boundary", () => {
+    assert.deepEqual(previousYearMonths("2026-01-05", 2), ["2025-12", "2025-11"]);
+    assert.equal(nextMonthStartYmd("2026-12-01"), "2027-01-01");
   });
 });
 
