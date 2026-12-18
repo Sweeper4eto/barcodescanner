@@ -24,6 +24,10 @@ import {
   pickPreferredCameraId,
 } from "@/lib/camera-select";
 import {
+  captureCapacitorStill,
+  isCapacitorNativeApp,
+} from "@/lib/capacitor-camera";
+import {
   DOCUMENT_FILE_ACCEPT,
   DOCUMENT_IMAGE_ACCEPT,
   ensureDataUrlMime,
@@ -597,6 +601,8 @@ export function CameraCapture({
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [useNativeCapture, setUseNativeCapture] = useState(false);
+  /** Capacitor iOS/Android shell: Camera plugin stills (saveToGallery: false). */
+  const [useCapacitorCamera, setUseCapacitorCamera] = useState(false);
   const [platformReady, setPlatformReady] = useState(false);
   /** Document Upload: Picture vs file (PDF/Excel/…). */
   const [uploadSourceOpen, setUploadSourceOpen] = useState(false);
@@ -628,8 +634,9 @@ export function CameraCapture({
   }, [preview, onPreviewChange]);
 
   useEffect(() => {
-    // Document flow keeps a live in-app preview so "new scan" / Retake reuse the
-    // already-granted getUserMedia permission instead of reopening native capture.
+    // Capacitor shell: sharp stills via Camera plugin (not saved to gallery).
+    // Web Safari: keep in-app getUserMedia (input capture stays off).
+    setUseCapacitorCamera(isCapacitorNativeApp());
     setUseNativeCapture(
       resolveUseNativeCapture(
         forceInAppCamera,
@@ -693,11 +700,52 @@ export function CameraCapture({
   useEffect(() => {
     if (!autoStart || !platformReady || autoStartedRef.current) return;
     autoStartedRef.current = true;
+    if (useCapacitorCamera) return;
     if (useNativeCapture && !forceInAppCamera) return;
     void startCamera();
-  }, [autoStart, forceInAppCamera, platformReady, startCamera, useNativeCapture]);
+  }, [
+    autoStart,
+    forceInAppCamera,
+    platformReady,
+    startCamera,
+    useCapacitorCamera,
+    useNativeCapture,
+  ]);
+
+  async function applyCapturedStill(dataUrl: string) {
+    if (confirmMode === "instant") {
+      stopCamera();
+      onCapture(dataUrl);
+      return;
+    }
+    // Document flow: keep the MediaStream alive so Retake / Back does not call
+    // getUserMedia again (iOS otherwise re-prompts or flashes permission UI).
+    if (!documentLayout) {
+      stopCamera();
+    }
+    setPreview(dataUrl);
+  }
+
+  async function takeCapacitorPhoto() {
+    if (capturing) return;
+    setCapturing(true);
+    setError("");
+    try {
+      const dataUrl = await captureCapacitorStill();
+      await applyCapturedStill(dataUrl);
+    } catch {
+      setError(t("camera.unavailable"));
+    } finally {
+      setCapturing(false);
+    }
+  }
 
   async function takePhoto() {
+    if (useCapacitorCamera) {
+      await takeCapacitorPhoto();
+      return;
+    }
+
     const video = videoRef.current;
     const canvas = canvasRef.current;
     const stream = streamRef.current;
@@ -707,17 +755,7 @@ export function CameraCapture({
     setError("");
     try {
       const dataUrl = await captureHighQualityStill(stream, video, canvas);
-      if (confirmMode === "instant") {
-        stopCamera();
-        onCapture(dataUrl);
-        return;
-      }
-      // Document flow: keep the MediaStream alive so Retake / Back does not call
-      // getUserMedia again (iOS otherwise re-prompts or flashes permission UI).
-      if (!documentLayout) {
-        stopCamera();
-      }
-      setPreview(dataUrl);
+      await applyCapturedStill(dataUrl);
     } catch {
       setError(t("camera.unavailable"));
     } finally {
@@ -839,6 +877,7 @@ export function CameraCapture({
   function retakePhoto() {
     setPreview(null);
     setError("");
+    if (useCapacitorCamera) return;
     if (useNativeCapture && !forceInAppCamera) return;
     // Reuse the open stream when possible (document retake on iPhone).
     if (streamIsLive()) {
@@ -894,7 +933,10 @@ export function CameraCapture({
       ? "relative mx-auto flex h-[min(28dvh,12.5rem)] w-full items-center justify-center overflow-hidden rounded-xl border border-card-border bg-black"
       : "relative mx-auto flex max-h-[min(52dvh,24rem)] w-full items-center justify-center overflow-hidden rounded-xl border border-card-border bg-black";
 
-  const showNativePath = useNativeCapture && !forceInAppCamera;
+  const showNativePath =
+    !useCapacitorCamera && useNativeCapture && !forceInAppCamera;
+  /** Capacitor Camera plugin path (no live preview; shutter opens native camera). */
+  const showPluginCameraPath = useCapacitorCamera;
   const productSaveFlow = confirmMode === "save";
   const cancelLabel = keepOldPicture
     ? t("camera.keepOldPicture")
@@ -919,6 +961,10 @@ export function CameraCapture({
   }
 
   function triggerCapture() {
+    if (showPluginCameraPath) {
+      void takeCapacitorPhoto();
+      return;
+    }
     if (showNativePath && !active) {
       nativeCameraInputRef.current?.click();
       return;
@@ -1017,7 +1063,7 @@ export function CameraCapture({
         aria-label={
           capturing
             ? t("scanner.starting")
-            : active || showNativePath
+            : active || showNativePath || showPluginCameraPath
               ? t("camera.capture")
               : t("camera.start")
         }
@@ -1085,6 +1131,9 @@ export function CameraCapture({
           {showNativePath && !documentLayout ? (
             <p className="text-xs text-muted">{t("camera.iosNativeHint")}</p>
           ) : null}
+          {showPluginCameraPath && !documentLayout ? (
+            <p className="text-xs text-muted">{t("camera.nativePluginHint")}</p>
+          ) : null}
 
           {documentLayout ? (
             <div className={previewShellClass}>
@@ -1111,7 +1160,9 @@ export function CameraCapture({
                   <p className="text-sm leading-snug">
                     {starting
                       ? t("scanner.starting")
-                      : t("addDocument.frameHint")}
+                      : showPluginCameraPath
+                        ? t("camera.nativePluginHint")
+                        : t("addDocument.frameHint")}
                   </p>
                 </div>
               ) : null}
@@ -1155,7 +1206,15 @@ export function CameraCapture({
             </>
           ) : (
             <div className="flex flex-col gap-2">
-              {showNativePath && !active ? (
+              {showPluginCameraPath ? (
+                <PrimaryButton
+                  onClick={() => void takeCapacitorPhoto()}
+                  disabled={capturing || starting}
+                  icon={<CameraIcon className="size-4 shrink-0" />}
+                >
+                  {t("camera.capture")}
+                </PrimaryButton>
+              ) : showNativePath && !active ? (
                 <PrimaryButton
                   onClick={() => nativeCameraInputRef.current?.click()}
                   disabled={starting}
@@ -1186,7 +1245,7 @@ export function CameraCapture({
                   {t("camera.capture")}
                 </PrimaryButton>
               )}
-              {allowFileUpload || showNativePath ? (
+              {allowFileUpload || showNativePath || showPluginCameraPath ? (
                 <>
                   <SecondaryButton
                     onClick={openUploadPicker}
