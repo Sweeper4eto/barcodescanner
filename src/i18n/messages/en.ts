@@ -1524,8 +1524,6 @@ export const en = {
     changePhotoTitle: "Take a new photo",
     iosNativeHint:
       "Opens the iPhone camera for a sharper photo (better for document scanning).",
-    nativePluginHint:
-      "Opens the phone camera for a sharp photo. The picture is not saved to your gallery.",
   },
   admin: {
     panel: "Admin panel",
