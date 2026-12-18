@@ -28,17 +28,12 @@
     "test": "tsx --test --test-concurrency=1 tests/**/*.test.ts",
     "test:e2e": "playwright test",
     "test:all": "npm run test && npm run test:e2e",
-    "validate": "npm run lint && npm run test && npm run build",
-    "cap:sync": "npx cap sync",
-    "cap:android": "npx cap open android",
-    "cap:ios": "npx cap open ios"
+    "validate": "npm run lint && npm run test && npm run build"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
-    "@capacitor/camera": "^9.0.1",
-    "@capacitor/core": "^9.2.0",
     "@prisma/adapter-better-sqlite3": "^7.8.0",
     "@prisma/client": "^7.8.0",
     "@zxing/library": "^0.23.0",
@@ -61,9 +56,6 @@
     "zxing-wasm": "^3.1.1"
   },
   "devDependencies": {
-    "@capacitor/android": "^9.2.0",
-    "@capacitor/cli": "^9.2.0",
-    "@capacitor/ios": "^9.2.0",
     "@playwright/test": "^1.61.1",
     "@tailwindcss/postcss": "^4",
     "@types/bcryptjs": "^2.4.6",
