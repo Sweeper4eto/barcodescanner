@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { db } from "../src/lib/db";
-import { queryAuditLog } from "../src/lib/audit-log";
+import type { PrismaClient } from "@/generated/prisma/client";
 import {
   migrateTestDb,
   resetTestDb,
@@ -12,6 +11,16 @@ import {
 
 setupTestEnv();
 migrateTestDb();
+
+let db: PrismaClient;
+let queryAuditLog: typeof import("../src/lib/audit-log").queryAuditLog;
+
+test.before(async () => {
+  ({ db } = await import("../src/lib/db"));
+  ({ queryAuditLog } = await import("../src/lib/audit-log"));
+});
+
+
 
 test("audit free-text search returns empty without throwing when nothing matches", async () => {
   await resetTestDb(db);

@@ -30,15 +30,17 @@ export function parseStoreModuleSettings(input: {
   };
 }
 
-/** Home schedule tile: public for all; private only for owner/manager. */
+/** Home schedule tile: public for all; private only for owner/manager.
+ *  See-all opens the account board even when the selected store is private. */
 export function isScheduleVisibleOnHome(input: {
   scheduleEnabled: boolean;
   scheduleAccess: ScheduleAccess;
   canManage: boolean;
+  seeAllStores?: boolean;
 }): boolean {
-  if (!input.scheduleEnabled || input.scheduleAccess === "disabled") {
-    return false;
-  }
+  if (!input.scheduleEnabled) return false;
+  if (input.seeAllStores) return true;
+  if (input.scheduleAccess === "disabled") return false;
   if (input.scheduleAccess === "public") return true;
   return input.canManage;
 }

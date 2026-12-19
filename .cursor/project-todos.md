@@ -21,6 +21,7 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 - [x] **Schedule audit logs** — shifts, participants, finalize/reopen, hours/access settings in Team Activity + Admin audit
 - [x] **Owner open own Team card** — same as other users (see hours worked / edit self)
 - [x] **OCR keep Godnost when lot encodes same day** printed DD.MM.YYYY kept when lot encodes the same day (Rostar milk L13112027)
+- [x] **Schedule see-all whole account** — Show all locations covers every non-disabled store, including private
 - [ ] **Capacitor / native shell** — doing: Android project + Camera plugin wired (`saveToGallery: false`); iOS folder needs Mac `cap sync`; web Safari stays in-app preview
 - [x] **Admin expiry edit** — open/edit/remove inventory per account location from Admin → Clients → Expiry list
 - [x] **OCR Godnost year vs lot** — never rewrite Godnost from lot digits; lot only as last-resort date when Godnost missing (no alert vs lot)

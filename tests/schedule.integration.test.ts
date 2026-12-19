@@ -25,6 +25,7 @@ let schedulePatch: (request: Request) => Promise<Response>;
 let schedulePut: ((request: Request) => Promise<Response>) | undefined;
 let scheduleAccessGet: (request: Request) => Promise<Response>;
 let scheduleAccessPatch: (request: Request) => Promise<Response>;
+let scheduleBoardStoresGet: (request: Request) => Promise<Response>;
 
 async function jsonRequest(
   handler: (request: Request) => Promise<Response>,
@@ -46,6 +47,9 @@ test.before(async () => {
   schedulePut = scheduleRoute.PUT;
   ({ GET: scheduleAccessGet, PATCH: scheduleAccessPatch } = await import(
     "../src/app/api/team/schedule-access/route"
+  ));
+  ({ GET: scheduleBoardStoresGet } = await import(
+    "../src/app/api/schedule/board-stores/route"
   ));
 });
 
@@ -114,6 +118,73 @@ test("GET /api/schedule blocks members when access is private", async () => {
     url: `http://localhost/api/schedule?storeId=${store.id}&weekStart=${weekStart}`,
   });
   assert.equal(response.status, 403);
+});
+
+test("see-all lets members view every non-disabled account location", async () => {
+  const { client, store, member, weekStart } = await seedScheduleTeam("public");
+  const privateStore = await db.store.create({
+    data: {
+      name: "Store Private",
+      clientId: client.id,
+      monthlyFee: 20,
+      scheduleAccess: "private",
+    },
+  });
+  await db.userStore.create({
+    data: { userId: member.id, storeId: privateStore.id },
+  });
+  await db.client.update({
+    where: { id: client.id },
+    data: { scheduleSeeAllStores: true },
+  });
+
+  const login = await loginUser("sched_member", "password123");
+  assert.equal(login.ok, true);
+  if (!login.ok) return;
+  await setMockSession(login.token);
+
+  const board = await jsonRequest(scheduleBoardStoresGet, {
+    url: `http://localhost/api/schedule/board-stores?storeId=${store.id}`,
+  });
+  assert.equal(board.response.status, 200);
+  assert.deepEqual(
+    (board.data.stores as Array<{ id: string }>).map((row) => row.id).sort(),
+    [store.id, privateStore.id].sort(),
+  );
+  assert.ok(
+    (board.data.stores as Array<{ canEdit: boolean }>).every(
+      (row) => row.canEdit === false,
+    ),
+  );
+
+  const privateWeek = await jsonRequest(scheduleGet, {
+    url: `http://localhost/api/schedule?storeId=${privateStore.id}&weekStart=${weekStart}`,
+  });
+  assert.equal(privateWeek.response.status, 200);
+  assert.equal(privateWeek.data.week.storeId, privateStore.id);
+  assert.equal(privateWeek.data.me.isOwner, false);
+
+  const disabledStore = await db.store.create({
+    data: {
+      name: "Store Off",
+      clientId: client.id,
+      monthlyFee: 20,
+      scheduleAccess: "disabled",
+    },
+  });
+  const boardAfterOff = await jsonRequest(scheduleBoardStoresGet, {
+    url: `http://localhost/api/schedule/board-stores?storeId=${store.id}`,
+  });
+  assert.equal(
+    (boardAfterOff.data.stores as Array<{ id: string }>).some(
+      (row) => row.id === disabledStore.id,
+    ),
+    false,
+  );
+  const disabledWeek = await jsonRequest(scheduleGet, {
+    url: `http://localhost/api/schedule?storeId=${disabledStore.id}&weekStart=${weekStart}`,
+  });
+  assert.equal(disabledWeek.response.status, 403);
 });
 
 test("GET /api/schedule allows members when access is public", async () => {

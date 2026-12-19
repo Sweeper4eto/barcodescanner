@@ -61,6 +61,7 @@ export function HomeHubHome() {
   const [modules, setModules] = useState<{
     scheduleEnabled: boolean;
     scheduleAccess: ScheduleAccess;
+    scheduleSeeAllStores: boolean;
     checklists: boolean;
     temperature: boolean;
     analytics: boolean;
@@ -180,11 +181,13 @@ export function HomeHubHome() {
         if (!res.ok || cancelled) return;
         const data = (await res.json()) as StoreModuleSettings & {
           scheduleEnabled?: boolean;
+          scheduleSeeAllStores?: boolean;
         };
         if (cancelled) return;
         setModules({
           scheduleEnabled: data.scheduleEnabled !== false,
           scheduleAccess: data.scheduleAccess,
+          scheduleSeeAllStores: Boolean(data.scheduleSeeAllStores),
           checklists: data.checklists,
           temperature: data.temperature,
           analytics: data.analytics !== false,
@@ -204,6 +207,7 @@ export function HomeHubHome() {
       scheduleEnabled: modules?.scheduleEnabled ?? true,
       scheduleAccess: modules?.scheduleAccess ?? "private",
       canManage: isOwner,
+      seeAllStores: Boolean(modules?.scheduleSeeAllStores),
     });
     return {
       schedule: scheduleOn && stores.length > 0,

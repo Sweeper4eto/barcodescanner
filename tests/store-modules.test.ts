@@ -69,3 +69,33 @@ test("isScheduleVisibleOnHome public vs private vs disabled", () => {
     false,
   );
 });
+
+test("isScheduleVisibleOnHome see-all shows private stores to staff", () => {
+  assert.equal(
+    isScheduleVisibleOnHome({
+      scheduleEnabled: true,
+      scheduleAccess: "private",
+      canManage: false,
+      seeAllStores: true,
+    }),
+    true,
+  );
+  assert.equal(
+    isScheduleVisibleOnHome({
+      scheduleEnabled: true,
+      scheduleAccess: "disabled",
+      canManage: false,
+      seeAllStores: true,
+    }),
+    true,
+  );
+  assert.equal(
+    isScheduleVisibleOnHome({
+      scheduleEnabled: false,
+      scheduleAccess: "private",
+      canManage: false,
+      seeAllStores: true,
+    }),
+    false,
+  );
+});

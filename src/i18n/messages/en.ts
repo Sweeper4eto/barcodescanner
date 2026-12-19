@@ -414,7 +414,7 @@ export const en = {
     scheduleSeeAllStores: "Show all locations",
     scheduleSeeAllInfoTitle: "Show all locations",
     scheduleSeeAllInfoBody:
-      "Applies to managers and staff only.\nOn: they see every allowed location as columns.\nOff: only the location selected in the header.\nOwners always see all locations.",
+      "Applies to managers and staff only.\nOn: they see every location on the account as columns.\nOff: only the location selected in the header.\nOwners always see all locations.",
     scheduleSeeAllOn: "On",
     scheduleSeeAllOff: "Off",
     scheduleDefaultHours: "Default working hours",

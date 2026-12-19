@@ -36,7 +36,7 @@ describe("resolveScheduleBoardStores", () => {
     );
   });
 
-  test("see-all on lists every public store for members as view-only", () => {
+  test("see-all on lists every non-disabled store for members as view-only", () => {
     assert.deepEqual(
       resolveScheduleBoardStores({
         role: "MEMBER",
@@ -47,6 +47,7 @@ describe("resolveScheduleBoardStores", () => {
       }),
       [
         { id: "a", name: "Alpha", canEdit: false },
+        { id: "b", name: "Beta", canEdit: false },
         { id: "d", name: "Delta", canEdit: false },
       ],
     );
@@ -92,6 +93,7 @@ describe("resolveScheduleBoardStores", () => {
     });
     assert.deepEqual(rows, [
       { id: "a", name: "Alpha", canEdit: true },
+      { id: "b", name: "Beta", canEdit: false },
       { id: "d", name: "Delta", canEdit: false },
     ]);
   });

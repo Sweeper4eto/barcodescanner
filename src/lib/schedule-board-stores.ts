@@ -19,7 +19,7 @@ export type ScheduleBoardStore = {
  *
  * - Account owner always sees every non-disabled location (ignores seeAllStores).
  * - seeAllStores off (managers/staff) → only the header-selected store (if allowed).
- * - seeAllStores on → every non-disabled location; members only see public ones.
+ * - seeAllStores on → every non-disabled location on the account, including private.
  * - canEdit: account owner → all shown stores; manager → managed ids only; member → never.
  */
 export function resolveScheduleBoardStores(args: {
@@ -41,6 +41,8 @@ export function resolveScheduleBoardStores(args: {
   const canSeeStore = (store: ScheduleBoardStoreInput): boolean => {
     if (store.scheduleAccess === "disabled") return false;
     if (owner) return true;
+    // Account-wide board: staff and managers see every remaining location.
+    if (showAll) return true;
     if (managerLike && managed.has(store.id)) return true;
     if (store.scheduleAccess === "private") return false;
     return store.scheduleAccess === "public";

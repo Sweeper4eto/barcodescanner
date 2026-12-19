@@ -214,8 +214,8 @@ function hoursForStore(
 /** Returns an error response when the account schedule mode blocks this user. */
 function scheduleAccessDenied(
   request: Request,
-  gate: { enabled: boolean; access: ScheduleAccess },
-  isOwner: boolean,
+  gate: { enabled: boolean; access: ScheduleAccess; seeAllStores?: boolean },
+  canEdit: boolean,
 ): NextResponse | null {
   if (!gate.enabled || gate.access === "disabled") {
     return NextResponse.json(
@@ -223,7 +223,7 @@ function scheduleAccessDenied(
       { status: 403 },
     );
   }
-  if (gate.access === "private" && !isOwner) {
+  if (gate.access === "private" && !canEdit && !gate.seeAllStores) {
     return NextResponse.json(
       { error: apiT(request, "errors.forbidden") },
       { status: 403 },
@@ -360,10 +360,7 @@ export async function GET(request: Request) {
   const accessDenied = scheduleAccessDenied(request, gate, canEdit);
   if (accessDenied) return accessDenied;
 
-  const mayView =
-    canEdit ||
-    Boolean(linked) ||
-    (gate.seeAllStores && gate.access === "public");
+  const mayView = canEdit || Boolean(linked) || gate.seeAllStores;
   if (!mayView) {
     return NextResponse.json(
       { error: apiT(request, "errors.forbidden") },

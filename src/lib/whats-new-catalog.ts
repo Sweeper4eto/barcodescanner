@@ -2058,6 +2058,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Скан на документ: отпечатаната годност се запазва и когато партидата съдържа същата дата.",
     href: "/app/add-document",
   },
+  {
+    key: "2026-12-schedule-see-all-account",
+    titleEn:
+      "Schedule: Show all locations now covers every location on the account.",
+    titleBg:
+      "График: Да се виждат всички обекти вече важи за всички обекти в акаунта.",
+    href: "/app/schedule",
+  },
 ];
 
 

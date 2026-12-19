@@ -704,7 +704,7 @@ export default function SettingsPage() {
                 >
                   {t("settings.scheduleDetailsTitle")}
                 </h2>
-                {mods.scheduleAccess === "public" ? (
+                {mods.scheduleAccess !== "disabled" ? (
                   <div className="mt-4 flex items-center justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <p className="text-sm font-medium text-foreground">
