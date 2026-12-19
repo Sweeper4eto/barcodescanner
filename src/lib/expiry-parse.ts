@@ -1413,10 +1413,12 @@ export function isGodnostBeforeLotProduction(
  * 4. Compact Godnost / "Използвай до|преди" digits on the printed cell
  *
  * Values that merely restate compact digits from the lot (L260326 → 26.03.2026)
- * are lot echoes, not Godnost — ignored until the last-resort step.
+ * are lot echoes, not Godnost. Ignored while another real date exists.
+ * A printed DD.MM.YYYY that happens to equal the lot day is kept when it is
+ * the only Godnost on the row (lot L13112027-L1 next to 13.11.2027).
  *
  * LAST RESORT only when nothing above produced a date:
- * lot-encoded digits (L11122026, L: 020826, L2027) or compact digits on lot.
+ * lot-encoded digits (L11122026, L: 020826, L2027, L13112027-L1) or compact digits on lot.
  */
 export function resolveDocumentExpiry(
   expiryDate: string | null | undefined,
@@ -1470,10 +1472,20 @@ export function resolveDocumentExpiry(
   }
 
   // --- Lot last resort (only when no real date exists) ---
-  if (isNonDateGodnostPlaceholder(lot)) return null;
-  return acceptResolvedExpiry(
-    parseExpiryEncodedInLotCode(lot) ??
-      parseExpiryEncodedInLotCode(expiryPrinted) ??
-      parseCompactExpiryFallback(lot),
-  );
+  if (!isNonDateGodnostPlaceholder(lot)) {
+    const fromLot = acceptResolvedExpiry(
+      parseExpiryEncodedInLotCode(lot) ??
+        parseExpiryEncodedInLotCode(expiryPrinted) ??
+        parseCompactExpiryFallback(lot) ??
+        parseLotCodeDigitEcho(lot),
+    );
+    if (fromLot) return fromLot;
+  }
+
+  // Printed Godnost can equal the lot day and still be the real date.
+  // Keep it only after every other source failed (so a later ISO still wins).
+  if (isLotEcho(fromPrinted) || isLotEcho(fromPrintedLoose)) {
+    return acceptResolvedExpiry(fromPrinted ?? fromPrintedLoose);
+  }
+  return null;
 }

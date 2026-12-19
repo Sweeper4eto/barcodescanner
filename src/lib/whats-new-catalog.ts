@@ -2050,6 +2050,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "В Активност на Екип се записват промените по графика: смени, кой е на смяна за деня и настройките на графика.",
     href: "/app/team/activity",
   },
+  {
+    key: "2026-12-ocr-godnost-same-as-lot",
+    titleEn:
+      "Document scan: a printed expiry is kept even when the lot code encodes the same day.",
+    titleBg:
+      "Скан на документ: отпечатаната годност се запазва и когато партидата съдържа същата дата.",
+    href: "/app/add-document",
+  },
 ];
 
 

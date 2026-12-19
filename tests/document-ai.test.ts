@@ -689,6 +689,28 @@ describe("resolveDocumentExpiry", () => {
       "2026-03-26",
     );
   });
+
+  it("keeps printed Godnost when the lot encodes the same calendar day", () => {
+    // Rostar milk: Годно до 13.11.2027 г. and lot L13112027-L1.
+    assert.equal(
+      resolveDocumentExpiry(null, "13.11.2027 г.", "L13112027-L1"),
+      "2027-11-13",
+    );
+    assert.equal(
+      resolveDocumentExpiry(null, "13.11.2027", "L13112027-L1"),
+      "2027-11-13",
+    );
+    // Lot suffix must not block last-resort recovery when Godnost is missing.
+    assert.equal(
+      resolveDocumentExpiry(null, null, "L13112027-L1"),
+      "2027-11-13",
+    );
+    // A later real ISO still wins over a printed lot-echo date.
+    assert.equal(
+      resolveDocumentExpiry("2028-03-26", "26.03.2026", "L260326"),
+      "2028-03-26",
+    );
+  });
 });
 
 describe("parsePrintedExpiry", () => {
