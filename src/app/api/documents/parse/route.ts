@@ -197,7 +197,11 @@ export async function POST(request: Request) {
                 dataUrl,
                 confirmPrompt,
               );
-              const merged = mergeExpiryConfirmRows(rows, confirmed.rows);
+              const merged = mergeExpiryConfirmRows(
+                rows,
+                confirmed.rows,
+                expiredSuspects,
+              );
               rows = merged.rows;
               usedPaidFallback =
                 usedPaidFallback || confirmed.usedPaidFallback;

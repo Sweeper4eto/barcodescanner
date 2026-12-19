@@ -2066,6 +2066,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "График: Да се виждат всички обекти вече важи за всички обекти в акаунта.",
     href: "/app/schedule",
   },
+  {
+    key: "2026-12-ocr-same-sku-own-expiry",
+    titleEn:
+      "Document scan: two lines with the same SKU keep their own expiry dates.",
+    titleBg:
+      "Скан на документ: два реда с едно и също SKU пазят всяка своя годност.",
+    href: "/app/add-document",
+  },
 ];
 
 

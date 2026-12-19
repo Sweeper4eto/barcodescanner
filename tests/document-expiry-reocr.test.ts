@@ -55,8 +55,10 @@ describe("document expiry re-OCR", () => {
     assert.match(prompt, /900005602/);
     assert.match(prompt, /06\.06\.2026/);
     assert.match(prompt, /L0710264008/);
+    assert.match(prompt, /qty=1/);
     assert.match(prompt, /Do NOT take 2026/);
     assert.match(prompt, /ONLY these products/i);
+    assert.match(prompt, /same SKU/i);
   });
 
   it("mergeExpiryConfirmRows updates matching SKU expiry from second pass", () => {
@@ -88,6 +90,74 @@ describe("document expiry re-OCR", () => {
     assert.equal(rows[0]?.expiryYmd, "2027-06-06");
     assert.equal(rows[0]?.quantity, 4);
     assert.equal(rows[1]?.expiryYmd, "2027-03-24");
+  });
+
+  it("mergeExpiryConfirmRows does not copy one SKU date onto another line", () => {
+    const expired = row({
+      name: "Чипс печен къдрав сол Lays Oven Baked, 105г",
+      articul: "900004222",
+      expiryYmd: "2026-10-19",
+      quantity: 1,
+    });
+    const later = row({
+      name: "Чипс печен къдрав сол Lays Oven Baked, 105г",
+      articul: "900004222",
+      expiryYmd: "2027-03-08",
+      quantity: 5,
+    });
+    const { rows, updated } = mergeExpiryConfirmRows(
+      [expired, later],
+      [
+        row({
+          name: "Чипс печен къдрав сол Lays Oven Baked, 105г",
+          articul: "900004222",
+          expiryYmd: "2026-10-16",
+          quantity: 1,
+        }),
+      ],
+      [expired],
+    );
+    assert.equal(updated, 1);
+    assert.equal(rows[0]?.expiryYmd, "2026-10-16");
+    assert.equal(rows[0]?.quantity, 1);
+    assert.equal(rows[1]?.expiryYmd, "2027-03-08");
+    assert.equal(rows[1]?.quantity, 5);
+  });
+
+  it("mergeExpiryConfirmRows keeps separate dates when the same SKU is expired twice", () => {
+    const first = row({
+      name: "Lays",
+      articul: "900004222",
+      expiryYmd: "2026-10-19",
+      quantity: 1,
+    });
+    const second = row({
+      name: "Lays",
+      articul: "900004222",
+      expiryYmd: "2026-10-01",
+      quantity: 5,
+    });
+    const { rows, updated } = mergeExpiryConfirmRows(
+      [first, second],
+      [
+        row({
+          name: "Lays",
+          articul: "900004222",
+          expiryYmd: "2026-10-16",
+          quantity: 1,
+        }),
+        row({
+          name: "Lays",
+          articul: "900004222",
+          expiryYmd: "2026-09-08",
+          quantity: 5,
+        }),
+      ],
+      [first, second],
+    );
+    assert.equal(updated, 2);
+    assert.equal(rows[0]?.expiryYmd, "2026-10-16");
+    assert.equal(rows[1]?.expiryYmd, "2026-09-08");
   });
 
   it("mergeExpiryConfirmRows ignores confirm rows without a match key hit", () => {

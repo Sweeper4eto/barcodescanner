@@ -58,6 +58,7 @@ export function buildExpiryConfirmSystemPrompt(
     const parts = [`${index + 1}.`];
     if (row.articul) parts.push(`SKU ${row.articul}`);
     if (row.name.trim()) parts.push(`"${row.name.trim()}"`);
+    parts.push(`qty=${row.quantity}`);
     if (row.expiryYmd) parts.push(`firstExpiry=${formatYmdBg(row.expiryYmd)}`);
     if (row.lot) parts.push(`lot=${row.lot}`);
     return parts.join(" ");
@@ -72,37 +73,72 @@ ${lines.join("\n")}
 
 OUTPUT (mandatory):
 - Return ONLY one JSON object. No markdown. No commentary.
-- Root MUST be {"items":[...]} with ONLY the suspect products above (same SKU / name).
+- Root MUST be {"items":[...]} with ONLY the suspect products above (same SKU / name / quantity).
 - Each item: {"name":"...","barcode":null,"articul":"...","lot":null,"expiryPrinted":"DD.MM.YYYY","expiryDate":null,"quantity":1}
 - expiryDate must always be null. Put the printed Godnost in expiryPrinted exactly as on the photo.
 - CRITICAL: copy the Godnost YEAR from the date cell only. Do NOT take 2026/26 digits from the lot/batch code next to it.
+- If the same SKU appears on more than one line, re-read each listed line separately. Keep that line's own quantity and Godnost. Do not copy one line's date onto another line with the same SKU.
 - If the photo truly shows an expired date, keep that date. If the photo shows a later year (e.g. 2027), return that year.
 - Do not invent products that are not in the suspect list. Do not re-extract the whole page.`;
+}
+
+function confirmPairScore(
+  base: DocumentOcrRow,
+  confirm: DocumentOcrRow,
+): number {
+  const baseKey = documentRowMatchKey(base);
+  const confirmKey = documentRowMatchKey(confirm);
+  if (!baseKey || baseKey !== confirmKey) return -1;
+  let score = 1;
+  if (base.quantity === confirm.quantity) score += 4;
+  if (base.lot && confirm.lot && base.lot === confirm.lot) score += 3;
+  if (base.expiryYmd && confirm.expiryYmd && base.expiryYmd === confirm.expiryYmd) {
+    score += 2;
+  }
+  if (normalizeNameKey(base.name) === normalizeNameKey(confirm.name)) score += 1;
+  return score;
 }
 
 /**
  * Apply second-pass expiry (and lot when present) onto matching first-pass rows.
  * Other fields stay from the first pass. Unmatched confirm rows are ignored.
+ * Same SKU on two lines stays two lines: each confirm row updates only one
+ * first-pass row, preferring quantity, lot, and the original expiry.
+ * When suspectRows is passed, only those first-pass rows may change.
  */
 export function mergeExpiryConfirmRows(
   baseRows: DocumentOcrRow[],
   confirmRows: DocumentOcrRow[],
+  suspectRows?: DocumentOcrRow[],
 ): { rows: DocumentOcrRow[]; updated: number } {
   if (confirmRows.length === 0) return { rows: baseRows, updated: 0 };
 
-  const byKey = new Map<string, DocumentOcrRow>();
-  for (const row of confirmRows) {
-    const key = documentRowMatchKey(row);
-    if (!key || !row.expiryYmd) continue;
-    byKey.set(key, row);
+  const eligible = suspectRows ? new Set(suspectRows) : null;
+  const pairs: { baseIndex: number; confirmIndex: number; score: number }[] = [];
+  baseRows.forEach((base, baseIndex) => {
+    if (eligible && !eligible.has(base)) return;
+    confirmRows.forEach((confirm, confirmIndex) => {
+      if (!confirm.expiryYmd) return;
+      const score = confirmPairScore(base, confirm);
+      if (score > 0) pairs.push({ baseIndex, confirmIndex, score });
+    });
+  });
+  pairs.sort((a, b) => b.score - a.score || a.baseIndex - b.baseIndex);
+
+  const assigned = new Map<number, DocumentOcrRow>();
+  const usedConfirm = new Set<number>();
+  for (const pair of pairs) {
+    if (assigned.has(pair.baseIndex) || usedConfirm.has(pair.confirmIndex)) {
+      continue;
+    }
+    assigned.set(pair.baseIndex, confirmRows[pair.confirmIndex]!);
+    usedConfirm.add(pair.confirmIndex);
   }
-  if (byKey.size === 0) return { rows: baseRows, updated: 0 };
+  if (assigned.size === 0) return { rows: baseRows, updated: 0 };
 
   let updated = 0;
-  const rows = baseRows.map((row) => {
-    const key = documentRowMatchKey(row);
-    if (!key) return row;
-    const confirm = byKey.get(key);
+  const rows = baseRows.map((row, index) => {
+    const confirm = assigned.get(index);
     if (!confirm?.expiryYmd) return row;
     if (
       confirm.expiryYmd === row.expiryYmd &&
