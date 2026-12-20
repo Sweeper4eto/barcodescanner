@@ -1,14 +1,12 @@
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireSession } from "@/lib/auth";
 import { userCanAccessRetailStore } from "@/lib/store-access";
 import {
-  documentDataUrlFromPath,
   extractDocumentRows,
   extractDocumentRowsFromPath,
-  extractDocumentRowsWithSystemPrompt,
   GEMINI_PAID_FALLBACK_MODEL,
   getDocumentAiStatus,
   isDocumentAiConfigured,
@@ -29,11 +27,11 @@ import {
   findLongExpiredDocumentRows,
   readDocumentAlertImage,
 } from "@/lib/document-expiry-alert";
+import { findExpiredDocumentRows } from "@/lib/document-expiry-reocr";
 import {
-  buildExpiryConfirmSystemPrompt,
-  findExpiredDocumentRows,
-  mergeExpiryConfirmRows,
-} from "@/lib/document-expiry-reocr";
+  documentOcrPassesAgree,
+  resolveThirdPassConsensus,
+} from "@/lib/document-ocr-consensus";
 import { deleteLocalUpload } from "@/lib/upload";
 import { apiT } from "@/i18n";
 
@@ -179,40 +177,34 @@ export async function POST(request: Request) {
         rows = extracted.rows;
         let usedPaidFallback = extracted.usedPaidFallback;
 
-        // Before review: if any Godnost is already expired today, re-OCR only
-        // those lines for confirmation (year mix-ups with lot digits, etc.).
+        // Recheck the whole document when the first pass has an expired date.
+        // Do not re-OCR only the suspect lines: that pass was copying neighbor dates.
         const expiredSuspects = findExpiredDocumentRows(rows);
         if (expiredSuspects.length > 0) {
+          const recheckStarted = Date.now();
           try {
-            const dataUrl =
-              parsed.data.dataUrl ??
-              (parsed.data.imagePath
-                ? await documentDataUrlFromPath(parsed.data.imagePath)
-                : null);
-            if (dataUrl) {
-              const confirmPrompt =
-                buildExpiryConfirmSystemPrompt(expiredSuspects);
-              const confirmStarted = Date.now();
-              const confirmed = await extractDocumentRowsWithSystemPrompt(
-                dataUrl,
-                confirmPrompt,
-              );
-              const merged = mergeExpiryConfirmRows(
-                rows,
-                confirmed.rows,
-                expiredSuspects,
-              );
-              rows = merged.rows;
-              usedPaidFallback =
-                usedPaidFallback || confirmed.usedPaidFallback;
+            const extractAgain = () =>
+              parsed.data.imagePath
+                ? extractDocumentRowsFromPath(parsed.data.imagePath)
+                : extractDocumentRows(parsed.data.dataUrl!);
+            const second = await extractAgain();
+            usedPaidFallback = usedPaidFallback || second.usedPaidFallback;
+            if (documentOcrPassesAgree(rows, second.rows)) {
+              rows = second.rows;
               console.log(
-                `document parse: expiry confirm OCR suspects=${expiredSuspects.length} updated=${merged.updated} ms=${Date.now() - confirmStarted} user=${session.username}`,
+                `document parse: full recheck pass=2 agree=1 rows=${rows.length} ms=${Date.now() - recheckStarted} user=${session.username}`,
+              );
+            } else {
+              const third = await extractAgain();
+              usedPaidFallback = usedPaidFallback || third.usedPaidFallback;
+              rows = resolveThirdPassConsensus(rows, second.rows, third.rows);
+              console.log(
+                `document parse: full recheck pass=3 agree=0 rows=${rows.length} ms=${Date.now() - recheckStarted} user=${session.username}`,
               );
             }
           } catch (confirmError) {
-            // Keep first-pass rows — confirmation must not fail the scan.
             console.warn(
-              "document parse: expiry confirm OCR failed; keeping first pass",
+              "document parse: full recheck OCR failed; keeping first pass",
               confirmError,
             );
           }

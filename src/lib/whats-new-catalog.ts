@@ -2074,6 +2074,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Скан на документ: два реда с едно и също SKU пазят всяка своя годност.",
     href: "/app/add-document",
   },
+  {
+    key: "2026-12-ocr-full-document-recheck",
+    titleEn:
+      "Document scan: an expired date rechecks the whole page, and a third read is used only when it matches one of the first two.",
+    titleBg:
+      "Скан на документ: при изтекла дата се проверява цялата страница, а трето четене се ползва само ако съвпада с едно от първите две.",
+    href: "/app/add-document",
+  },
 ];
 
 
