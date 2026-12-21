@@ -2082,6 +2082,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Скан на документ: при изтекла дата се проверява цялата страница, а трето четене се ползва само ако съвпада с едно от първите две.",
     href: "/app/add-document",
   },
+  {
+    key: "2026-12-ocr-iso-godnost-over-lot-date",
+    titleEn:
+      "Document scan: a printed expiry is kept when the lot line also shows a different date.",
+    titleBg:
+      "Скан на документ: отпечатаната годност се пази, когато на реда с партидата има и друга дата.",
+    href: "/app/add-document",
+  },
 ];
 
 

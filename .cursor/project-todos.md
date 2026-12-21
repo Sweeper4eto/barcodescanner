@@ -24,7 +24,8 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 - [x] **Schedule see-all whole account** — Show all locations covers every non-disabled store, including private
 - [x] **OCR same SKU own expiry** — second pass keeps each same-SKU line on its own date
 - [x] **OCR full-document recheck** — expired scan rechecks the whole page; pass 3 only if pass 1 and 2 differ
-- [ ] **Capacitor / native shell** — doing: Android project + Camera plugin wired (`saveToGallery: false`); iOS folder needs Mac `cap sync`; web Safari stays in-app preview
+- [ ] **PWA sharper stills** — keep one install; use ImageCapture.takePhoto in Safari/PWA, gallery upload as backup
+- [x] **OCR ISO Godnost vs lot date** — printed ISO Godnost kept when lot also shows a production date (honey 08.12.26 / 2027-06-08)
 - [x] **Admin expiry edit** — open/edit/remove inventory per account location from Admin → Clients → Expiry list
 - [x] **OCR Godnost year vs lot** — never rewrite Godnost from lot digits; lot only as last-resort date when Godnost missing (no alert vs lot)
 - [x] **OCR expired 2nd pass** — before review, re-OCR only rows with Godnost before today

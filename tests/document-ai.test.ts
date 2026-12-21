@@ -690,6 +690,36 @@ describe("resolveDocumentExpiry", () => {
     );
   });
 
+  it("keeps ISO printed Godnost when the lot also shows a production date", () => {
+    // Honey invoice: Godnost 2027-06-08, lot L/2 08.12.26.
+    assert.equal(
+      resolveDocumentExpiry(null, "2027-06-08", "L/2 08.12.26"),
+      "2027-06-08",
+    );
+    assert.equal(
+      resolveDocumentExpiry(null, "2027-05-19", "L/1 19.11.26"),
+      "2027-05-19",
+    );
+    assert.equal(
+      resolveDocumentExpiry(null, "2027-06-01", "L/2 01.12.26"),
+      "2027-06-01",
+    );
+    assert.equal(
+      resolveDocumentExpiry(null, "08.12.26/2027-06-08", "L/2 08.12.26"),
+      "2027-06-08",
+    );
+    // ISO printed that only copies the lot day still yields to the date beside the lot.
+    assert.equal(
+      resolveDocumentExpiry(null, "2026-03-26", "L260326/26.03.2028"),
+      "2028-03-26",
+    );
+    // Day/month swap guard still prefers expiryDate over a lone ISO printed cell.
+    assert.equal(
+      resolveDocumentExpiry("2027-12-01", "2027-01-12"),
+      "2027-12-01",
+    );
+  });
+
   it("keeps printed Godnost when the lot encodes the same calendar day", () => {
     // Rostar milk: Годно до 13.11.2027 г. and lot L13112027-L1.
     assert.equal(

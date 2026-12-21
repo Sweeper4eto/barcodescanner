@@ -1407,10 +1407,14 @@ export function isGodnostBeforeLotProduction(
  * Lot-derived dates are last resort only (never preferred over a real date).
  *
  * NORMAL PATH (lot never wins here):
- * 1. Visible Godnost in expiryPrinted (DD.MM.YYYY, month.year, …)
+ * 1. Visible Godnost in expiryPrinted (DD.MM.YYYY, month.year, ISO, …)
  * 2. Visible calendar date standing beside the lot (slash, space, month.year)
  * 3. Model ISO expiryDate
  * 4. Compact Godnost / "Използвай до|преди" digits on the printed cell
+ *
+ * A pure ISO printed cell still yields to expiryDate later (day/month swap).
+ * It does count as Godnost here, so a different date found only in the lot
+ * cannot replace it.
  *
  * Values that merely restate compact digits from the lot (L260326 → 26.03.2026)
  * are lot echoes, not Godnost. Ignored while another real date exists.
@@ -1443,12 +1447,27 @@ export function resolveDocumentExpiry(
     Boolean(ymd && lotDigitEcho && ymd === lotDigitEcho);
 
   // --- Real dates only (never lot-digit echoes) ---
-  // ISO-only printed cells stay on the expiryDate swap-guard path.
+  // ISO-only printed cells stay on the expiryDate swap-guard path, but they
+  // are still a printed Godnost. A lot date must not replace them.
   const fromPrinted = parsePrintedExpiry(expiryPrinted);
+  const printedRaw = expiryPrinted?.trim() ?? "";
+  const fromPrintedIso = /^\d{4}-\d{2}-\d{2}$/.test(printedRaw)
+    ? acceptResolvedExpiry(parseDocumentExpiry(printedRaw))
+    : null;
+  const lotAdjacent = extractLotAdjacentExpiryYmds(lot);
+  const printedClear =
+    fromPrinted && !isLotEcho(fromPrinted) ? fromPrinted : null;
+  // ISO that only repeats the lot day is not Godnost; the date beside the lot can win.
+  const printedIsoClear =
+    fromPrintedIso &&
+    !isLotEcho(fromPrintedIso) &&
+    !lotAdjacent.includes(fromPrintedIso)
+      ? fromPrintedIso
+      : null;
   const visible = pickLatestExpiryYmd([
-    isLotEcho(fromPrinted) ? null : fromPrinted,
-    // Calendar date beside the lot is real Godnost (not the batch digits).
-    ...extractLotAdjacentExpiryYmds(lot),
+    printedClear,
+    // Calendar date beside the lot is real Godnost only when printed Godnost is missing.
+    ...(printedClear || printedIsoClear ? [] : lotAdjacent),
   ]);
   const acceptedVisible = acceptResolvedExpiry(visible);
   if (acceptedVisible) return acceptedVisible;
