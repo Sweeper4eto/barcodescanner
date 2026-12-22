@@ -118,6 +118,33 @@ export async function createStoreViaApi(
   return data.store as { id: string; name: string };
 }
 
+async function issueRegistrationCode(
+  request: APIRequestContext,
+): Promise<string> {
+  const login = await request.post("/api/auth/login", {
+    data: { username: "admin", password: "admin123" },
+  });
+  if (!login.ok()) {
+    throw new Error(
+      `Admin login for registration code failed: ${await login.text()}`,
+    );
+  }
+  const response = await request.post("/api/admin/registration-codes", {
+    data: {},
+  });
+  if (!response.ok()) {
+    throw new Error(
+      `Registration code create failed: ${await response.text()}`,
+    );
+  }
+  const data = (await response.json()) as { code?: { code?: string } };
+  const code = data.code?.code?.trim() ?? "";
+  if (!code) {
+    throw new Error("Registration code create returned no code");
+  }
+  return code;
+}
+
 export async function registerUserViaApi(
   request: APIRequestContext,
   username: string,
@@ -127,11 +154,13 @@ export async function registerUserViaApi(
 ) {
   let lastError = "";
   for (let attempt = 1; attempt <= 3; attempt++) {
+    const registrationCode = await issueRegistrationCode(request);
     const response = await request.post("/api/auth/register", {
       data: {
         username,
         password,
         accountType,
+        registrationCode,
         ...(organizationName ? { organizationName } : {}),
       },
     });

@@ -384,7 +384,7 @@ export function ExpiryEntryDetailSheet({
       aria-label={displayName}
     >
       <div className="shrink-0 px-4 pt-1">
-        <MobilePageHeader className="mb-2" />
+        <MobilePageHeader className="mb-2" onBack={onClose} />
       </div>
 
       <div

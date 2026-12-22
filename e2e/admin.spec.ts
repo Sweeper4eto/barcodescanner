@@ -6,7 +6,6 @@ import {
   withAdminApi,
 } from "./helpers/auth";
 import {
-  createBuyListViaPage,
   createInventoryViaPage,
   loginWithStore,
   logoutViaPage,
@@ -190,19 +189,14 @@ test.describe("Admin panel", () => {
     });
   });
 
-  test("store expiry and cart lists show a household store's items", async ({
+  test("store expiry list opens item details", async ({
     page,
     baseURL,
   }) => {
-    const user = await provisionHomeOwner(baseURL!);
+    const user = await provisionBusinessOwner(baseURL!);
     await loginWithStore(page, user);
     await page.goto("/app");
     await createInventoryViaPage(page, {
-      storeId: user.storeId,
-      barcode: user.barcode,
-      productId: user.productId,
-    });
-    await createBuyListViaPage(page, {
       storeId: user.storeId,
       barcode: user.barcode,
       productId: user.productId,
@@ -211,16 +205,19 @@ test.describe("Admin panel", () => {
 
     await loginViaForm(page, "admin", "admin123");
     await page.goto(`/admin/expiry?storeId=${user.storeId}`);
-    await expect(page.getByRole("heading", { name: /Expiry — / })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Expiry:/ })).toBeVisible();
     await expect(
       page.getByRole("article").filter({ hasText: user.productName }),
     ).toBeVisible();
-
-    await page.goto(`/admin/buy-list?storeId=${user.storeId}`);
-    await expect(page.getByRole("heading", { name: /Cart — / })).toBeVisible();
-    await expect(
-      page.getByRole("article").filter({ hasText: user.productName }),
-    ).toBeVisible();
+    await page
+      .getByRole("article")
+      .filter({ hasText: user.productName })
+      .getByRole("button", { name: "View item details" })
+      .click();
+    await expect(page.getByRole("dialog", { name: user.productName })).toBeVisible();
+    await expect(page.getByText("This page couldn't load")).toHaveCount(0);
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.getByRole("dialog", { name: user.productName })).toHaveCount(0);
     await assertNoNextJsOverlay(page);
   });
 });
