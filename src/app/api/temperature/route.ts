@@ -19,6 +19,7 @@ import {
 } from "@/lib/temperature";
 import { db } from "@/lib/db";
 import { userCanAccessRetailStore } from "@/lib/store-access";
+import { storeModuleDisabledResponse } from "@/lib/store-module-access";
 import { apiT } from "@/i18n";
 
 const createSchema = z.object({
@@ -67,6 +68,13 @@ export async function GET(request: Request) {
       { status: 403 },
     );
   }
+
+  const moduleOff = await storeModuleDisabledResponse(
+    request,
+    storeId,
+    "temperature",
+  );
+  if (moduleOff) return moduleOff;
 
   await purgeTemperatureRetention(db).catch(() => undefined);
 
@@ -155,6 +163,13 @@ export async function POST(request: Request) {
       { status: 403 },
     );
   }
+
+  const moduleOff = await storeModuleDisabledResponse(
+    request,
+    parsed.data.storeId,
+    "temperature",
+  );
+  if (moduleOff) return moduleOff;
 
   const range = normalizeTemperatureRange(parsed.data);
   if ("error" in range) {

@@ -22,6 +22,7 @@ import {
 } from "@/lib/checklist";
 import { db } from "@/lib/db";
 import { userCanAccessRetailStore } from "@/lib/store-access";
+import { storeModuleDisabledResponse } from "@/lib/store-module-access";
 import { apiT } from "@/i18n";
 
 const bodySchema = z.object({
@@ -73,6 +74,13 @@ export async function POST(
       { status: 403 },
     );
   }
+
+  const moduleOff = await storeModuleDisabledResponse(
+    request,
+    task.storeId,
+    "checklists",
+  );
+  if (moduleOff) return moduleOff;
 
   const isOwner = Boolean(await requireRetailOwner(session.userId));
   if (!canViewChecklistTask(task, session.userId, isOwner)) {

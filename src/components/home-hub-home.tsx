@@ -10,6 +10,7 @@ import { BillingReminderDialog } from "@/components/billing-reminder-dialog";
 import { WhatsNewDialog } from "@/components/whats-new-dialog";
 import { useT } from "@/components/i18n-provider";
 import { useAppSession } from "@/components/app-session-provider";
+import { useAppStoreId } from "@/components/store-selection-provider";
 import { logoutSession } from "@/lib/client-session";
 import { CHECKLISTS_FEATURE_ENABLED } from "@/lib/checklist";
 import { TEMPERATURE_FEATURE_ENABLED } from "@/lib/temperature";
@@ -48,8 +49,8 @@ export function HomeHubHome() {
   const router = useRouter();
   const { t } = useT();
   const { refresh: refreshSession, homeUser } = useAppSession();
+  const { storeId, ready: storeReady } = useAppStoreId();
   const [stores, setStores] = useState<Store[]>([]);
-  const [storeId, setStoreId] = useState("");
   const [username, setUsername] = useState("");
   const [isOwner, setIsOwner] = useState(false);
   const [isAccountOwner, setIsAccountOwner] = useState(false);
@@ -122,10 +123,8 @@ export function HomeHubHome() {
       const nextId = valid?.id ?? list[0]?.id ?? "";
       if (nextId) {
         setStoredStoreId(nextId, nextUsername);
-        setStoreId(nextId);
       } else {
         clearStoredStoreId(nextUsername);
-        setStoreId("");
       }
       setBootstrapped(true);
 
@@ -167,7 +166,7 @@ export function HomeHubHome() {
   const [greetingBefore, greetingAfter = ""] = greetingTemplate.split("\u0000");
 
   useEffect(() => {
-    if (!storeId) {
+    if (!storeReady || !storeId) {
       setModules(null);
       return;
     }
@@ -199,7 +198,7 @@ export function HomeHubHome() {
     return () => {
       cancelled = true;
     };
-  }, [storeId]);
+  }, [storeId, storeReady]);
 
   const availability = useMemo<HomeLauncherAvailability>(() => {
     const retail = homeUser === false && stores.length > 0;

@@ -1,5 +1,5 @@
 ---
-description: Mobile app UI consistency — buttons, insets, typography
+description: Mobile app UI consistency: buttons, insets, typography
 alwaysApply: true
 ---
 
@@ -9,14 +9,14 @@ Reuse tokens from `src/lib/app-ui.ts`. Do **not** invent new button heights, fon
 
 ## Buttons (app / retail flows)
 
-- **Always outline** — `border-primary` + `text-primary`, or `border-card-border` + `text-foreground`. Never `bg-primary` / solid green fill on buttons.
-- **Standard size:** `px-3 py-2.5 text-sm font-semibold rounded-xl` — use `appButtonPrimary`, `appButtonNeutral`, `appButtonDanger`, or `*Full` / `appButtonRow*` variants.
+- **Always outline**: `border-primary` + `text-primary`, or `border-card-border` + `text-foreground`. Never `bg-primary` / solid green fill on buttons.
+- **Standard size:** `px-3 py-2.5 text-sm font-semibold rounded-xl`. Use `appButtonPrimary`, `appButtonNeutral`, `appButtonDanger`, or `*Full` / `appButtonRow*` variants.
 - **Auth / forms:** prefer `PrimaryButton` / `SecondaryButton` from `@/components/auth-forms` (they map to the same tokens).
 - **Footer pairs:** `appFooterButtonGrid` (`grid grid-cols-2 gap-2`), primary action left or first per existing screen.
 
 ## Page width & list layout
 
-- **Shell:** `appPageShell` / `appContentMaxW` — phone `max-w-lg`, tablet `md:max-w-2xl`, large tablet `lg:max-w-3xl` (centered). Prefer these tokens over bare `max-w-lg` on app pages and bottom nav.
+- **Shell:** `appPageShell` / `appContentMaxW`: phone `max-w-lg`, tablet `md:max-w-2xl`, large tablet `lg:max-w-3xl` (centered). Prefer these tokens over bare `max-w-lg` on app pages and bottom nav.
 - **Card lists** (expiry, document review): `appListInset` (`px-1.5`) for cards **and** aligned chrome (title, search, sticky footers on that screen).
 - **Search field (lists):** `appSearchInput` (`h-9 rounded-lg`).
 
@@ -30,6 +30,7 @@ Reuse tokens from `src/lib/app-ui.ts`. Do **not** invent new button heights, fon
 ## Dialogs
 
 - Remove confirms: `RemoveConfirmDialog` + same button tokens (`py-2.5`, not `py-3`).
+- Settings **Details**: extra settings go above. Location selection (`All` + stores) always stays at the bottom, just above Done.
 
 ## When touching UI
 

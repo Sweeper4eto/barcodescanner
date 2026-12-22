@@ -22,6 +22,7 @@ import {
 } from "@/lib/temperature";
 import { db } from "@/lib/db";
 import { userCanAccessRetailStore } from "@/lib/store-access";
+import { storeModuleDisabledResponse } from "@/lib/store-module-access";
 import { apiT } from "@/i18n";
 
 const commentImagePathSchema = z
@@ -110,6 +111,13 @@ export async function PATCH(
       { status },
     );
   }
+
+  const moduleOff = await storeModuleDisabledResponse(
+    request,
+    loaded.point.storeId,
+    "temperature",
+  );
+  if (moduleOff) return moduleOff;
 
   const json = await request.json().catch(() => null);
   const url = new URL(request.url);
@@ -287,6 +295,13 @@ export async function DELETE(
       { status },
     );
   }
+
+  const moduleOff = await storeModuleDisabledResponse(
+    request,
+    loaded.point.storeId,
+    "temperature",
+  );
+  if (moduleOff) return moduleOff;
 
   await db.temperaturePoint.update({
     where: { id },

@@ -66,6 +66,11 @@ test("settings modules GET/PATCH per store for owner", async () => {
   assert.equal(get.data.checklists, true);
   assert.equal(get.data.temperature, true);
   assert.equal(get.data.analytics, true);
+  assert.equal(get.data.checklistsAccount, true);
+  assert.equal(get.data.temperatureAccount, true);
+  assert.equal(get.data.analyticsAccount, true);
+  assert.equal(get.data.moduleStores.length, 1);
+  assert.equal(get.data.moduleStores[0].checklists, true);
   assert.equal(get.data.incoming, false);
   assert.equal(get.data.scheduleAccess, "private");
   assert.equal(get.data.scheduleSeeAllStores, false);
@@ -154,6 +159,244 @@ test("settings modules GET/PATCH per store for owner", async () => {
     where: { event: "schedule_settings_updated" },
   });
   assert.equal(afterChecklists, 2);
+});
+
+test("owner can turn a module off for one location and back on", async () => {
+  const client = await seedClientWithStore(db);
+  const storeA = client.stores[0]!;
+  const storeB = await db.store.create({
+    data: { clientId: client.id, name: "Store B", monthlyFee: 20 },
+  });
+  const owner = await seedUserWithAccess(db, client.id, storeA.id, "mod_owner2");
+  await db.userStore.create({
+    data: { userId: owner.id, storeId: storeB.id },
+  });
+  await db.user.update({
+    where: { id: owner.id },
+    data: { clientRole: "OWNER" },
+  });
+  const login = await loginUser("mod_owner2", "password123");
+  assert.ok(login.ok);
+  await setMockSession(login.token);
+
+  const get = await jsonRequest(modulesGet, {
+    url: `http://localhost/api/settings/modules?storeId=${storeA.id}`,
+  });
+  assert.equal(get.response.status, 200);
+  assert.equal(get.data.moduleStores.length, 2);
+  assert.ok(get.data.moduleStores.every((row: { checklists: boolean }) => row.checklists));
+
+  const offB = await jsonRequest(modulesPatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: storeA.id,
+      moduleStoreId: storeB.id,
+      checklists: false,
+      temperature: false,
+      analytics: false,
+    }),
+  });
+  assert.equal(offB.response.status, 200);
+  assert.equal(offB.data.checklists, true);
+  assert.equal(offB.data.checklistsAccount, true);
+  const storeBRow = offB.data.moduleStores.find(
+    (row: { id: string }) => row.id === storeB.id,
+  );
+  assert.equal(storeBRow.checklists, false);
+  assert.equal(storeBRow.temperature, false);
+  assert.equal(storeBRow.analytics, false);
+
+  const getB = await jsonRequest(modulesGet, {
+    url: `http://localhost/api/settings/modules?storeId=${storeB.id}`,
+  });
+  assert.equal(getB.data.checklists, false);
+  assert.equal(getB.data.temperature, false);
+  assert.equal(getB.data.analytics, false);
+
+  const { GET: checklistsGet } = await import("../src/app/api/checklists/route");
+  const blocked = await jsonRequest(checklistsGet, {
+    url: `http://localhost/api/checklists?storeId=${storeB.id}`,
+  });
+  assert.equal(blocked.response.status, 404);
+
+  const allowed = await jsonRequest(checklistsGet, {
+    url: `http://localhost/api/checklists?storeId=${storeA.id}`,
+  });
+  assert.equal(allowed.response.status, 200);
+
+  const onB = await jsonRequest(modulesPatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: storeA.id,
+      moduleStoreId: storeB.id,
+      checklists: true,
+    }),
+  });
+  assert.equal(onB.response.status, 200);
+  const getBOn = await jsonRequest(modulesGet, {
+    url: `http://localhost/api/settings/modules?storeId=${storeB.id}`,
+  });
+  assert.equal(getBOn.data.checklists, true);
+
+  const accountOff = await jsonRequest(modulesPatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: storeA.id,
+      checklistsAccount: false,
+    }),
+  });
+  assert.equal(accountOff.response.status, 200);
+  assert.equal(accountOff.data.checklistsAccount, false);
+  assert.equal(accountOff.data.checklists, false);
+  const stillOnA = await db.store.findUnique({
+    where: { id: storeA.id },
+    select: { moduleChecklists: true },
+  });
+  assert.equal(stillOnA?.moduleChecklists, true);
+
+  const accountOn = await jsonRequest(modulesPatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: storeA.id,
+      checklistsAccount: true,
+    }),
+  });
+  assert.equal(accountOn.response.status, 200);
+  assert.equal(accountOn.data.checklistsAccount, true);
+  assert.equal(accountOn.data.checklists, true);
+});
+
+test("owner All toggle turns every location off and back on", async () => {
+  const client = await seedClientWithStore(db);
+  const storeA = client.stores[0]!;
+  const storeB = await db.store.create({
+    data: { clientId: client.id, name: "Store B", monthlyFee: 20 },
+  });
+  const owner = await seedUserWithAccess(db, client.id, storeA.id, "mod_owner3");
+  await db.userStore.create({
+    data: { userId: owner.id, storeId: storeB.id },
+  });
+  await db.user.update({
+    where: { id: owner.id },
+    data: { clientRole: "OWNER" },
+  });
+  const login = await loginUser("mod_owner3", "password123");
+  assert.ok(login.ok);
+  await setMockSession(login.token);
+
+  const allOff = await jsonRequest(modulesPatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ storeId: storeA.id, checklistsAll: false }),
+  });
+  assert.equal(allOff.response.status, 200);
+  assert.equal(allOff.data.checklistsAccount, true);
+  assert.ok(
+    allOff.data.moduleStores.every(
+      (row: { checklists: boolean }) => row.checklists === false,
+    ),
+  );
+
+  const oneOn = await jsonRequest(modulesPatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: storeA.id,
+      moduleStoreId: storeA.id,
+      checklists: true,
+    }),
+  });
+  assert.equal(oneOn.response.status, 200);
+  const storeARow = oneOn.data.moduleStores.find(
+    (row: { id: string }) => row.id === storeA.id,
+  );
+  const storeBRow = oneOn.data.moduleStores.find(
+    (row: { id: string }) => row.id === storeB.id,
+  );
+  assert.equal(storeARow.checklists, true);
+  assert.equal(storeBRow.checklists, false);
+
+  const lastOn = await jsonRequest(modulesPatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: storeA.id,
+      moduleStoreId: storeB.id,
+      checklists: true,
+    }),
+  });
+  assert.equal(lastOn.response.status, 200);
+  assert.ok(
+    lastOn.data.moduleStores.every(
+      (row: { checklists: boolean }) => row.checklists === true,
+    ),
+  );
+
+  const allOffAgain = await jsonRequest(modulesPatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ storeId: storeA.id, checklistsAll: false }),
+  });
+  assert.equal(allOffAgain.response.status, 200);
+  assert.ok(
+    allOffAgain.data.moduleStores.every(
+      (row: { checklists: boolean }) => row.checklists === false,
+    ),
+  );
+
+  const allOn = await jsonRequest(modulesPatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ storeId: storeA.id, checklistsAll: true }),
+  });
+  assert.equal(allOn.response.status, 200);
+  assert.ok(
+    allOn.data.moduleStores.every(
+      (row: { checklists: boolean }) => row.checklists === true,
+    ),
+  );
+});
+
+test("store manager cannot change account module masters", async () => {
+  const client = await seedClientWithStore(db);
+  const store = client.stores[0]!;
+  const manager = await seedUserWithAccess(
+    db,
+    client.id,
+    store.id,
+    "mod_manager",
+  );
+  await db.user.update({
+    where: { id: manager.id },
+    data: { clientRole: "STORE_MANAGER" },
+  });
+  const login = await loginUser("mod_manager", "password123");
+  assert.ok(login.ok);
+  await setMockSession(login.token);
+
+  const patch = await jsonRequest(modulesPatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ storeId: store.id, checklistsAccount: false }),
+  });
+  assert.equal(patch.response.status, 403);
+
+  const location = await jsonRequest(modulesPatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      moduleStoreId: store.id,
+      checklists: false,
+    }),
+  });
+  assert.equal(location.response.status, 200);
+  assert.equal(location.data.checklists, false);
+  assert.equal(location.data.checklistsAccount, true);
 });
 
 test("settings modules PATCH forbidden for staff", async () => {

@@ -24,6 +24,7 @@ import {
 } from "@/lib/checklist";
 import { db } from "@/lib/db";
 import { userCanAccessRetailStore } from "@/lib/store-access";
+import { storeModuleDisabledResponse } from "@/lib/store-module-access";
 import { apiT } from "@/i18n";
 
 const commentImagePathSchema = z
@@ -146,6 +147,13 @@ export async function PATCH(
       { status },
     );
   }
+
+  const moduleOff = await storeModuleDisabledResponse(
+    request,
+    loaded.task.storeId,
+    "checklists",
+  );
+  if (moduleOff) return moduleOff;
 
   const json = await request.json().catch(() => null);
 
@@ -358,6 +366,13 @@ export async function DELETE(
       { status: 403 },
     );
   }
+
+  const moduleOff = await storeModuleDisabledResponse(
+    request,
+    loaded.task.storeId,
+    "checklists",
+  );
+  if (moduleOff) return moduleOff;
 
   await db.checklistTask.update({
     where: { id },

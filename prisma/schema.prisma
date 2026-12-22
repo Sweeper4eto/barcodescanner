@@ -105,6 +105,12 @@ model Client {
   scheduleOpenMin    Int       @default(420)
   /** Default schedule close (minutes from midnight). Stores may override. */
   scheduleCloseMin   Int       @default(1320)
+  /** Account master for Tasks. Per-location Store.moduleChecklists still applies. */
+  moduleChecklists   Boolean   @default(true)
+  /** Account master for temperature logs. Per-location Store.moduleTemperature still applies. */
+  moduleTemperature  Boolean   @default(true)
+  /** Account master for Statistics. Per-location Store.moduleAnalytics still applies. */
+  moduleAnalytics    Boolean   @default(true)
   /** When false (default), this client is not required to pay. */
   paymentsRequired   Boolean   @default(false)
   /**
@@ -159,11 +165,11 @@ model Store {
    * disabled | private (owner/manager) | public (everyone, home entry).
    */
   scheduleAccess String           @default("private")
-  /** When false, checklists hub/API are off for this location. */
+  /** When false, Tasks are off for this location even if the account master is on. */
   moduleChecklists Boolean        @default(true)
-  /** When false, temperature hub/API are off for this location. */
+  /** When false, temperature logs are off for this location even if the account master is on. */
   moduleTemperature Boolean       @default(true)
-  /** When false, statistics hub/API are off for this location. */
+  /** When false, Statistics are off for this location even if the account master is on. */
   moduleAnalytics Boolean         @default(true)
   /**
    * Optional schedule open override (minutes from midnight).

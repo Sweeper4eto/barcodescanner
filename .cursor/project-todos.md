@@ -25,6 +25,9 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 - [x] **OCR same SKU own expiry** — second pass keeps each same-SKU line on its own date
 - [x] **OCR full-document recheck** — expired scan rechecks the whole page; pass 3 only if pass 1 and 2 differ
 - [ ] **PWA sharper stills** — keep one install; use ImageCapture.takePhoto in Safari/PWA, gallery upload as backup
+- [x] **Settings module locations** — account master on, Details picks locations, all on by default
+- [x] **Settings Details All** — All marks every location; unchecking one turns All off, and the reverse
+- [x] **Settings Details stores last** — extra Details settings stay above; location selection stays at the bottom
 - [x] **OCR ISO Godnost vs lot date** — printed ISO Godnost kept when lot also shows a production date (honey 08.12.26 / 2027-06-08)
 - [x] **Admin expiry edit** — open/edit/remove inventory per account location from Admin → Clients → Expiry list
 - [x] **OCR Godnost year vs lot** — never rewrite Godnost from lot digits; lot only as last-resort date when Godnost missing (no alert vs lot)

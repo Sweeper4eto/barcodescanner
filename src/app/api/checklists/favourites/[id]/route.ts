@@ -6,6 +6,7 @@ import {
 } from "@/lib/checklist-access";
 import { db } from "@/lib/db";
 import { userCanAccessRetailStore } from "@/lib/store-access";
+import { storeModuleDisabledResponse } from "@/lib/store-module-access";
 import { apiT } from "@/i18n";
 
 export async function DELETE(
@@ -52,6 +53,13 @@ export async function DELETE(
       { status: 403 },
     );
   }
+
+  const moduleOff = await storeModuleDisabledResponse(
+    request,
+    favourite.storeId,
+    "checklists",
+  );
+  if (moduleOff) return moduleOff;
 
   await db.checklistFavourite.delete({ where: { id } });
   return NextResponse.json({ ok: true });

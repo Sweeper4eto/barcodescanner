@@ -39,6 +39,11 @@ import {
   scheduleCustomHoursAvailable,
   scheduleCustomHoursConfigured,
 } from "@/lib/schedule-custom-hours-ui";
+import {
+  areAllModuleStoresOn,
+  type ModuleStoreRow,
+  type StoreModuleKey,
+} from "@/lib/store-modules";
 
 type HoursStoreRow = {
   id: string;
@@ -58,6 +63,10 @@ type ModulesState = {
   checklists: boolean;
   temperature: boolean;
   analytics: boolean;
+  checklistsAccount: boolean;
+  temperatureAccount: boolean;
+  analyticsAccount: boolean;
+  moduleStores: ModuleStoreRow[];
   incoming: boolean;
 };
 
@@ -189,7 +198,11 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [forbidden, setForbidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isAccountOwner, setIsAccountOwner] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [moduleDetails, setModuleDetails] = useState<StoreModuleKey | null>(
+    null,
+  );
   const [draftDefaultOpenMin, setDraftDefaultOpenMin] =
     useState(SCHEDULE_OPEN_MIN);
   const [draftDefaultCloseMin, setDraftDefaultCloseMin] =
@@ -214,6 +227,10 @@ export default function SettingsPage() {
     checklists: true,
     temperature: true,
     analytics: true,
+    checklistsAccount: true,
+    temperatureAccount: true,
+    analyticsAccount: true,
+    moduleStores: [],
     incoming: false,
   });
   const closeDetails = useCallback(() => {
@@ -221,8 +238,16 @@ export default function SettingsPage() {
     setCustomHoursOpen(false);
     setRemoveCustomStoreId(null);
   }, []);
+  const closeModuleDetails = useCallback(() => {
+    setModuleDetails(null);
+  }, []);
   useBrowserBackStack([
     { id: "settings-schedule-details", open: detailsOpen, close: closeDetails },
+    {
+      id: "settings-module-details",
+      open: moduleDetails != null,
+      close: closeModuleDetails,
+    },
     {
       id: "settings-schedule-custom-remove",
       open: removeCustomStoreId != null,
@@ -249,6 +274,10 @@ export default function SettingsPage() {
       checklists: Boolean(data.checklists),
       temperature: Boolean(data.temperature),
       analytics: data.analytics !== false,
+      checklistsAccount: data.checklistsAccount !== false,
+      temperatureAccount: data.temperatureAccount !== false,
+      analyticsAccount: data.analyticsAccount !== false,
+      moduleStores: Array.isArray(data.moduleStores) ? data.moduleStores : [],
       incoming: false,
     });
   }, []);
@@ -269,6 +298,7 @@ export default function SettingsPage() {
       const meData = await meRes.json().catch(() => null);
       const role = meData?.user?.clientRole as string | undefined;
       const canEdit = role === "OWNER" || role === "STORE_MANAGER";
+      setIsAccountOwner(role === "OWNER");
       if (!canEdit) {
         setForbidden(true);
         setLoading(false);
@@ -520,6 +550,7 @@ export default function SettingsPage() {
                       className="mt-1.5 text-sm font-semibold text-primary disabled:opacity-50"
                       disabled={saving}
                       onClick={() => {
+                        setModuleDetails(null);
                         setDraftDefaultOpenMin(mods.scheduleDefaultOpenMin);
                         setDraftDefaultCloseMin(mods.scheduleDefaultCloseMin);
                         setCustomHoursOpen(false);
@@ -545,76 +576,74 @@ export default function SettingsPage() {
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-3 border-b border-card-border px-3.5 py-3.5">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <p className="text-sm font-semibold text-foreground">
-                      {t("settings.modAnalytics")}
-                    </p>
-                    <InfoHint
-                      title={t("settings.modAnalyticsInfoTitle")}
-                      body={t("settings.modAnalyticsInfoBody")}
-                    />
+              {/* Account master + Details. Extra settings go above the store list. Stores stay last. */}
+              {(
+                [
+                  {
+                    key: "analytics" as const,
+                    title: t("settings.modAnalytics"),
+                    hint: t("settings.modAnalyticsHint"),
+                    infoTitle: t("settings.modAnalyticsInfoTitle"),
+                    infoBody: t("settings.modAnalyticsInfoBody"),
+                    accountOn: mods.analyticsAccount,
+                    accountField: "analyticsAccount",
+                  },
+                  {
+                    key: "checklists" as const,
+                    title: t("settings.modChecklists"),
+                    hint: t("settings.modChecklistsHint"),
+                    infoTitle: t("settings.modChecklistsInfoTitle"),
+                    infoBody: t("settings.modChecklistsInfoBody"),
+                    accountOn: mods.checklistsAccount,
+                    accountField: "checklistsAccount",
+                  },
+                  {
+                    key: "temperature" as const,
+                    title: t("settings.modTemp"),
+                    hint: t("settings.modTempHint"),
+                    infoTitle: t("settings.modTempInfoTitle"),
+                    infoBody: t("settings.modTempInfoBody"),
+                    accountOn: mods.temperatureAccount,
+                    accountField: "temperatureAccount",
+                  },
+                ] as const
+              ).map((row) => (
+                <div
+                  key={row.key}
+                  className="flex items-center justify-between gap-3 border-b border-card-border px-3.5 py-3.5"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-sm font-semibold text-foreground">
+                        {row.title}
+                      </p>
+                      <InfoHint title={row.infoTitle} body={row.infoBody} />
+                    </div>
+                    <p className="mt-0.5 text-xs text-muted">{row.hint}</p>
+                    {row.accountOn ? (
+                      <button
+                        type="button"
+                        className="mt-1.5 text-sm font-semibold text-primary disabled:opacity-50"
+                        disabled={saving}
+                        onClick={() => {
+                          closeDetails();
+                          setModuleDetails(row.key);
+                        }}
+                      >
+                        {t("settings.scheduleDetails")}
+                      </button>
+                    ) : null}
                   </div>
-                  <p className="mt-0.5 text-xs text-muted">
-                    {t("settings.modAnalyticsHint")}
-                  </p>
+                  <Toggle
+                    on={row.accountOn}
+                    disabled={saving || !isAccountOwner}
+                    ariaLabel={row.title}
+                    onClick={() =>
+                      void patch({ [row.accountField]: !row.accountOn })
+                    }
+                  />
                 </div>
-                <Toggle
-                  on={mods.analytics}
-                  disabled={saving}
-                  ariaLabel={t("settings.modAnalytics")}
-                  onClick={() => void patch({ analytics: !mods.analytics })}
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-3 border-b border-card-border px-3.5 py-3.5">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <p className="text-sm font-semibold text-foreground">
-                      {t("settings.modChecklists")}
-                    </p>
-                    <InfoHint
-                      title={t("settings.modChecklistsInfoTitle")}
-                      body={t("settings.modChecklistsInfoBody")}
-                    />
-                  </div>
-                  <p className="mt-0.5 text-xs text-muted">
-                    {t("settings.modChecklistsHint")}
-                  </p>
-                </div>
-                <Toggle
-                  on={mods.checklists}
-                  disabled={saving}
-                  ariaLabel={t("settings.modChecklists")}
-                  onClick={() => void patch({ checklists: !mods.checklists })}
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-3 border-b border-card-border px-3.5 py-3.5">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <p className="text-sm font-semibold text-foreground">
-                      {t("settings.modTemp")}
-                    </p>
-                    <InfoHint
-                      title={t("settings.modTempInfoTitle")}
-                      body={t("settings.modTempInfoBody")}
-                    />
-                  </div>
-                  <p className="mt-0.5 text-xs text-muted">
-                    {t("settings.modTempHint")}
-                  </p>
-                </div>
-                <Toggle
-                  on={mods.temperature}
-                  disabled={saving}
-                  ariaLabel={t("settings.modTemp")}
-                  onClick={() =>
-                    void patch({ temperature: !mods.temperature })
-                  }
-                />
-              </div>
+              ))}
 
               <div className="flex items-center justify-between gap-3 px-3.5 py-3.5">
                 <div className="min-w-0 opacity-40">
@@ -665,17 +694,17 @@ export default function SettingsPage() {
                   <HubScheduleIcon />
                 </MiniIcon>
               ) : null}
-              {mods.analytics ? (
+              {mods.analyticsAccount ? (
                 <MiniIcon who={t("settings.whoOwners")} ownerOnly>
                   <HubAnalyticsIcon />
                 </MiniIcon>
               ) : null}
-              {mods.checklists ? (
+              {mods.checklistsAccount ? (
                 <MiniIcon who={t("settings.whoAll")}>
                   <HubChecklistsIcon />
                 </MiniIcon>
               ) : null}
-              {mods.temperature ? (
+              {mods.temperatureAccount ? (
                 <MiniIcon who={t("settings.whoAll")}>
                   <HubTemperatureIcon />
                 </MiniIcon>
@@ -935,6 +964,123 @@ export default function SettingsPage() {
                         closeDetails();
                       })();
                     }}
+                  >
+                    {t("settings.scheduleDetailsClose")}
+                  </PrimaryButton>
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {moduleDetails ? (
+            <div
+              className="fixed inset-x-0 z-[70] flex items-end justify-center bg-black/60 px-3 sm:items-center"
+              style={{ top: offsetTop, bottom: keyboardInset }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="module-details-title"
+              onClick={() => {
+                if (!saving) closeModuleDetails();
+              }}
+            >
+              <div
+                className="mb-3 w-full max-w-sm rounded-2xl border border-card-border bg-background px-4 pb-4 pt-5 shadow-[0_20px_50px_rgba(0,0,0,0.5)] sm:mb-0"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <h2
+                  id="module-details-title"
+                  className="text-center text-lg font-semibold text-foreground"
+                >
+                  {moduleDetails === "analytics"
+                    ? t("settings.modAnalytics")
+                    : moduleDetails === "checklists"
+                      ? t("settings.modChecklists")
+                      : t("settings.modTemp")}
+                </h2>
+                {/* Extra module settings belong here, above the store list. */}
+                <div data-settings-details-extra />
+                <div data-settings-details-stores className="mt-4">
+                  <p className="text-center text-sm text-muted">
+                    {t("settings.moduleLocationsHint")}
+                  </p>
+                  <div className="mt-3 max-h-[50vh] space-y-2 overflow-y-auto">
+                    {mods.moduleStores.length === 0 ? (
+                      <p className="text-sm text-muted">
+                        {t("settings.moduleNoLocations")}
+                      </p>
+                    ) : (
+                      <>
+                        <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/45 px-3 py-2.5">
+                          <p className="min-w-0 truncate text-sm font-semibold text-foreground">
+                            {t("settings.moduleLocationsAll")}
+                          </p>
+                          <Toggle
+                            on={areAllModuleStoresOn(
+                              mods.moduleStores,
+                              moduleDetails,
+                            )}
+                            disabled={saving}
+                            ariaLabel={`${t("settings.moduleLocationsAll")} ${
+                              moduleDetails === "analytics"
+                                ? t("settings.modAnalytics")
+                                : moduleDetails === "checklists"
+                                  ? t("settings.modChecklists")
+                                  : t("settings.modTemp")
+                            }`}
+                            onClick={() => {
+                              const allOn = areAllModuleStoresOn(
+                                mods.moduleStores,
+                                moduleDetails,
+                              );
+                              const allField =
+                                moduleDetails === "analytics"
+                                  ? "analyticsAll"
+                                  : moduleDetails === "checklists"
+                                    ? "checklistsAll"
+                                    : "temperatureAll";
+                              void patch({ [allField]: !allOn });
+                            }}
+                          />
+                        </div>
+                        {mods.moduleStores.map((store) => {
+                          const on = store[moduleDetails];
+                          return (
+                            <div
+                              key={store.id}
+                              className="flex items-center justify-between gap-3 rounded-xl border border-card-border px-3 py-2.5"
+                            >
+                              <p className="min-w-0 truncate text-sm font-semibold text-foreground">
+                                {store.name}
+                              </p>
+                              <Toggle
+                                on={on}
+                                disabled={saving}
+                                ariaLabel={`${store.name} ${
+                                  moduleDetails === "analytics"
+                                    ? t("settings.modAnalytics")
+                                    : moduleDetails === "checklists"
+                                      ? t("settings.modChecklists")
+                                      : t("settings.modTemp")
+                                }`}
+                                onClick={() =>
+                                  void patch({
+                                    moduleStoreId: store.id,
+                                    [moduleDetails]: !on,
+                                  })
+                                }
+                              />
+                            </div>
+                          );
+                        })}
+                      </>
+                    )}
+                  </div>
+                </div>
+                <div className="mt-4">
+                  <PrimaryButton
+                    type="button"
+                    disabled={saving}
+                    onClick={closeModuleDetails}
                   >
                     {t("settings.scheduleDetailsClose")}
                   </PrimaryButton>

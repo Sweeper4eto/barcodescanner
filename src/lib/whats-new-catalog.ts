@@ -2090,6 +2090,22 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Скан на документ: отпечатаната годност се пази, когато на реда с партидата има и друга дата.",
     href: "/app/add-document",
   },
+  {
+    key: "2026-12-settings-module-locations",
+    titleEn:
+      "Settings: Checklists, Temperature, and Statistics turn on for every location. Open Details to turn one location off, then on again later.",
+    titleBg:
+      "Настройки: Чеклисти, Температурен дневник и Статистика се пускат за всички обекти. От Детайли изключвате обект и после го пускате отново.",
+    href: "/app/settings",
+  },
+  {
+    key: "2026-12-settings-module-locations-all",
+    titleEn:
+      "Settings Details: All turns every location on or off. Unchecking one location turns All off. Turning the last one back on turns All on again.",
+    titleBg:
+      "Детайли в Настройки: Всички пуска или спира всеки обект. Ако махнете един обект, Всички се изключва. Ако пуснете и последния, Всички се включва отново.",
+    href: "/app/settings",
+  },
 ];
 
 

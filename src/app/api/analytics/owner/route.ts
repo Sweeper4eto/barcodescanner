@@ -6,6 +6,7 @@ import {
 import { isAccountOwner } from "@/lib/client-roles";
 import { db } from "@/lib/db";
 import { buildOwnerAnalyticsReport } from "@/lib/owner-analytics-query";
+import { isStoreModuleEnabled } from "@/lib/store-module-access";
 import { apiT } from "@/i18n";
 
 export async function GET(request: Request) {
@@ -34,11 +35,7 @@ export async function GET(request: Request) {
         { status: 403 },
       );
     }
-    const store = await db.store.findUnique({
-      where: { id: storeId },
-      select: { moduleAnalytics: true },
-    });
-    if (store && store.moduleAnalytics === false) {
+    if (!(await isStoreModuleEnabled(storeId, "analytics"))) {
       return NextResponse.json(
         { error: apiT(request, "errors.entryNotFound") },
         { status: 404 },
@@ -53,11 +50,18 @@ export async function GET(request: Request) {
     }
     // Default to first managed store when no filter is provided.
     storeId = managedStoreIds[0];
-    const store = await db.store.findUnique({
-      where: { id: storeId },
+    if (!(await isStoreModuleEnabled(storeId, "analytics"))) {
+      return NextResponse.json(
+        { error: apiT(request, "errors.entryNotFound") },
+        { status: 404 },
+      );
+    }
+  } else {
+    const client = await db.client.findUnique({
+      where: { id: session.clientId },
       select: { moduleAnalytics: true },
     });
-    if (store && store.moduleAnalytics === false) {
+    if (client?.moduleAnalytics === false) {
       return NextResponse.json(
         { error: apiT(request, "errors.entryNotFound") },
         { status: 404 },

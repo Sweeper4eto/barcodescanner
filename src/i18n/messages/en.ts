@@ -378,7 +378,8 @@ export const en = {
   },
   settings: {
     title: "Settings",
-    scope: "Settings apply only to the selected location",
+    scope:
+      "Modules apply to all locations. Use Details to turn a location off. Schedule access still follows the selected location.",
     managersOnly: "Only owners and store managers can change modules.",
     loadFailed: "Could not load settings.",
     saveFailed: "Could not save settings.",
@@ -390,17 +391,17 @@ export const en = {
     modAnalyticsHint: "Missed checks, waste, markdowns",
     modAnalyticsInfoTitle: "Statistics",
     modAnalyticsInfoBody:
-      "Shows missed checks, waste, markdowns, and related trends. Only owners (and managers where allowed) see Analytics on Home.",
+      "Shows missed checks, waste, markdowns, and related trends. Only owners (and managers where allowed) see Statistics on Home.\nOn: every location is included. Open Details to turn a location off, then on again later.",
     modChecklists: "Checklists",
     modChecklistsHint: "Daily and weekly tasks",
     modChecklistsInfoTitle: "Checklists",
     modChecklistsInfoBody:
-      "Turns on Tasks for this location: daily, weekly, monthly, or one-off checklists with done, comments, and photos.",
+      "Turns on Tasks for the account: daily, weekly, monthly, or one-off checklists with done, comments, and photos.\nOn: every location is included. Open Details to turn a location off, then on again later.",
     modTemp: "Temperature log",
     modTempHint: "°C for fridges and freezers",
     modTempInfoTitle: "Temperature log",
     modTempInfoBody:
-      "Daily °C checks for each fridge, freezer, or display case. Owners/managers add equipment; staff fill today's readings.",
+      "Daily °C checks for each fridge, freezer, or display case. Owners/managers add equipment; staff fill today's readings.\nOn: every location is included. Open Details to turn a location off, then on again later.",
     modIncoming: "Incoming control",
     modIncomingHint: "Not available yet",
     modIncomingInfoTitle: "Incoming control",
@@ -410,6 +411,10 @@ export const en = {
     schedPrivate: "Private",
     schedPublic: "Everyone",
     scheduleDetails: "Details",
+    moduleLocationsHint:
+      "All locations are on. Turn a location off, then on again whenever you need.",
+    moduleLocationsAll: "All",
+    moduleNoLocations: "No locations to choose.",
     scheduleDetailsTitle: "Schedule details",
     scheduleSeeAllStores: "Show all locations",
     scheduleSeeAllInfoTitle: "Show all locations",

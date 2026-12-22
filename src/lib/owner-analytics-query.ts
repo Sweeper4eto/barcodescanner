@@ -118,7 +118,10 @@ async function sumWriteOff(
 ): Promise<number> {
   const rows = await db.inventoryEntry.findMany({
     where: {
-      store: { clientId, ...(storeId ? { id: storeId } : {}) },
+      store: {
+        clientId,
+        ...(storeId ? { id: storeId } : { moduleAnalytics: true }),
+      },
       removedAt: { gte: start, lt: end },
       writeOffQuantity: { gt: 0 },
       deletedAt: null,
@@ -135,7 +138,7 @@ export async function buildOwnerAnalyticsReport(
   const now = options?.now ?? new Date();
   const storeFilter = options?.storeId
     ? { id: options.storeId, clientId }
-    : { clientId };
+    : { clientId, moduleAnalytics: true };
 
   const stores = await db.store.findMany({
     where: storeFilter,

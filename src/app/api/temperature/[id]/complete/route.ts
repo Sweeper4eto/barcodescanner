@@ -17,6 +17,7 @@ import {
 } from "@/lib/temperature";
 import { db } from "@/lib/db";
 import { userCanAccessRetailStore } from "@/lib/store-access";
+import { storeModuleDisabledResponse } from "@/lib/store-module-access";
 import { apiT } from "@/i18n";
 
 const bodySchema = z.object({
@@ -68,6 +69,13 @@ export async function POST(
       { status: 403 },
     );
   }
+
+  const moduleOff = await storeModuleDisabledResponse(
+    request,
+    point.storeId,
+    "temperature",
+  );
+  if (moduleOff) return moduleOff;
 
   const json = await request.json().catch(() => null);
   const parsed = bodySchema.safeParse(json);

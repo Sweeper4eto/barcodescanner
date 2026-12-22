@@ -15,6 +15,7 @@ import {
 } from "@/lib/checklist";
 import { db } from "@/lib/db";
 import { userCanAccessRetailStore } from "@/lib/store-access";
+import { storeModuleDisabledResponse } from "@/lib/store-module-access";
 import { apiT } from "@/i18n";
 
 const createFavouriteSchema = z.object({
@@ -78,6 +79,13 @@ export async function POST(request: Request) {
       { status: 403 },
     );
   }
+
+  const moduleOff = await storeModuleDisabledResponse(
+    request,
+    parsed.data.storeId,
+    "checklists",
+  );
+  if (moduleOff) return moduleOff;
 
   const fields = normalizeChecklistFields(parsed.data);
   if ("error" in fields) {
@@ -153,6 +161,13 @@ export async function PUT(request: Request) {
       { status: 403 },
     );
   }
+
+  const moduleOff = await storeModuleDisabledResponse(
+    request,
+    parsed.data.storeId,
+    "checklists",
+  );
+  if (moduleOff) return moduleOff;
 
   const favourite = await db.checklistFavourite.findFirst({
     where: { id: parsed.data.favouriteId, storeId: parsed.data.storeId },

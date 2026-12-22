@@ -14,6 +14,7 @@ import {
 } from "@/lib/checklist";
 import { db } from "@/lib/db";
 import { userCanAccessRetailStore } from "@/lib/store-access";
+import { isStoreModuleEnabled } from "@/lib/store-module-access";
 import { apiT } from "@/i18n";
 
 export async function GET(request: Request) {
@@ -39,7 +40,7 @@ export async function GET(request: Request) {
   }
 
   const store = await userCanAccessRetailStore(session.userId, storeId);
-  if (!store) {
+  if (!store || !(await isStoreModuleEnabled(storeId, "checklists"))) {
     return NextResponse.json({ dueTodayIncomplete: 0, todayYmd: null });
   }
 

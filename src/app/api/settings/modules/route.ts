@@ -5,7 +5,7 @@ import {
   requireStoreManagerOrOwner,
 } from "@/lib/client-owner";
 import { requireSession } from "@/lib/auth";
-import { isStoreManagerLike } from "@/lib/client-roles";
+import { isAccountOwner, isStoreManagerLike } from "@/lib/client-roles";
 import { db } from "@/lib/db";
 import { apiT } from "@/i18n";
 import { auditFieldChange, auditScheduleSettingsUpdated } from "@/lib/audit-details";
@@ -40,11 +40,41 @@ async function loadStoreModules(storeId: string, clientId: string) {
           scheduleSeeAllStores: true,
           scheduleOpenMin: true,
           scheduleCloseMin: true,
+          moduleChecklists: true,
+          moduleTemperature: true,
+          moduleAnalytics: true,
         },
       },
     },
   });
   return store;
+}
+
+async function loadModuleStores(clientId: string, managedIds: string[]) {
+  const ids = [...new Set(managedIds.map((id) => id.trim()).filter(Boolean))];
+  if (ids.length === 0) return [];
+  const stores = await db.store.findMany({
+    where: {
+      clientId,
+      active: true,
+      id: { in: ids },
+    },
+    select: {
+      id: true,
+      name: true,
+      moduleChecklists: true,
+      moduleTemperature: true,
+      moduleAnalytics: true,
+    },
+    orderBy: { name: "asc" },
+  });
+  return stores.map((store) => ({
+    id: store.id,
+    name: store.name,
+    checklists: store.moduleChecklists !== false,
+    temperature: store.moduleTemperature !== false,
+    analytics: store.moduleAnalytics !== false,
+  }));
 }
 
 async function loadHoursStores(clientId: string, managedIds: string[]) {
@@ -76,8 +106,17 @@ async function loadHoursStores(clientId: string, managedIds: string[]) {
 function modulesPayload(
   store: NonNullable<Awaited<ReturnType<typeof loadStoreModules>>>,
   hoursStores: Awaited<ReturnType<typeof loadHoursStores>>,
+  moduleStores: Awaited<ReturnType<typeof loadModuleStores>>,
 ) {
-  const parsed = parseStoreModuleSettings(store);
+  const parsed = parseStoreModuleSettings({
+    scheduleAccess: store.scheduleAccess,
+    moduleChecklists: store.moduleChecklists,
+    moduleTemperature: store.moduleTemperature,
+    moduleAnalytics: store.moduleAnalytics,
+    accountChecklists: store.client.moduleChecklists,
+    accountTemperature: store.client.moduleTemperature,
+    accountAnalytics: store.client.moduleAnalytics,
+  });
   const scheduleEnabled = store.client.scheduleEnabled ?? true;
   const hours = resolveScheduleHours({
     clientOpenMin: store.client.scheduleOpenMin,
@@ -101,6 +140,10 @@ function modulesPayload(
     checklists: parsed.checklists,
     temperature: parsed.temperature,
     analytics: parsed.analytics,
+    checklistsAccount: store.client.moduleChecklists !== false,
+    temperatureAccount: store.client.moduleTemperature !== false,
+    analyticsAccount: store.client.moduleAnalytics !== false,
+    moduleStores,
     incoming: INCOMING_MODULE_AVAILABLE,
   };
 }
@@ -166,7 +209,8 @@ export async function GET(request: Request) {
   }
 
   const hoursStores = await loadHoursStores(session.clientId, managedIds);
-  return NextResponse.json(modulesPayload(store, hoursStores));
+  const moduleStores = await loadModuleStores(session.clientId, managedIds);
+  return NextResponse.json(modulesPayload(store, hoursStores, moduleStores));
 }
 
 const hoursMinSchema = z.number().int().min(0).max(24 * 60);
@@ -183,6 +227,13 @@ const patchSchema = z.object({
   checklists: z.boolean().optional(),
   temperature: z.boolean().optional(),
   analytics: z.boolean().optional(),
+  checklistsAccount: z.boolean().optional(),
+  temperatureAccount: z.boolean().optional(),
+  analyticsAccount: z.boolean().optional(),
+  checklistsAll: z.boolean().optional(),
+  temperatureAll: z.boolean().optional(),
+  analyticsAll: z.boolean().optional(),
+  moduleStoreId: z.string().min(1).optional(),
 });
 
 /** Owner or store manager may change modules for a managed location. */
@@ -338,42 +389,107 @@ export async function PATCH(request: Request) {
     });
   }
 
-  const updated = await db.store.update({
-    where: { id: parsed.data.storeId },
-    data: {
-      ...(parsed.data.scheduleAccess != null
-        ? { scheduleAccess: parsed.data.scheduleAccess }
-        : {}),
-      ...(parsed.data.checklists != null
-        ? { moduleChecklists: parsed.data.checklists }
-        : {}),
-      ...(parsed.data.temperature != null
-        ? { moduleTemperature: parsed.data.temperature }
-        : {}),
-      ...(parsed.data.analytics != null
-        ? { moduleAnalytics: parsed.data.analytics }
-        : {}),
-    },
-    select: {
-      id: true,
-      name: true,
-      scheduleAccess: true,
-      moduleChecklists: true,
-      moduleTemperature: true,
-      moduleAnalytics: true,
-      scheduleOpenMin: true,
-      scheduleCloseMin: true,
-      client: {
-        select: {
-          scheduleEnabled: true,
-          homeUser: true,
-          scheduleSeeAllStores: true,
-          scheduleOpenMin: true,
-          scheduleCloseMin: true,
-        },
+  const wantsAccountModule =
+    parsed.data.checklistsAccount != null ||
+    parsed.data.temperatureAccount != null ||
+    parsed.data.analyticsAccount != null;
+  if (wantsAccountModule && !isAccountOwner(session.clientRole)) {
+    return NextResponse.json(
+      { error: apiT(request, "errors.forbidden") },
+      { status: 403 },
+    );
+  }
+  if (wantsAccountModule) {
+    await db.client.update({
+      where: { id: session.clientId },
+      data: {
+        ...(parsed.data.checklistsAccount != null
+          ? { moduleChecklists: parsed.data.checklistsAccount }
+          : {}),
+        ...(parsed.data.temperatureAccount != null
+          ? { moduleTemperature: parsed.data.temperatureAccount }
+          : {}),
+        ...(parsed.data.analyticsAccount != null
+          ? { moduleAnalytics: parsed.data.analyticsAccount }
+          : {}),
       },
-    },
-  });
+    });
+  }
+
+  const moduleStoreId = parsed.data.moduleStoreId?.trim() || parsed.data.storeId;
+  const wantsStoreModule =
+    parsed.data.checklists != null ||
+    parsed.data.temperature != null ||
+    parsed.data.analytics != null;
+  if (wantsStoreModule && !managedIds.includes(moduleStoreId)) {
+    return NextResponse.json(
+      { error: apiT(request, "errors.noStoreAccess") },
+      { status: 403 },
+    );
+  }
+
+  if (parsed.data.scheduleAccess != null) {
+    await db.store.update({
+      where: { id: parsed.data.storeId },
+      data: { scheduleAccess: parsed.data.scheduleAccess },
+    });
+  }
+
+  const wantsAllLocations =
+    parsed.data.checklistsAll != null ||
+    parsed.data.temperatureAll != null ||
+    parsed.data.analyticsAll != null;
+  if (wantsAllLocations) {
+    if (managedIds.length === 0) {
+      return NextResponse.json(
+        { error: apiT(request, "errors.noStoreAccess") },
+        { status: 403 },
+      );
+    }
+    await db.store.updateMany({
+      where: {
+        clientId: session.clientId,
+        active: true,
+        id: { in: managedIds },
+      },
+      data: {
+        ...(parsed.data.checklistsAll != null
+          ? { moduleChecklists: parsed.data.checklistsAll }
+          : {}),
+        ...(parsed.data.temperatureAll != null
+          ? { moduleTemperature: parsed.data.temperatureAll }
+          : {}),
+        ...(parsed.data.analyticsAll != null
+          ? { moduleAnalytics: parsed.data.analyticsAll }
+          : {}),
+      },
+    });
+  }
+
+  if (wantsStoreModule) {
+    await db.store.update({
+      where: { id: moduleStoreId },
+      data: {
+        ...(parsed.data.checklists != null
+          ? { moduleChecklists: parsed.data.checklists }
+          : {}),
+        ...(parsed.data.temperature != null
+          ? { moduleTemperature: parsed.data.temperature }
+          : {}),
+        ...(parsed.data.analytics != null
+          ? { moduleAnalytics: parsed.data.analytics }
+          : {}),
+      },
+    });
+  }
+
+  const updated = await loadStoreModules(parsed.data.storeId, session.clientId);
+  if (!updated) {
+    return NextResponse.json(
+      { error: apiT(request, "errors.entryNotFound") },
+      { status: 404 },
+    );
+  }
 
   // Keep account-level field in sync for legacy /api/auth/me readers.
   if (parsed.data.scheduleAccess != null && current.client.scheduleEnabled) {
@@ -433,5 +549,6 @@ export async function PATCH(request: Request) {
   }
 
   const hoursStores = await loadHoursStores(session.clientId, managedIds);
-  return NextResponse.json(modulesPayload(updated, hoursStores));
+  const moduleStores = await loadModuleStores(session.clientId, managedIds);
+  return NextResponse.json(modulesPayload(updated, hoursStores, moduleStores));
 }

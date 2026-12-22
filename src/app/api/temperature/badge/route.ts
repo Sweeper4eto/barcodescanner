@@ -7,6 +7,7 @@ import {
 } from "@/lib/temperature";
 import { db } from "@/lib/db";
 import { userCanAccessRetailStore } from "@/lib/store-access";
+import { isStoreModuleEnabled } from "@/lib/store-module-access";
 import { apiT } from "@/i18n";
 
 export async function GET(request: Request) {
@@ -32,7 +33,7 @@ export async function GET(request: Request) {
   }
 
   const store = await userCanAccessRetailStore(session.userId, storeId);
-  if (!store) {
+  if (!store || !(await isStoreModuleEnabled(storeId, "temperature"))) {
     return NextResponse.json({ dueIncomplete: 0, todayYmd: null });
   }
 
