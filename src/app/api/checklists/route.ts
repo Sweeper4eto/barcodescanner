@@ -10,17 +10,22 @@ import {
   resolveChecklistAssigneeUserId,
 } from "@/lib/checklist-access";
 import {
+  CHECKLIST_KINDS,
   checklistCalendarYmd,
+  checklistCompletionLoadWhere,
   checklistCompletionWindowStartYmd,
   checklistVisibilityWhere,
   isValidCommentImagePathValue,
   normalizeChecklistFields,
+  normalizeChecklistTrainer,
   normalizeCommentImagePathForStorage,
+  parseChecklistKind,
   pickChecklistPeriodCompletion,
   purgeChecklistRetention,
   toChecklistFavouriteDto,
   toChecklistTaskDto,
 } from "@/lib/checklist";
+import { upsertChecklistTemplate } from "@/lib/checklist-template";
 import { db } from "@/lib/db";
 import { userCanAccessRetailStore } from "@/lib/store-access";
 import { storeModuleDisabledResponse } from "@/lib/store-module-access";
@@ -29,6 +34,8 @@ import { apiT } from "@/i18n";
 const createSchema = z.object({
   storeId: z.string().min(1),
   title: z.string().trim().min(1).max(200),
+  kind: z.enum(CHECKLIST_KINDS).optional(),
+  trainer: z.string().trim().max(200).optional().nullable(),
   note: z.string().trim().max(2000).optional().nullable(),
   comment: z.string().trim().max(2000).optional().nullable(),
   commentImagePath: z
@@ -36,7 +43,7 @@ const createSchema = z.object({
     .nullable()
     .optional()
     .refine(isValidCommentImagePathValue, "invalid image path"),
-  recurrence: z.enum(["daily", "weekly", "monthly", "once"]),
+  recurrence: z.enum(["daily", "weekly", "monthly", "once", "anytime"]),
   dueDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -44,7 +51,7 @@ const createSchema = z.object({
     .nullable(),
   weekday: z.number().int().min(0).max(6).optional().nullable(),
   monthDay: z.number().int().min(1).max(31).optional().nullable(),
-  /** Also save this definition into the favourites catalog. */
+  /** Also save this definition as a reusable template. */
   saveAsFavourite: z.boolean().optional(),
   /** Null / "everyone" / omitted = shared. Else a store user id. */
   assigneeUserId: z.string().min(1).nullable().optional(),
@@ -109,7 +116,7 @@ export async function GET(request: Request) {
           select: { id: true, username: true, displayName: true },
         },
         completions: {
-          where: { dueDate: { gte: windowStart, lte: todayYmd } },
+          where: checklistCompletionLoadWhere(windowStart, todayYmd),
           include: {
             completedByUser: {
               select: { id: true, username: true, displayName: true },
@@ -141,6 +148,7 @@ export async function GET(request: Request) {
       todayYmd,
       todayCompletion: periodCompletion
         ? {
+            dueDate: periodCompletion.dueDate,
             completedAt: periodCompletion.completedAt,
             completedByUser: periodCompletion.completedByUser,
           }
@@ -217,6 +225,8 @@ export async function POST(request: Request) {
   }
 
   const title = parsed.data.title.trim();
+  const kind = parseChecklistKind(parsed.data.kind);
+  const trainer = normalizeChecklistTrainer(kind, parsed.data.trainer);
   const note = parsed.data.note?.trim() || null;
   const comment = parsed.data.comment?.trim() || null;
   const commentImagePath = normalizeCommentImagePathForStorage(
@@ -237,6 +247,8 @@ export async function POST(request: Request) {
     data: {
       storeId: parsed.data.storeId,
       title,
+      kind,
+      trainer,
       note,
       comment,
       commentImagePath,
@@ -267,29 +279,20 @@ export async function POST(request: Request) {
 
   let favourite = null;
   if (parsed.data.saveAsFavourite) {
-    favourite = await db.checklistFavourite.upsert({
-      where: {
-        storeId_title: {
-          storeId: parsed.data.storeId,
-          title,
-        },
-      },
-      create: {
-        storeId: parsed.data.storeId,
-        title,
-        note,
-        recurrence: fields.recurrence,
-        dueDate: fields.dueDate,
-        weekday: fields.weekday,
-        monthDay: fields.monthDay,
-      },
-      update: {
-        note,
-        recurrence: fields.recurrence,
-        dueDate: fields.dueDate,
-        weekday: fields.weekday,
-        monthDay: fields.monthDay,
-      },
+    favourite = await upsertChecklistTemplate({
+      storeId: parsed.data.storeId,
+      title,
+      kind,
+      note,
+      trainer,
+      recurrence: fields.recurrence,
+      dueDate: fields.dueDate,
+      weekday: fields.weekday,
+      monthDay: fields.monthDay,
+    });
+  } else {
+    favourite = await db.checklistFavourite.findFirst({
+      where: { storeId: parsed.data.storeId, title },
     });
   }
 
@@ -302,7 +305,10 @@ export async function POST(request: Request) {
         todayYmd,
         todayCompletion: null,
       }),
-      favourite: favourite ? toChecklistFavouriteDto(favourite) : null,
+      favourite:
+        parsed.data.saveAsFavourite && favourite
+          ? toChecklistFavouriteDto(favourite)
+          : null,
     },
     { status: 201 },
   );

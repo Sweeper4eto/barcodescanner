@@ -3,14 +3,10 @@
 import { useT } from "@/components/i18n-provider";
 import { CheckIcon } from "@/components/app-nav-icons";
 import { ChecklistRecurrencePlaceholder } from "@/components/checklist-recurrence-placeholder";
-import type { ChecklistRecurrence, ChecklistTaskDto } from "@/lib/checklist";
+import type { ChecklistTaskDto } from "@/lib/checklist";
+import { checklistTaskAccentClass } from "@/lib/checklist-accent";
 
-export function recurrenceAccentClass(recurrence: ChecklistRecurrence | string): string {
-  if (recurrence === "daily") return "text-primary";
-  if (recurrence === "weekly") return "text-warning-fg";
-  if (recurrence === "monthly") return "text-sky-400";
-  return "text-violet-400";
-}
+export { recurrenceAccentClass } from "@/lib/checklist-accent";
 
 type Props = {
   task: ChecklistTaskDto;
@@ -33,7 +29,7 @@ export function ChecklistCard({
 }: Props) {
   const { t } = useT();
   const checked = task.completedToday;
-  const accent = recurrenceAccentClass(task.recurrence);
+  const accent = checklistTaskAccentClass(task.kind, task.recurrence);
   const note = task.note?.trim() ?? "";
 
   return (
@@ -60,6 +56,7 @@ export function ChecklistCard({
         >
           <ChecklistRecurrencePlaceholder
             recurrence={task.recurrence}
+            kind={task.kind}
             caption={recurrenceBadge}
             toneClassName={accent}
             className="size-12 shrink-0 rounded-lg"
@@ -77,6 +74,20 @@ export function ChecklistCard({
             >
               {task.title}
             </p>
+            <p className="mt-0.5 truncate text-[10px] leading-tight text-muted">
+              {task.kind === "personal_hygiene"
+                ? t("checklists.kindPersonalHygiene")
+                : task.kind === "store_hygiene"
+                  ? t("checklists.kindStoreHygiene")
+                  : task.kind === "training"
+                    ? t("checklists.kindTraining")
+                    : t("checklists.kindGeneral")}
+            </p>
+            {task.kind === "training" && task.trainer?.trim() ? (
+              <p className="mt-0.5 truncate text-[10px] leading-tight text-muted">
+                {t("checklists.trainerLabel", { name: task.trainer.trim() })}
+              </p>
+            ) : null}
             {task.assignee ? (
               <p className="mt-0.5 truncate text-[10px] leading-tight text-muted">
                 {t("checklists.assigneeLabel", {

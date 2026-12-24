@@ -214,6 +214,7 @@ export async function POST(
       todayYmd,
       todayCompletion: periodCompletion
         ? {
+            dueDate: periodCompletion.dueDate,
             completedAt: periodCompletion.completedAt,
             completedByUser: periodCompletion.completedByUser,
           }

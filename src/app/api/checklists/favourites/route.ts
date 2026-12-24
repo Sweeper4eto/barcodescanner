@@ -4,15 +4,18 @@ import { requireSession } from "@/lib/auth";
 import {
   checklistsDisabledResponse,
   requireRetailOwner,
+  resolveChecklistAssigneeUserId,
 } from "@/lib/checklist-access";
 import {
+  CHECKLIST_KINDS,
   checklistCalendarYmd,
-  checklistCompletionWindowStartYmd,
   normalizeChecklistFields,
-  pickChecklistPeriodCompletion,
+  normalizeChecklistTrainer,
+  parseChecklistKind,
   toChecklistFavouriteDto,
   toChecklistTaskDto,
 } from "@/lib/checklist";
+import { upsertChecklistTemplate } from "@/lib/checklist-template";
 import { db } from "@/lib/db";
 import { userCanAccessRetailStore } from "@/lib/store-access";
 import { storeModuleDisabledResponse } from "@/lib/store-module-access";
@@ -21,8 +24,10 @@ import { apiT } from "@/i18n";
 const createFavouriteSchema = z.object({
   storeId: z.string().min(1),
   title: z.string().trim().min(1).max(200),
+  kind: z.enum(CHECKLIST_KINDS).optional(),
+  trainer: z.string().trim().max(200).optional().nullable(),
   note: z.string().trim().max(2000).optional().nullable(),
-  recurrence: z.enum(["daily", "weekly", "monthly", "once"]),
+  recurrence: z.enum(["daily", "weekly", "monthly", "once", "anytime"]),
   dueDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -35,6 +40,8 @@ const createFavouriteSchema = z.object({
 const addFromFavouriteSchema = z.object({
   storeId: z.string().min(1),
   favouriteId: z.string().min(1),
+  /** Null / "everyone" / omitted = shared. Else a store user id. */
+  assigneeUserId: z.string().min(1).nullable().optional(),
 });
 
 /** Owner: save a template into the favourites catalog. */
@@ -96,26 +103,17 @@ export async function POST(request: Request) {
   }
 
   const title = parsed.data.title.trim();
-  const favourite = await db.checklistFavourite.upsert({
-    where: {
-      storeId_title: { storeId: parsed.data.storeId, title },
-    },
-    create: {
-      storeId: parsed.data.storeId,
-      title,
-      note: parsed.data.note?.trim() || null,
-      recurrence: fields.recurrence,
-      dueDate: fields.dueDate,
-      weekday: fields.weekday,
-      monthDay: fields.monthDay,
-    },
-    update: {
-      note: parsed.data.note?.trim() || null,
-      recurrence: fields.recurrence,
-      dueDate: fields.dueDate,
-      weekday: fields.weekday,
-      monthDay: fields.monthDay,
-    },
+  const kind = parseChecklistKind(parsed.data.kind);
+  const favourite = await upsertChecklistTemplate({
+    storeId: parsed.data.storeId,
+    title,
+    kind,
+    note: parsed.data.note?.trim() || null,
+    trainer: normalizeChecklistTrainer(kind, parsed.data.trainer),
+    recurrence: fields.recurrence,
+    dueDate: fields.dueDate,
+    weekday: fields.weekday,
+    monthDay: fields.monthDay,
   });
 
   return NextResponse.json(
@@ -125,8 +123,8 @@ export async function POST(request: Request) {
 }
 
 /**
- * Any store member: pull a favourite into the working checklist list.
- * If an active task with the same title already exists, return it.
+ * Owner: create a new working task from a saved template.
+ * The same template can be reused, including for another assignee.
  */
 export async function PUT(request: Request) {
   const disabled = checklistsDisabledResponse(request);
@@ -139,6 +137,14 @@ export async function PUT(request: Request) {
     return NextResponse.json(
       { error: apiT(request, "errors.unauthorized") },
       { status: 401 },
+    );
+  }
+
+  const owner = await requireRetailOwner(session.userId);
+  if (!owner) {
+    return NextResponse.json(
+      { error: apiT(request, "errors.forbidden") },
+      { status: 403 },
     );
   }
 
@@ -179,61 +185,39 @@ export async function PUT(request: Request) {
     );
   }
 
-  const todayYmd = checklistCalendarYmd();
-  const windowStart = checklistCompletionWindowStartYmd(todayYmd);
-  const existing = await db.checklistTask.findFirst({
-    where: {
-      storeId: parsed.data.storeId,
-      active: true,
-      title: favourite.title,
-    },
-    include: {
-      completions: {
-        where: { dueDate: { gte: windowStart, lte: todayYmd } },
-        include: {
-          completedByUser: {
-            select: { id: true, username: true, displayName: true },
-          },
-        },
-      },
-    },
-  });
-
-  if (existing) {
-    const periodCompletion = pickChecklistPeriodCompletion(
-      existing.completions,
-      existing.recurrence,
-      todayYmd,
+  const assigneeResolved = await resolveChecklistAssigneeUserId(
+    parsed.data.storeId,
+    parsed.data.assigneeUserId,
+  );
+  if (assigneeResolved && typeof assigneeResolved === "object") {
+    return NextResponse.json(
+      { error: apiT(request, "errors.invalidData") },
+      { status: 400 },
     );
-    return NextResponse.json({
-      task: toChecklistTaskDto({
-        ...existing,
-        inFavourites: true,
-        todayYmd,
-        todayCompletion: periodCompletion
-          ? {
-              completedAt: periodCompletion.completedAt,
-              completedByUser: periodCompletion.completedByUser,
-            }
-          : null,
-      }),
-      created: false,
-    });
   }
 
   const row = await db.checklistTask.create({
     data: {
       storeId: favourite.storeId,
       title: favourite.title,
+      kind: favourite.kind,
       note: favourite.note,
+      trainer: favourite.trainer,
       recurrence: favourite.recurrence,
       dueDate: favourite.dueDate,
       weekday: favourite.weekday,
       monthDay: favourite.monthDay,
+      assigneeUserId: assigneeResolved,
       createdByUserId: session.userId,
+    },
+    include: {
+      assigneeUser: {
+        select: { id: true, username: true, displayName: true },
+      },
     },
   });
 
+  const todayYmd = checklistCalendarYmd();
   return NextResponse.json(
     {
       task: toChecklistTaskDto({

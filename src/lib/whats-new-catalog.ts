@@ -2106,6 +2106,46 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Детайли в Настройки: Всички пуска или спира всеки обект. Ако махнете един обект, Всички се изключва. Ако пуснете и последния, Всички се включва отново.",
     href: "/app/settings",
   },
+  {
+    key: "2026-12-task-kinds",
+    titleEn:
+      "Tasks now have a type: General, Personal hygiene, Store hygiene, or Training. Each type has its own icon.",
+    titleBg:
+      "Задачите вече имат тип: Общи, Лична хигиена, Хигиена магазин или Обучения. Всеки тип има своя икона.",
+    href: "/app/checklists",
+  },
+  {
+    key: "2026-12-task-kind-icons",
+    titleEn:
+      "General tasks keep the period icons. Personal hygiene, Store hygiene, and Training now have their own icons and colors.",
+    titleBg:
+      "Общите задачи запазват иконите за периода. Лична хигиена, Хигиена магазин и Обучения вече имат свои икони и цветове.",
+    href: "/app/checklists",
+  },
+  {
+    key: "2026-12-task-templates",
+    titleEn:
+      "Tasks: save a task as a template, then pick that template when you add a task for the next person.",
+    titleBg:
+      "Задачи: запазете задача като шаблон и после го изберете, когато добавяте задача за следващия човек.",
+    href: "/app/checklists",
+  },
+  {
+    key: "2026-12-task-once-trainer",
+    titleEn:
+      "Tasks: Training tasks have a Trainer field for the person or company who trains.",
+    titleBg:
+      "Задачи: при обучения има поле Обучител за името на човека или фирмата, която обучава.",
+    href: "/app/checklists",
+  },
+  {
+    key: "2026-12-task-on-date-anytime",
+    titleEn:
+      "Tasks: On a date is for one specific day. Once is a task you complete a single time, on any day.",
+    titleBg:
+      "Задачи: На дата е за конкретен ден. Еднократно е задача, която се прави само веднъж, без значение кога.",
+    href: "/app/checklists",
+  },
 ];
 
 

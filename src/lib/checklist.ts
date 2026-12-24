@@ -18,9 +18,33 @@ export const CHECKLIST_RECURRENCES = [
   "weekly",
   "monthly",
   "once",
+  "anytime",
 ] as const;
 
 export type ChecklistRecurrence = (typeof CHECKLIST_RECURRENCES)[number];
+
+export const CHECKLIST_KINDS = [
+  "general",
+  "personal_hygiene",
+  "store_hygiene",
+  "training",
+] as const;
+
+export type ChecklistKind = (typeof CHECKLIST_KINDS)[number];
+
+export const CHECKLIST_KIND_DEFAULT: ChecklistKind = "general";
+export const CHECKLIST_TRAINER_MAX = 200;
+
+/** Trainer is kept only for training tasks. Empty text becomes null. */
+export function normalizeChecklistTrainer(
+  kind: ChecklistKind,
+  trainer: string | null | undefined,
+): string | null {
+  if (kind !== "training") return null;
+  const value = trainer?.trim() ?? "";
+  if (!value) return null;
+  return value.slice(0, CHECKLIST_TRAINER_MAX);
+}
 
 export type ChecklistTaskLike = {
   recurrence: string;
@@ -101,7 +125,8 @@ export function addCalendarDaysYmd(ymd: string, deltaDays: number): string {
 
 /**
  * Completion window for a recurrence on calendar day `ymd`.
- * Weekly = that Mon–Sun; monthly = that calendar month; else = the day itself.
+ * Weekly = that Mon–Sun; monthly = that calendar month;
+ * anytime = the whole lifetime; else = the day itself.
  */
 export function checklistPeriodBounds(
   recurrence: string,
@@ -120,7 +145,28 @@ export function checklistPeriodBounds(
       end: checklistMonthEndYmd(ymd),
     };
   }
+  if (recurrence === "anytime") {
+    return { start: "1970-01-01", end: "9999-12-31" };
+  }
   return { start: ymd, end: ymd };
+}
+
+/** Completions needed to know if today's tasks are done. */
+export function checklistCompletionLoadWhere(
+  windowStart: string,
+  todayYmd: string,
+): {
+  OR: Array<
+    | { dueDate: { gte: string; lte: string } }
+    | { dueDate: { lte: string }; task: { recurrence: string } }
+  >;
+} {
+  return {
+    OR: [
+      { dueDate: { gte: windowStart, lte: todayYmd } },
+      { dueDate: { lte: todayYmd }, task: { recurrence: "anytime" } },
+    ],
+  };
 }
 
 /** Earliest day we need when loading period completions for "today". */
@@ -150,6 +196,17 @@ export function isChecklistRecurrence(
     typeof value === "string" &&
     (CHECKLIST_RECURRENCES as readonly string[]).includes(value)
   );
+}
+
+export function isChecklistKind(value: unknown): value is ChecklistKind {
+  return (
+    typeof value === "string" &&
+    (CHECKLIST_KINDS as readonly string[]).includes(value)
+  );
+}
+
+export function parseChecklistKind(value: unknown): ChecklistKind {
+  return isChecklistKind(value) ? value : CHECKLIST_KIND_DEFAULT;
 }
 
 export function addCalendarMonthsYmd(ymd: string, deltaMonths: number): string {
@@ -187,6 +244,7 @@ export function isChecklistTaskDueOn(
   if (recurrence === "daily") return true;
   if (recurrence === "weekly") return true;
   if (recurrence === "monthly") return true;
+  if (recurrence === "anytime") return true;
   if (recurrence === "once") {
     return Boolean(task.dueDate && task.dueDate === ymd);
   }
@@ -207,7 +265,10 @@ export async function purgeChecklistRetention(
   db: {
     checklistCompletion: {
       deleteMany: (args: {
-        where: { dueDate: { lt: string } };
+        where: {
+          dueDate: { lt: string };
+          task?: { recurrence: { not: string } };
+        };
       }) => Promise<{ count: number }>;
     };
     checklistTask: {
@@ -230,7 +291,11 @@ export async function purgeChecklistRetention(
   const cutoff = checklistRetentionCutoffYmd(now, timeZone);
 
   const completions = await db.checklistCompletion.deleteMany({
-    where: { dueDate: { lt: cutoff } },
+    where: {
+      dueDate: { lt: cutoff },
+      // Anytime tasks stay done. Dropping the completion would reopen them.
+      task: { recurrence: { not: "anytime" } },
+    },
   });
 
   const tasks = await db.checklistTask.deleteMany({
@@ -265,6 +330,8 @@ export type ChecklistFavouriteDto = {
   storeId: string;
   title: string;
   note: string | null;
+  kind: ChecklistKind;
+  trainer: string | null;
   recurrence: ChecklistRecurrence;
   dueDate: string | null;
   weekday: number | null;
@@ -343,6 +410,8 @@ export type ChecklistTaskDto = {
   id: string;
   storeId: string;
   title: string;
+  kind: ChecklistKind;
+  trainer: string | null;
   note: string | null;
   comment: string | null;
   /** First photo path (legacy / convenience). Prefer commentImagePaths. */
@@ -366,6 +435,8 @@ export type ChecklistTaskDto = {
   dueToday: boolean;
   completedToday: boolean;
   completedTodayAt: string | null;
+  /** Calendar day the current-period completion was marked, if any. */
+  completedOn: string | null;
   completedTodayBy: {
     id: string;
     username: string;
@@ -409,7 +480,7 @@ export function normalizeChecklistFields(data: {
       monthDay: null,
     };
   }
-  // Weekly / monthly: no fixed weekday or month-day — due any day in the period.
+  // Weekly / monthly / anytime: no fixed date. Anytime stays open until done once.
   return {
     recurrence,
     dueDate: null,
@@ -423,6 +494,8 @@ export function toChecklistFavouriteDto(input: {
   storeId: string;
   title: string;
   note: string | null;
+  kind: string;
+  trainer?: string | null;
   recurrence: string;
   dueDate: string | null;
   weekday: number | null;
@@ -435,6 +508,11 @@ export function toChecklistFavouriteDto(input: {
     storeId: input.storeId,
     title: input.title,
     note: input.note,
+    kind: parseChecklistKind(input.kind),
+    trainer: normalizeChecklistTrainer(
+      parseChecklistKind(input.kind),
+      input.trainer,
+    ),
     recurrence: isChecklistRecurrence(input.recurrence)
       ? input.recurrence
       : "once",
@@ -443,6 +521,32 @@ export function toChecklistFavouriteDto(input: {
     monthDay: input.monthDay,
     createdAt: input.createdAt.toISOString(),
     updatedAt: input.updatedAt.toISOString(),
+  };
+}
+
+/** Fields copied from a saved template into a new or edited task draft. */
+export function checklistFieldsFromTemplate(
+  template: Pick<
+    ChecklistFavouriteDto,
+    | "title"
+    | "note"
+    | "kind"
+    | "trainer"
+    | "recurrence"
+    | "dueDate"
+    | "weekday"
+    | "monthDay"
+  >,
+) {
+  return {
+    title: template.title,
+    note: template.note ?? "",
+    kind: template.kind,
+    trainer: template.trainer ?? "",
+    recurrence: template.recurrence,
+    dueDate: template.dueDate ?? "",
+    weekday: template.weekday ?? 0,
+    monthDay: template.monthDay ?? 1,
   };
 }
 
@@ -475,6 +579,8 @@ export function toChecklistTaskDto(input: {
   id: string;
   storeId: string;
   title: string;
+  kind?: string | null;
+  trainer?: string | null;
   note: string | null;
   comment?: string | null;
   commentImagePath?: string | null;
@@ -494,6 +600,7 @@ export function toChecklistTaskDto(input: {
   updatedAt: Date;
   todayYmd: string;
   todayCompletion?: {
+    dueDate?: string;
     completedAt: Date;
     completedByUser: {
       id: string;
@@ -533,6 +640,11 @@ export function toChecklistTaskDto(input: {
     id: input.id,
     storeId: input.storeId,
     title: input.title,
+    kind: parseChecklistKind(input.kind),
+    trainer: normalizeChecklistTrainer(
+      parseChecklistKind(input.kind),
+      input.trainer,
+    ),
     note: input.note,
     comment: input.comment ?? null,
     commentImagePath: commentImagePaths[0] ?? null,
@@ -550,6 +662,7 @@ export function toChecklistTaskDto(input: {
     dueToday,
     completedToday,
     completedTodayAt: input.todayCompletion?.completedAt.toISOString() ?? null,
+    completedOn: input.todayCompletion?.dueDate ?? null,
     completedTodayBy: input.todayCompletion?.completedByUser
       ? {
           id: input.todayCompletion.completedByUser.id,

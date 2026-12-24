@@ -9,7 +9,8 @@ import { MobilePageHeader } from "@/components/mobile-page-header";
 import { ProductImage } from "@/components/product-image";
 import { CameraIcon, CheckIcon } from "@/components/app-nav-icons";
 import { ChecklistRecurrencePlaceholder } from "@/components/checklist-recurrence-placeholder";
-import { recurrenceAccentClass } from "@/components/checklist-card";
+import { ChecklistKindIcon } from "@/components/checklist-kind-icon";
+import { checklistTaskAccentClass } from "@/lib/checklist-accent";
 import { useT } from "@/components/i18n-provider";
 import { useViewportInsets } from "@/hooks/use-viewport-insets";
 import {
@@ -25,7 +26,11 @@ import {
   CHECKLIST_MAX_COMMENT_IMAGES,
   parseCommentImagePaths,
   serializeCommentImagePaths,
+  CHECKLIST_KINDS,
+  checklistFieldsFromTemplate,
   type ChecklistAssigneeDto,
+  type ChecklistFavouriteDto,
+  type ChecklistKind,
   type ChecklistRecurrence,
   type ChecklistTaskDto,
 } from "@/lib/checklist";
@@ -40,6 +45,8 @@ export type ChecklistDraft = {
   commentImagePaths: string[];
   /** Fresh captures waiting to upload on save. */
   commentImageDataUrls: string[];
+  kind: ChecklistKind;
+  trainer: string;
   recurrence: ChecklistRecurrence;
   dueDate: string;
   weekday: number;
@@ -61,6 +68,8 @@ type Props = {
   initial?: ChecklistTaskDto | null;
   /** Store members for the assignee picker (owners only). */
   assigneeOptions?: ChecklistAssigneeDto[];
+  /** Saved task templates for this location (owners, create only). */
+  templates?: ChecklistFavouriteDto[];
   /** Completing is only allowed for the selected/server "today". */
   canComplete?: boolean;
   onClose: () => void;
@@ -78,6 +87,8 @@ function emptyDraft(): ChecklistDraft {
     comment: "",
     commentImagePaths: [],
     commentImageDataUrls: [],
+    kind: "general",
+    trainer: "",
     recurrence: "daily",
     dueDate: "",
     weekday: 0,
@@ -98,12 +109,24 @@ function fromTask(task: ChecklistTaskDto): ChecklistDraft {
     comment: task.comment ?? "",
     commentImagePaths: paths,
     commentImageDataUrls: [],
+    kind: task.kind,
+    trainer: task.trainer ?? "",
     recurrence: task.recurrence,
     dueDate: task.dueDate ?? "",
     weekday: task.weekday ?? 0,
     monthDay: task.monthDay ?? 1,
-    saveAsFavourite: false,
+    saveAsFavourite: Boolean(task.inFavourites),
     assigneeUserId: task.assigneeUserId ?? CHECKLIST_ASSIGNEE_EVERYONE,
+  };
+}
+
+function applyTemplateToDraft(
+  prev: ChecklistDraft,
+  template: ChecklistFavouriteDto,
+): ChecklistDraft {
+  return {
+    ...prev,
+    ...checklistFieldsFromTemplate(template),
   };
 }
 
@@ -119,6 +142,7 @@ function periodBadge(
   if (recurrence === "monthly") {
     return `${t("checklists.badgeMonthly")} · ${t("checklists.metaMonthly")}`;
   }
+  if (recurrence === "anytime") return t("checklists.recurrenceAnytime");
   if (dueDate) {
     const parts = dueDate.split("-");
     if (parts.length === 3) return `${t("checklists.recurrenceOnce")} · ${parts[2]}.${parts[1]}`;
@@ -132,6 +156,7 @@ export function ChecklistTaskSheet({
   isOwner,
   initial,
   assigneeOptions = [],
+  templates = [],
   canComplete = true,
   onClose,
   onSave,
@@ -146,12 +171,14 @@ export function ChecklistTaskSheet({
   const [draft, setDraft] = useState<ChecklistDraft>(() =>
     initial ? fromTask(initial) : emptyDraft(),
   );
+  const [selectedTemplateId, setSelectedTemplateId] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [addingPhoto, setAddingPhoto] = useState(false);
 
   useEffect(() => {
     setDraft(initial ? fromTask(initial) : emptyDraft());
+    setSelectedTemplateId("");
     setError(null);
     setAddingPhoto(false);
   }, [initial, mode]);
@@ -169,9 +196,27 @@ export function ChecklistTaskSheet({
     { value: "weekly" as const, label: t("checklists.recurrenceWeekly") },
     { value: "monthly" as const, label: t("checklists.recurrenceMonthly") },
     { value: "once" as const, label: t("checklists.recurrenceOnce") },
+    { value: "anytime" as const, label: t("checklists.recurrenceAnytime") },
   ];
+  const kindOptions = CHECKLIST_KINDS.map((kind) => ({
+    value: kind,
+    label: t(
+      kind === "personal_hygiene"
+        ? "checklists.kindPersonalHygiene"
+        : kind === "store_hygiene"
+          ? "checklists.kindStoreHygiene"
+          : kind === "training"
+            ? "checklists.kindTraining"
+            : "checklists.kindGeneral",
+    ),
+    icon: (
+      <span className={checklistTaskAccentClass(kind, draft.recurrence)}>
+        <ChecklistKindIcon kind={kind} recurrence={draft.recurrence} className="size-4" />
+      </span>
+    ),
+  }));
 
-  const accent = recurrenceAccentClass(draft.recurrence);
+  const accent = checklistTaskAccentClass(draft.kind, draft.recurrence);
   const statusPending = !initial?.completedToday;
 
   async function handleSave() {
@@ -188,7 +233,7 @@ export function ChecklistTaskSheet({
     setSaving(true);
     setError(null);
     try {
-      await onSave({ ...draft, title, saveAsFavourite: false });
+      await onSave({ ...draft, title });
     } catch (err) {
       setError(err instanceof Error ? err.message : t("errors.networkError"));
     } finally {
@@ -257,6 +302,7 @@ export function ChecklistTaskSheet({
               <div className={`flex items-center gap-2 ${accent}`}>
                 <ChecklistRecurrencePlaceholder
                   recurrence={draft.recurrence}
+                  kind={draft.kind}
                   toneClassName={accent}
                   caption={
                     draft.recurrence === "daily"
@@ -265,11 +311,13 @@ export function ChecklistTaskSheet({
                         ? t("checklists.badgeWeekly")
                         : draft.recurrence === "monthly"
                           ? t("checklists.badgeMonthly")
-                          : draft.dueDate
-                            ? draft.dueDate.split("-").length === 3
-                              ? `${draft.dueDate.split("-")[2]}.${draft.dueDate.split("-")[1]}`
-                              : draft.dueDate
-                            : t("checklists.recurrenceOnce")
+                          : draft.recurrence === "anytime"
+                            ? t("checklists.badgeAnytime")
+                            : draft.dueDate
+                              ? draft.dueDate.split("-").length === 3
+                                ? `${draft.dueDate.split("-")[2]}.${draft.dueDate.split("-")[1]}`
+                                : draft.dueDate
+                              : t("checklists.recurrenceOnce")
                   }
                   className="size-12 shrink-0 rounded-xl"
                 />
@@ -312,19 +360,47 @@ export function ChecklistTaskSheet({
           )}
 
           {mode === "create" ? (
-            <label className="block">
-              <span className="mb-1 block text-sm font-semibold text-foreground">
-                {t("checklists.title")}
-              </span>
-              <input
-                className={appFormInput}
-                value={draft.title}
-                maxLength={200}
-                onChange={(event) =>
-                  setDraft((prev) => ({ ...prev, title: event.target.value }))
-                }
+            <>
+              <MenuSelect
+                label={t("checklists.template")}
+                value={selectedTemplateId}
+                options={[
+                  { value: "", label: t("checklists.templateNone") },
+                  ...templates.map((template) => ({
+                    value: template.id,
+                    label: template.title,
+                  })),
+                ]}
+                onChange={(value) => {
+                  setSelectedTemplateId(value);
+                  const template = templates.find((row) => row.id === value);
+                  if (!template) return;
+                  setDraft((prev) => applyTemplateToDraft(prev, template));
+                }}
+                sortByLabel
+                pinnedValues={[""]}
+                searchable={templates.length > 6}
+                searchPlaceholder={t("checklists.templateSearch")}
               />
-            </label>
+              <p className="text-xs text-muted">
+                {templates.length === 0
+                  ? t("checklists.templateEmptyHint")
+                  : t("checklists.templateHint")}
+              </p>
+              <label className="block">
+                <span className="mb-1 block text-sm font-semibold text-foreground">
+                  {t("checklists.title")}
+                </span>
+                <input
+                  className={appFormInput}
+                  value={draft.title}
+                  maxLength={200}
+                  onChange={(event) =>
+                    setDraft((prev) => ({ ...prev, title: event.target.value }))
+                  }
+                />
+              </label>
+            </>
           ) : null}
 
           <div className="rounded-2xl border border-card-border px-3 py-3">
@@ -350,6 +426,33 @@ export function ChecklistTaskSheet({
 
           {editable ? (
             <>
+              <MenuSelect
+                label={t("checklists.kind")}
+                value={draft.kind}
+                options={kindOptions}
+                onChange={(value) =>
+                  setDraft((prev) => ({ ...prev, kind: value }))
+                }
+              />
+              {draft.kind === "training" ? (
+                <label className="block">
+                  <span className="mb-1 block text-sm font-semibold text-foreground">
+                    {t("checklists.trainer")}
+                  </span>
+                  <input
+                    className={appFormInput}
+                    value={draft.trainer}
+                    maxLength={200}
+                    placeholder={t("checklists.trainerPlaceholder")}
+                    onChange={(event) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        trainer: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+              ) : null}
               <div className="grid grid-cols-2 items-start gap-2">
                 <div className="min-w-0">
                   <MenuSelect
@@ -419,7 +522,46 @@ export function ChecklistTaskSheet({
                   {t("checklists.recurrenceMonthlyHint")}
                 </p>
               ) : null}
+
+              {draft.recurrence === "anytime" ? (
+                <p className="text-sm text-muted">
+                  {t("checklists.recurrenceAnytimeHint")}
+                </p>
+              ) : null}
+
+              <label className="flex items-center gap-2 rounded-xl border border-card-border px-3 py-2.5 text-sm font-semibold text-foreground">
+                <input
+                  type="checkbox"
+                  checked={draft.saveAsFavourite}
+                  onChange={(event) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      saveAsFavourite: event.target.checked,
+                    }))
+                  }
+                  className="size-3.5 accent-[var(--primary)]"
+                />
+                {t("checklists.saveAsTemplate")}
+              </label>
             </>
+          ) : null}
+
+          {!editable && mode !== "create" ? (
+            <p className="text-sm text-muted">
+              {draft.kind === "personal_hygiene"
+                ? t("checklists.kindPersonalHygiene")
+                : draft.kind === "store_hygiene"
+                  ? t("checklists.kindStoreHygiene")
+                  : draft.kind === "training"
+                    ? t("checklists.kindTraining")
+                    : t("checklists.kindGeneral")}
+            </p>
+          ) : null}
+
+          {!editable && draft.kind === "training" && draft.trainer.trim() ? (
+            <p className="text-sm text-muted">
+              {t("checklists.trainerLabel", { name: draft.trainer.trim() })}
+            </p>
           ) : null}
 
           {!editable && mode !== "create" ? (

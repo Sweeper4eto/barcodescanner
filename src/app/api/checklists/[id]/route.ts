@@ -17,11 +17,16 @@ import {
   checklistCalendarYmd,
   checklistPeriodBounds,
   isValidCommentImagePathValue,
+  CHECKLIST_KINDS,
   normalizeChecklistFields,
+  normalizeChecklistTrainer,
   normalizeCommentImagePathForStorage,
+  parseChecklistKind,
   pickChecklistPeriodCompletion,
+  toChecklistFavouriteDto,
   toChecklistTaskDto,
 } from "@/lib/checklist";
+import { upsertChecklistTemplate } from "@/lib/checklist-template";
 import { db } from "@/lib/db";
 import { userCanAccessRetailStore } from "@/lib/store-access";
 import { storeModuleDisabledResponse } from "@/lib/store-module-access";
@@ -35,10 +40,12 @@ const commentImagePathSchema = z
 
 const ownerPatchSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
+  kind: z.enum(CHECKLIST_KINDS).optional(),
+  trainer: z.string().trim().max(200).optional().nullable(),
   note: z.string().trim().max(2000).optional().nullable(),
   comment: z.string().trim().max(2000).optional().nullable(),
   commentImagePath: commentImagePathSchema,
-  recurrence: z.enum(["daily", "weekly", "monthly", "once"]).optional(),
+  recurrence: z.enum(["daily", "weekly", "monthly", "once", "anytime"]).optional(),
   dueDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -48,6 +55,8 @@ const ownerPatchSchema = z.object({
   monthDay: z.number().int().min(1).max(31).optional().nullable(),
   active: z.boolean().optional(),
   assigneeUserId: z.string().min(1).nullable().optional(),
+  /** Also save this definition as a reusable template. */
+  saveAsFavourite: z.boolean().optional(),
 });
 
 /** Staff may only update the free-text comment (+ optional photo). */
@@ -106,6 +115,7 @@ async function taskResponse(taskId: string) {
       todayYmd,
       todayCompletion: periodCompletion
         ? {
+            dueDate: periodCompletion.dueDate,
             completedAt: periodCompletion.completedAt,
             completedByUser: periodCompletion.completedByUser,
           }
@@ -215,7 +225,12 @@ export async function PATCH(
   const data = parsed.data;
   const fields = normalizeChecklistFields({
     recurrence: (data.recurrence ??
-      loaded.task.recurrence) as "daily" | "weekly" | "monthly" | "once",
+      loaded.task.recurrence) as
+      | "daily"
+      | "weekly"
+      | "monthly"
+      | "once"
+      | "anytime",
     dueDate:
       data.dueDate !== undefined ? data.dueDate : loaded.task.dueDate,
     weekday:
@@ -231,8 +246,16 @@ export async function PATCH(
   }
 
   const nextTitle = data.title?.trim() ?? loaded.task.title;
+  const nextKind =
+    data.kind !== undefined
+      ? parseChecklistKind(data.kind)
+      : parseChecklistKind(loaded.task.kind);
   const nextNote =
     data.note !== undefined ? data.note?.trim() || null : loaded.task.note;
+  const nextTrainer = normalizeChecklistTrainer(
+    nextKind,
+    data.trainer !== undefined ? data.trainer : loaded.task.trainer,
+  );
   const nextComment =
     data.comment !== undefined
       ? data.comment?.trim() || null
@@ -260,6 +283,8 @@ export async function PATCH(
     where: { id },
     data: {
       title: data.title?.trim(),
+      ...(data.kind !== undefined ? { kind: nextKind } : {}),
+      trainer: nextTrainer,
       note:
         data.note !== undefined ? data.note?.trim() || null : undefined,
       comment:
@@ -281,6 +306,8 @@ export async function PATCH(
 
   const changes = [
     auditFieldChange("title", loaded.task.title, nextTitle),
+    auditFieldChange("kind", loaded.task.kind, nextKind),
+    auditFieldChange("trainer", loaded.task.trainer, nextTrainer),
     auditFieldChange("note", loaded.task.note, nextNote),
     auditFieldChange("comment", loaded.task.comment, nextComment),
     auditFieldChange(
@@ -324,7 +351,25 @@ export async function PATCH(
     );
   }
 
-  return NextResponse.json(await taskResponse(id));
+  let favourite = null;
+  if (data.saveAsFavourite) {
+    favourite = await upsertChecklistTemplate({
+      storeId: loaded.task.storeId,
+      title: nextTitle,
+      kind: nextKind,
+      note: nextNote,
+      trainer: nextTrainer,
+      recurrence: fields.recurrence,
+      dueDate: fields.dueDate,
+      weekday: fields.weekday,
+      monthDay: fields.monthDay,
+    });
+  }
+
+  return NextResponse.json({
+    ...(await taskResponse(id)),
+    favourite: favourite ? toChecklistFavouriteDto(favourite) : null,
+  });
 }
 
 export async function DELETE(

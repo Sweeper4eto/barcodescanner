@@ -32,6 +32,7 @@ import {
   checklistCalendarYmd,
   isChecklistTaskDueOn,
   type ChecklistAssigneeDto,
+  type ChecklistFavouriteDto,
   type ChecklistTaskDto,
 } from "@/lib/checklist";
 
@@ -40,9 +41,20 @@ type ListResponse = {
   isOwner: boolean;
   dueTodayIncomplete: number;
   tasks: ChecklistTaskDto[];
+  favourites?: ChecklistFavouriteDto[];
   assignees?: ChecklistAssigneeDto[];
   error?: string;
 };
+
+function upsertFavourite(
+  prev: ChecklistFavouriteDto[],
+  favourite: ChecklistFavouriteDto,
+): ChecklistFavouriteDto[] {
+  const rest = prev.filter(
+    (row) => row.id !== favourite.id && row.title !== favourite.title,
+  );
+  return [favourite, ...rest];
+}
 
 function parseYmdLocal(ymd: string): Date {
   const [y, m, d] = ymd.split("-").map(Number);
@@ -114,6 +126,7 @@ function recurrenceLabel(
   }
   if (task.recurrence === "weekly") return t("checklists.recurrenceWeekly");
   if (task.recurrence === "monthly") return t("checklists.recurrenceMonthly");
+  if (task.recurrence === "anytime") return t("checklists.recurrenceAnytime");
   return task.recurrence;
 }
 
@@ -124,6 +137,7 @@ function recurrenceBadge(
   if (task.recurrence === "daily") return t("checklists.badgeDaily");
   if (task.recurrence === "weekly") return t("checklists.badgeWeekly");
   if (task.recurrence === "monthly") return t("checklists.badgeMonthly");
+  if (task.recurrence === "anytime") return t("checklists.badgeAnytime");
   if (task.recurrence === "once" && task.dueDate) {
     const timeMatch = task.dueDate.match(/T(\d{2}:\d{2})/);
     if (timeMatch) return timeMatch[1];
@@ -139,6 +153,7 @@ export default function ChecklistsPage() {
   const { ready: sessionReady, homeUser } = useAppSession();
   const { storeId, ready: storeReady } = useAppStoreId();
   const [tasks, setTasks] = useState<ChecklistTaskDto[]>([]);
+  const [templates, setTemplates] = useState<ChecklistFavouriteDto[]>([]);
   const [assignees, setAssignees] = useState<ChecklistAssigneeDto[]>([]);
   const [todayYmd, setTodayYmd] = useState(() => checklistCalendarYmd());
   const [selectedYmd, setSelectedYmd] = useState(() => checklistCalendarYmd());
@@ -148,7 +163,10 @@ export default function ChecklistsPage() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [recurrenceFilter, setRecurrenceFilter] = useState<
-    "all" | "daily" | "weekly" | "monthly"
+    "all" | "daily" | "weekly" | "monthly" | "once" | "anytime"
+  >("all");
+  const [kindFilter, setKindFilter] = useState<
+    "all" | ChecklistTaskDto["kind"]
   >("all");
   const [sheet, setSheet] = useState<
     | { mode: "create" }
@@ -181,11 +199,13 @@ export default function ChecklistsPage() {
   const load = useCallback(async () => {
     if (!CHECKLISTS_FEATURE_ENABLED) {
       setTasks([]);
+      setTemplates([]);
       setLoading(false);
       return;
     }
     if (!storeId) {
       setTasks([]);
+      setTemplates([]);
       setLoading(false);
       setError(t("errors.missingStoreId"));
       return;
@@ -201,12 +221,14 @@ export default function ChecklistsPage() {
       if (!res.ok) {
         setError(data.error || t("errors.networkError"));
         setTasks([]);
+        setTemplates([]);
         return;
       }
       const serverToday = data.todayYmd || checklistCalendarYmd();
       setTodayYmd(serverToday);
       setSelectedYmd((prev) => prev || serverToday);
       setTasks(data.tasks ?? []);
+      setTemplates(data.favourites ?? []);
       setAssignees(data.assignees ?? []);
       setIsOwner(Boolean(data.isOwner));
     } catch {
@@ -242,7 +264,7 @@ export default function ChecklistsPage() {
 
   /** Keep filter chips on-screen when the list height collapses after a filter change. */
   function setRecurrenceFilterStable(
-    next: "all" | "daily" | "weekly" | "monthly",
+    next: "all" | "daily" | "weekly" | "monthly" | "once" | "anytime",
     anchor: HTMLElement | null,
   ) {
     if (next === recurrenceFilter) return;
@@ -263,15 +285,30 @@ export default function ChecklistsPage() {
   const dayTasks = useMemo(() => {
     return tasks.filter((task) => {
       if (!isChecklistTaskDueOn(task, selectedYmd)) return false;
+      if (
+        task.recurrence === "anytime" &&
+        task.completedOn &&
+        selectedYmd > task.completedOn
+      ) {
+        return false;
+      }
       if (recurrenceFilter !== "all" && task.recurrence !== recurrenceFilter) {
+        return false;
+      }
+      if (kindFilter !== "all" && task.kind !== kindFilter) {
         return false;
       }
       if (!searchQuery) return true;
       const title = task.title.toLowerCase();
       const note = (task.note ?? "").toLowerCase();
-      return title.includes(searchQuery) || note.includes(searchQuery);
+      const trainer = (task.trainer ?? "").toLowerCase();
+      return (
+        title.includes(searchQuery) ||
+        note.includes(searchQuery) ||
+        trainer.includes(searchQuery)
+      );
     });
-  }, [tasks, selectedYmd, searchQuery, recurrenceFilter]);
+  }, [tasks, selectedYmd, searchQuery, recurrenceFilter, kindFilter]);
 
   const sections = useMemo(() => {
     // Completion flags from API are for "today" only.
@@ -382,6 +419,8 @@ export default function ChecklistsPage() {
     const body = {
       storeId,
       title: draft.title,
+      kind: draft.kind,
+      trainer: draft.kind === "training" ? draft.trainer.trim() || null : null,
       note: draft.note || null,
       comment: draft.comment || null,
       commentImagePath,
@@ -389,7 +428,7 @@ export default function ChecklistsPage() {
       dueDate: draft.recurrence === "once" ? draft.dueDate : null,
       weekday: null,
       monthDay: null,
-      saveAsFavourite: false,
+      saveAsFavourite: draft.saveAsFavourite,
       assigneeUserId:
         draft.assigneeUserId === CHECKLIST_ASSIGNEE_EVERYONE
           ? null
@@ -405,12 +444,16 @@ export default function ChecklistsPage() {
       });
       const data = (await res.json().catch(() => ({}))) as {
         task?: ChecklistTaskDto;
+        favourite?: ChecklistFavouriteDto | null;
         error?: string;
       };
       if (!res.ok || !data.task) {
         throw new Error(data.error || t("errors.invalidData"));
       }
       setTasks((prev) => [data.task!, ...prev]);
+      if (data.favourite) {
+        setTemplates((prev) => upsertFavourite(prev, data.favourite!));
+      }
       setSheet(null);
       return;
     }
@@ -424,6 +467,7 @@ export default function ChecklistsPage() {
       });
       const data = (await res.json().catch(() => ({}))) as {
         task?: ChecklistTaskDto;
+        favourite?: ChecklistFavouriteDto | null;
         error?: string;
       };
       if (!res.ok || !data.task) {
@@ -432,6 +476,9 @@ export default function ChecklistsPage() {
       setTasks((prev) =>
         prev.map((row) => (row.id === data.task!.id ? data.task! : row)),
       );
+      if (data.favourite) {
+        setTemplates((prev) => upsertFavourite(prev, data.favourite!));
+      }
       setSheet(null);
     }
   }
@@ -651,7 +698,7 @@ export default function ChecklistsPage() {
       </div>
 
       <div
-        className="mb-3 grid grid-cols-4 gap-1 rounded-xl border border-card-border p-1"
+        className="mb-3 grid grid-cols-3 gap-1 rounded-xl border border-card-border p-1"
         role="tablist"
         aria-label={t("checklists.filterLabel")}
       >
@@ -660,6 +707,8 @@ export default function ChecklistsPage() {
             { id: "daily", label: t("checklists.filterDaily") },
             { id: "weekly", label: t("checklists.filterWeekly") },
             { id: "monthly", label: t("checklists.filterMonthly") },
+            { id: "once", label: t("checklists.filterOnce") },
+            { id: "anytime", label: t("checklists.filterAnytime") },
             { id: "all", label: t("checklists.filterAll") },
           ] as const
         ).map((opt) => {
@@ -674,6 +723,40 @@ export default function ChecklistsPage() {
                 setRecurrenceFilterStable(opt.id, event.currentTarget)
               }
               className={`rounded-lg px-1 py-2 text-center text-[11px] font-semibold leading-tight ${
+                active
+                  ? "border border-primary text-primary"
+                  : "border border-transparent text-muted"
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        className="mb-3 flex flex-wrap gap-1 rounded-xl border border-card-border p-1"
+        role="tablist"
+        aria-label={t("checklists.filterKindLabel")}
+      >
+        {(
+          [
+            { id: "all", label: t("checklists.filterKindAll") },
+            { id: "general", label: t("checklists.kindGeneral") },
+            { id: "personal_hygiene", label: t("checklists.kindPersonalHygiene") },
+            { id: "store_hygiene", label: t("checklists.kindStoreHygiene") },
+            { id: "training", label: t("checklists.kindTraining") },
+          ] as const
+        ).map((opt) => {
+          const active = kindFilter === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setKindFilter(opt.id)}
+              className={`shrink-0 rounded-lg px-2 py-2 text-center text-[11px] font-semibold leading-tight ${
                 active
                   ? "border border-primary text-primary"
                   : "border border-transparent text-muted"
@@ -733,6 +816,7 @@ export default function ChecklistsPage() {
           isOwner={isOwner}
           initial={sheet.mode === "create" ? null : sheet.task}
           assigneeOptions={assignees}
+          templates={templates}
           canComplete={viewingToday}
           onClose={() => setSheet(null)}
           onRemove={

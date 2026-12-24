@@ -6,6 +6,7 @@ import {
 } from "@/lib/checklist-access";
 import {
   checklistCalendarYmd,
+  checklistCompletionLoadWhere,
   checklistCompletionWindowStartYmd,
   checklistVisibilityWhere,
   isChecklistTaskDueOn,
@@ -62,7 +63,7 @@ export async function GET(request: Request) {
       monthDay: true,
       active: true,
       completions: {
-        where: { dueDate: { gte: windowStart, lte: todayYmd } },
+        where: checklistCompletionLoadWhere(windowStart, todayYmd),
         select: { id: true, dueDate: true, completedAt: true },
       },
     },
