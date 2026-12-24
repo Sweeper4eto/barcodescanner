@@ -1,11 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import {
-  normalizeSearchText,
-  sqlContainsPattern,
-  sqlFoldColumn,
-  sqlPrefixPattern,
-} from "@/lib/search-text";
+import { foldProductName, sqlitePrefixRange } from "@/lib/search-text";
 
 export type AdminProductListItem = {
   id: string;
@@ -30,13 +25,10 @@ function isBarcodeLike(q: string): boolean {
 }
 
 /**
- * Fast admin product search for large catalogs (millions of rows).
+ * Admin product search for large catalogs.
  *
- * Avoids COUNT(*) and ORDER BY on contains-matches — those force a full
- * table scan + sort on SQLite and make Items search unusable.
- *
- * Name match uses Unicode fold so Bulgarian Cyrillic is case-insensitive
- * (SQLite LIKE alone only folds ASCII).
+ * Name search uses the stored `nameFolded` prefix and its index.
+ * It does not fold every row in SQL and does not run a contains scan.
  */
 export async function searchAdminProducts(
   q: string | undefined,
@@ -50,7 +42,6 @@ export async function searchAdminProducts(
   // Exclude synthetic no-barcode (NB…) rows — those are store-local scaffolding,
   // not shared catalog products.
   const catalogOnly = Prisma.sql`AND barcode NOT LIKE 'NB%'`;
-  const nameFolded = sqlFoldColumn("name");
 
   if (!needle) {
     const rows = await db.product.findMany({
@@ -85,52 +76,22 @@ export async function searchAdminProducts(
     };
   }
 
-  const foldedNeedle = normalizeSearchText(needle);
-  const namePrefix = sqlPrefixPattern(foldedNeedle);
-  const prefixRows = await db.$queryRaw<AdminProductListItem[]>(Prisma.sql`
+  const foldedNeedle = foldProductName(needle);
+  const range = sqlitePrefixRange(foldedNeedle);
+  const rows = await db.$queryRaw<AdminProductListItem[]>(Prisma.sql`
     SELECT id, name, barcode, imagePath
     FROM Product
-    WHERE ${nameFolded} LIKE ${namePrefix}
+    WHERE nameFolded >= ${range.gte}
+      AND nameFolded < ${range.lt}
       ${catalogOnly}
-    ORDER BY name
+    ORDER BY nameFolded
     LIMIT ${take} OFFSET ${skip}
   `);
 
-  if (skip > 0) {
-    return {
-      products: prefixRows.slice(0, pageSize),
-      hasMore: prefixRows.length > pageSize,
-    };
-  }
-
-  if (prefixRows.length >= pageSize) {
-    return {
-      products: prefixRows.slice(0, pageSize),
-      hasMore: prefixRows.length > pageSize,
-    };
-  }
-
-  const needed = take - prefixRows.length;
-  const excludeSql =
-    prefixRows.length > 0
-      ? Prisma.sql`AND id NOT IN (${Prisma.join(prefixRows.map((row) => row.id))})`
-      : Prisma.empty;
-
-  const contains = sqlContainsPattern(foldedNeedle);
-  const barcodeContains = `%${needle}%`;
-  const extraRows = await db.$queryRaw<AdminProductListItem[]>(Prisma.sql`
-    SELECT id, name, barcode, imagePath
-    FROM Product
-    WHERE (${nameFolded} LIKE ${contains} OR barcode LIKE ${barcodeContains})
-      ${catalogOnly}
-    ${excludeSql}
-    ORDER BY name
-    LIMIT ${needed}
-  `);
-
-  const merged = [...prefixRows, ...extraRows];
   return {
-    products: merged.slice(0, pageSize),
-    hasMore: merged.length > pageSize,
+    products: rows.slice(0, pageSize),
+    hasMore: rows.length > pageSize,
   };
 }
+
+export { isBarcodeLike };

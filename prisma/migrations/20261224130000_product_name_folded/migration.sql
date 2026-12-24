@@ -1,0 +1,42 @@
+-- Indexed lowercase name so admin search can prefix-match without folding every row.
+ALTER TABLE "Product" ADD COLUMN "nameFolded" TEXT NOT NULL DEFAULT '';
+
+UPDATE "Product" SET "nameFolded" = LOWER("name");
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'А', 'а');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Б', 'б');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'В', 'в');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Г', 'г');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Д', 'д');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Е', 'е');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Ё', 'ё');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Ж', 'ж');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'З', 'з');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'И', 'и');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Й', 'й');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'К', 'к');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Л', 'л');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'М', 'м');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Н', 'н');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'О', 'о');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'П', 'п');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Р', 'р');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'С', 'с');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Т', 'т');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'У', 'у');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Ф', 'ф');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Х', 'х');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Ц', 'ц');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Ч', 'ч');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Ш', 'ш');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Щ', 'щ');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Ъ', 'ъ');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Ь', 'ь');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Ю', 'ю');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Я', 'я');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Ї', 'ї');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'І', 'і');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Є', 'є');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Ґ', 'ґ');
+UPDATE "Product" SET "nameFolded" = REPLACE("nameFolded", 'Ў', 'ў');
+
+CREATE INDEX "Product_nameFolded_idx" ON "Product"("nameFolded");

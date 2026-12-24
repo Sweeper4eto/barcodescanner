@@ -5,6 +5,7 @@ import {
   normalizeUsername,
   validateUsername,
 } from "@/lib/register-validation";
+import { buildAuditSearchFolded } from "@/lib/search-text";
 
 type DbClient = Prisma.TransactionClient | typeof db;
 
@@ -54,4 +55,23 @@ export async function syncDenormalizedUsername(
       data: { username },
     }),
   ]);
+
+  const audits = await client.auditLog.findMany({
+    where: { userId },
+    select: {
+      id: true,
+      username: true,
+      event: true,
+      details: true,
+      payloadJson: true,
+      ipAddress: true,
+      deviceInfo: true,
+    },
+  });
+  for (const row of audits) {
+    await client.auditLog.update({
+      where: { id: row.id },
+      data: { searchFolded: buildAuditSearchFolded(row) },
+    });
+  }
 }

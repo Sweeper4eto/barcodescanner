@@ -9,7 +9,6 @@ import { db } from "@/lib/db";
 import {
   normalizeSearchText,
   sqlContainsPattern,
-  sqlFoldColumn,
 } from "@/lib/search-text";
 
 export type AuditEvent =
@@ -569,32 +568,29 @@ export async function getAuditFilterOptions(opts?: {
  */
 export function buildAuditSqlFilters(query: AuditLogQuery): Prisma.Sql {
   const parts: Prisma.Sql[] = [];
-  const needle = normalizeSearchText(query.q ?? "");
-  if (needle) {
-    const pattern = sqlContainsPattern(needle);
+
+  // Cheap indexed filters first: account, store, user, dates.
+  // Free-text then matches the stored lowercase blob.
+  const clientId = query.clientId?.trim();
+  if (clientId) {
     parts.push(
-      Prisma.sql`(
-        ${sqlFoldColumn("a.username")} LIKE ${pattern}
-        OR ${sqlFoldColumn("a.event")} LIKE ${pattern}
-        OR ${sqlFoldColumn("a.details")} LIKE ${pattern}
-        OR ${sqlFoldColumn("a.payloadJson")} LIKE ${pattern}
-        OR ${sqlFoldColumn("a.ipAddress")} LIKE ${pattern}
-        OR ${sqlFoldColumn("a.deviceInfo")} LIKE ${pattern}
+      Prisma.sql`a.userId IN (SELECT id FROM User WHERE clientId = ${clientId})`,
+    );
+  } else if (query.accountKind === "household") {
+    parts.push(
+      Prisma.sql`a.userId IN (
+        SELECT u.id FROM User u
+        INNER JOIN Client c ON c.id = u.clientId
+        WHERE c.homeUser = 1
       )`,
     );
-  }
-
-  const filter = query.filter ?? "all";
-  let events = eventsForFilter(filter);
-  if (query.eventsAllowlist?.length) {
-    const allowed = new Set(query.eventsAllowlist);
-    events = events
-      ? events.filter((event) => allowed.has(event))
-      : [...query.eventsAllowlist];
-  }
-  if (events?.length) {
+  } else if (query.accountKind === "business") {
     parts.push(
-      Prisma.sql`a.event IN (${Prisma.join(events.map((event) => Prisma.sql`${event}`))})`,
+      Prisma.sql`a.userId IN (
+        SELECT u.id FROM User u
+        INNER JOIN Client c ON c.id = u.clientId
+        WHERE c.homeUser = 0
+      )`,
     );
   }
 
@@ -606,11 +602,6 @@ export function buildAuditSqlFilters(query: AuditLogQuery): Prisma.Sql {
   const username = query.username?.trim();
   if (username) {
     parts.push(Prisma.sql`a.username = ${username}`);
-  }
-
-  const ip = query.ip?.trim();
-  if (ip) {
-    parts.push(Prisma.sql`a.ipAddress LIKE ${`%${ip}%`}`);
   }
 
   if (query.dateFrom) {
@@ -627,6 +618,25 @@ export function buildAuditSqlFilters(query: AuditLogQuery): Prisma.Sql {
       ? new Date(`${query.dateTo.trim()}T${timeTo}:59.999`)
       : parseAuditDateBound(query.dateTo, true);
     if (end) parts.push(Prisma.sql`a.occurredAt <= ${end}`);
+  }
+
+  const filter = query.filter ?? "all";
+  let events = eventsForFilter(filter);
+  if (query.eventsAllowlist?.length) {
+    const allowed = new Set(query.eventsAllowlist);
+    events = events
+      ? events.filter((event) => allowed.has(event))
+      : [...query.eventsAllowlist];
+  }
+  if (events?.length) {
+    parts.push(
+      Prisma.sql`a.event IN (${Prisma.join(events.map((event) => Prisma.sql`${event}`))})`,
+    );
+  }
+
+  const ip = query.ip?.trim();
+  if (ip) {
+    parts.push(Prisma.sql`a.ipAddress LIKE ${`%${ip}%`}`);
   }
 
   const expirySql = buildAuditExpiryFilterSql(
@@ -653,13 +663,10 @@ export function buildAuditSqlFilters(query: AuditLogQuery): Prisma.Sql {
     );
   }
 
-  const clientId = query.clientId?.trim();
-  if (clientId) {
-    parts.push(Prisma.sql`u.clientId = ${clientId}`);
-  } else if (query.accountKind === "household") {
-    parts.push(Prisma.sql`c.homeUser = 1`);
-  } else if (query.accountKind === "business") {
-    parts.push(Prisma.sql`c.homeUser = 0`);
+  const needle = normalizeSearchText(query.q ?? "");
+  if (needle) {
+    const pattern = sqlContainsPattern(needle);
+    parts.push(Prisma.sql`a.searchFolded LIKE ${pattern}`);
   }
 
   if (parts.length === 0) {
@@ -725,8 +732,6 @@ export async function queryAuditLog(query: AuditLogQuery) {
   const filterSql = buildAuditSqlFilters(query);
   const fromSql = Prisma.sql`
     FROM AuditLog a
-    LEFT JOIN User u ON u.id = a.userId
-    LEFT JOIN Client c ON c.id = u.clientId
     WHERE ${filterSql}
   `;
 

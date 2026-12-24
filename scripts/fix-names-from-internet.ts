@@ -474,7 +474,7 @@ async function main() {
       .prepare(`SELECT id, barcode, name FROM Product`)
       .all() as Array<{ id: string; barcode: string; name: string }>;
     const update = db.prepare(
-      `UPDATE Product SET name = ?, updatedAt = ? WHERE id = ?`,
+      `UPDATE Product SET name = ?, nameFolded = ?, updatedAt = ? WHERE id = ?`,
     );
     let cleared = 0;
     const examples: Array<{ barcode: string; before: string }> = [];
@@ -482,7 +482,7 @@ async function main() {
       const knownBad = KNOWN_BAD_INTERNET_UPDATE_BARCODES.has(row.barcode);
       if (!knownBad && !isStrongRollbackSpamName(row.name)) continue;
       if (!args.dryRun) {
-        update.run("", new Date().toISOString(), row.id);
+        update.run("", "", new Date().toISOString(), row.id);
         appendChangeLog({
           action: "rollback-spam",
           id: row.id,
@@ -551,7 +551,7 @@ async function main() {
   console.log(`Dirty candidates: ${limited.length}`);
 
   const update = db.prepare(
-    `UPDATE Product SET name = ?, updatedAt = ? WHERE id = ?`,
+    `UPDATE Product SET name = ?, nameFolded = ?, updatedAt = ? WHERE id = ?`,
   );
 
   let index = 0;
@@ -582,7 +582,12 @@ async function main() {
         ) {
           const chosen = cleanProductName(remote);
           if (!args.dryRun) {
-            update.run(chosen, new Date().toISOString(), row.id);
+            update.run(
+              chosen,
+              chosen.trim().toLowerCase(),
+              new Date().toISOString(),
+              row.id,
+            );
             appendChangeLog({
               action: "update",
               id: row.id,

@@ -87,6 +87,62 @@ test("audit free-text search finds Cyrillic details with store filter", async ()
   assert.equal(result.total, 1);
   assert.equal(result.entries.length, 1);
   assert.match(result.entries[0]!.details, /Влава/);
+
+  const stored = await db.auditLog.findFirst({
+    where: { userId: user.id, details: { contains: "Влава" } },
+    select: { searchFolded: true },
+  });
+  assert.match(stored?.searchFolded ?? "", /влава хляб/);
+});
+
+test("audit free-text search with clientId stays inside that account", async () => {
+  await resetTestDb(db);
+  const clientA = await seedClientWithStore(db);
+  const storeA = clientA.stores[0]!;
+  const userA = await seedUserWithAccess(db, clientA.id, storeA.id, "audit_acc_a");
+
+  const clientB = await db.client.create({
+    data: {
+      name: "Other Client",
+      monthlyFeePerStore: 20,
+      stores: { create: { name: "Store B", monthlyFee: 20 } },
+    },
+    include: { stores: true },
+  });
+  const storeB = clientB.stores[0]!;
+  const userB = await seedUserWithAccess(db, clientB.id, storeB.id, "audit_acc_b");
+
+  await db.auditLog.create({
+    data: {
+      userId: userA.id,
+      username: userA.username,
+      event: "inventory_added",
+      details: 'product "Прясно мляко" · store "Store A"',
+      storeId: storeA.id,
+    },
+  });
+  await db.auditLog.create({
+    data: {
+      userId: userB.id,
+      username: userB.username,
+      event: "inventory_added",
+      details: 'product "Прясно мляко" · store "Store B"',
+      storeId: storeB.id,
+    },
+  });
+
+  const result = await queryAuditLog({
+    q: "мляко",
+    accountKind: "business",
+    clientId: clientA.id,
+    page: 1,
+    pageSize: 20,
+  });
+
+  assert.equal(result.total, 1);
+  assert.equal(result.entries.length, 1);
+  assert.equal(result.entries[0]!.username, userA.username);
+  assert.match(result.entries[0]!.details, /Прясно мляко/);
 });
 
 test("audit expiry date filters match expires YYYY-MM-DD in details", async () => {

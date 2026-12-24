@@ -46,7 +46,7 @@ async function refreshFromFile(
   console.log(`Reading ${filePath}`);
   const select = db.prepare(`SELECT id, name FROM Product WHERE barcode = ?`);
   const update = db.prepare(
-    `UPDATE Product SET name = ?, updatedAt = ? WHERE id = ?`,
+    `UPDATE Product SET name = ?, nameFolded = ?, updatedAt = ? WHERE id = ?`,
   );
 
   const input = createReadStream(filePath, { encoding: "utf8" });
@@ -100,7 +100,12 @@ async function refreshFromFile(
     }
 
     if (!args.dryRun) {
-      update.run(nextName, new Date().toISOString(), product.id);
+      update.run(
+        nextName,
+        nextName.trim().toLowerCase(),
+        new Date().toISOString(),
+        product.id,
+      );
     }
     stats.updated += 1;
 

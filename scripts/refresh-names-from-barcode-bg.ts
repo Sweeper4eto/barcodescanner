@@ -372,7 +372,7 @@ async function main(): Promise<void> {
   console.log(`Queue: ${limited.length} products (scanned ${scanned})`);
 
   const update = db.prepare(
-    `UPDATE Product SET name = ?, updatedAt = ? WHERE id = ?`,
+    `UPDATE Product SET name = ?, nameFolded = ?, updatedAt = ? WHERE id = ?`,
   );
 
   const stats: Progress = {
@@ -426,7 +426,12 @@ async function main(): Promise<void> {
         const chosen = cleanProductName(remote);
         if (chosen && chosen !== row.name) {
           if (!args.dryRun) {
-            update.run(chosen, new Date().toISOString(), row.id);
+            update.run(
+              chosen,
+              chosen.trim().toLowerCase(),
+              new Date().toISOString(),
+              row.id,
+            );
             appendChangeLog({
               action: "update",
               id: row.id,

@@ -192,10 +192,26 @@ test("buildAuditFreeTextFilterSql keeps store and account filters in SQL", () =>
   });
   // Prisma.Sql embeds values separately; strings hold the SQL skeleton.
   const skeleton = sql.strings.join("?");
+  assert.match(skeleton, /a\.userId IN \(SELECT id FROM User WHERE clientId =/);
   assert.match(skeleton, /a\.storeId\s*=/);
-  assert.match(skeleton, /u\.clientId\s*=/);
   assert.match(skeleton, /a\.username\s*=/);
-  assert.match(skeleton, /a\.username.*LIKE|LIKE.*a\.username/s);
+  assert.match(skeleton, /a\.searchFolded\s+LIKE/);
+  assert.doesNotMatch(skeleton, /REPLACE/);
+  assert.ok(
+    skeleton.indexOf("a.userId IN") < skeleton.search(/LIKE/),
+    "account filter should come before free-text LIKE",
+  );
+});
+
+test("buildAuditSqlFilters scopes business accounts through userId", () => {
+  const sql = buildAuditSqlFilters({
+    q: "мляко",
+    accountKind: "business",
+  });
+  const skeleton = sql.strings.join("?");
+  assert.match(skeleton, /c\.homeUser = 0/);
+  assert.match(skeleton, /a\.userId IN/);
+  assert.doesNotMatch(skeleton, /u\.clientId\s*=/);
 });
 
 test("parseAuditExpiryYmd accepts YYYY-MM-DD only", () => {

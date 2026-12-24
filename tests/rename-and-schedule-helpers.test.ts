@@ -120,6 +120,8 @@ test("usernameIsTaken and syncDenormalizedUsername keep audit/OCR in sync", asyn
 
   const audits = await db.auditLog.findMany({ where: { userId: user.id } });
   assert.ok(audits.every((row) => row.username === "synced_user"));
+  assert.ok(audits.every((row) => row.searchFolded.includes("synced_user")));
+  assert.ok(audits.every((row) => !row.searchFolded.includes("sync_me")));
   const scans = await db.documentOcrScan.findMany({ where: { userId: user.id } });
   assert.ok(scans.every((row) => row.username === "synced_user"));
 });

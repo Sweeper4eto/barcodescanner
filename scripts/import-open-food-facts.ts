@@ -145,13 +145,19 @@ async function importFile(
     const valuesSql = batch
       .map(
         () =>
-          `(lower(hex(randomblob(8))) || lower(hex(randomblob(4))), ?, ?, NULL, ?, ?)`,
+          `(lower(hex(randomblob(8))) || lower(hex(randomblob(4))), ?, ?, ?, NULL, ?, ?)`,
       )
       .join(", ");
-    const params = batch.flatMap((row) => [row.barcode, row.name, now, now]);
+    const params = batch.flatMap((row) => [
+      row.barcode,
+      row.name,
+      row.name.trim().toLowerCase(),
+      now,
+      now,
+    ]);
     const added = Number(
       await db.$executeRawUnsafe(
-        `INSERT OR IGNORE INTO "Product" ("id", "barcode", "name", "imagePath", "createdAt", "updatedAt") VALUES ${valuesSql}`,
+        `INSERT OR IGNORE INTO "Product" ("id", "barcode", "name", "nameFolded", "imagePath", "createdAt", "updatedAt") VALUES ${valuesSql}`,
         ...params,
       ),
     );

@@ -1,11 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-
-function isBarcodeLike(q: string): boolean {
-  const compact = q.replace(/\s/g, "");
-  const digits = compact.replace(/\D/g, "");
-  return digits.length >= 4 && digits.length === compact.length;
-}
+import { isBarcodeLike } from "../src/lib/admin-product-search";
+import { withProductNameFoldArgs } from "../src/lib/product-name-fold";
 
 test("isBarcodeLike detects digit queries", () => {
   assert.equal(isBarcodeLike("7311570012295"), true);
@@ -14,4 +10,19 @@ test("isBarcodeLike detects digit queries", () => {
   assert.equal(isBarcodeLike("Chio"), false);
   assert.equal(isBarcodeLike("380 006"), true);
   assert.equal(isBarcodeLike("deva 123"), false);
+});
+
+test("withProductNameFoldArgs stores a lowercase search key", () => {
+  const created = withProductNameFoldArgs("create", {
+    data: { barcode: "1", name: "  МЛЯКО Верея " },
+  });
+  assert.equal(
+    (created.data as { nameFolded: string }).nameFolded,
+    "мляко верея",
+  );
+
+  const updated = withProductNameFoldArgs("update", {
+    data: { name: { set: "Хляб" } },
+  });
+  assert.equal((updated.data as { nameFolded: string }).nameFolded, "хляб");
 });

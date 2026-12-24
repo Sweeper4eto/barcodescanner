@@ -418,17 +418,20 @@ model UserStore {
 }
 
 model Product {
-  id        String           @id @default(cuid())
-  barcode   String           @unique
-  name      String
-  imagePath String?
-  inventory InventoryEntry[]
-  buyList   BuyListEntry[]
+  id         String           @id @default(cuid())
+  barcode    String           @unique
+  name       String
+  /** Lowercased name for indexed admin prefix search. */
+  nameFolded String           @default("")
+  imagePath  String?
+  inventory  InventoryEntry[]
+  buyList    BuyListEntry[]
   favourites FavouriteProduct[]
-  createdAt DateTime         @default(now())
-  updatedAt DateTime         @updatedAt
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
 
   @@index([name])
+  @@index([nameFolded])
 }
 
 model InventoryEntry {
@@ -558,6 +561,8 @@ model AuditLog {
   storeId    String?
   /** Compact before/after JSON for owner revert. */
   payloadJson String?
+  /** Lowercased username/event/details/payload/ip/device for fast free-text search. */
+  searchFolded String         @default("")
   revertedAt       DateTime?
   revertedByUserId String?
   /** When this row is a compensating revert, points at the original audit id. */
@@ -567,6 +572,7 @@ model AuditLog {
   @@index([event])
   @@index([username])
   @@index([storeId])
+  @@index([userId])
   @@index([entityId, occurredAt])
   @@index([revertsAuditId])
 }

@@ -52,7 +52,7 @@ function main() {
      LIMIT ?`,
   );
   const update = db.prepare(
-    `UPDATE Product SET name = ?, updatedAt = ? WHERE id = ?`,
+    `UPDATE Product SET name = ?, nameFolded = ?, updatedAt = ? WHERE id = ?`,
   );
 
   let scanned = 0;
@@ -65,7 +65,9 @@ function main() {
 
   const applyBatch = db.transaction(
     (rows: Array<{ id: string; name: string }>) => {
-      for (const row of rows) update.run(row.name, now, row.id);
+      for (const row of rows) {
+        update.run(row.name, row.name.trim().toLowerCase(), now, row.id);
+      }
     },
   );
 
