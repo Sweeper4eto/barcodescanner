@@ -369,6 +369,7 @@ export const bg = {
     hubJournal: "Дневник",
     hubChecklists: "Задачи",
     hubTemperature: "°C дневник",
+    hubHealthBooks: "Здр. книжки",
     hubTemperatureLocked:
       "Изчаква се собственик или мениджър да добави хладилник или фризер.",
     hubComingSoon: "Скоро",
@@ -404,6 +405,11 @@ export const bg = {
     modTempInfoTitle: "Температурен дневник",
     modTempInfoBody:
       "Ежедневни °C проверки за всеки хладилник, фризер или витрина. Собственик/мениджър добавя съоръжения; служителите попълват днешните замервания.\nВкл.: всички обекти са включени. От Детайли изключвате обект и после го пускате отново.",
+    modHealthBooks: "Здравни книжки",
+    modHealthBooksHint: "Срок на здравните книжки на хората",
+    modHealthBooksInfoTitle: "Здравни книжки",
+    modHealthBooksInfoBody:
+      "Следи срока на здравните книжки. Списъка го виждат само собственици и мениджъри. Собственикът вижда всички. Мениджърът вижда хората от обектите, които управлява.\nВкл.: всички обекти са включени. От Детайли изключвате обект и после го пускате отново.",
     modIncoming: "Входящ контрол",
     modIncomingHint: "Още не е наличен",
     modIncomingInfoTitle: "Входящ контрол",
@@ -440,6 +446,7 @@ export const bg = {
     activeTitle: "Активни",
     whoAll: "всички",
     whoOwners: "owner",
+    whoOwnersManagers: "owner/мен.",
     openSettings: "Към настройки",
   },
   analytics: {
@@ -754,6 +761,10 @@ export const bg = {
     digestEarlyMany:
       "{storeName}: {count} продукта изтичат до {days} дни",
     digestEarlyBody: "Следващ: {productName}",
+    healthBookSingle: "{name}: здравната книжка изтича скоро",
+    healthBookSingleBody: "остават {days} ден(а)",
+    healthBookMany: "{count} здравни книжки изтичат до {days} дни",
+    healthBookManyBody: "Следващ: {name}",
     customize: "Персонализирай",
     summaryUrgent: "{days} д спешно",
     summaryEarly: "{days} д ранно",
@@ -774,6 +785,8 @@ export const bg = {
     invalidEarlyDays:
       "Дните за ранно предупреждение трябва да са цяло число от 0 до 90.",
     invalidUrgentDays: "Дните за спешно трябва да са цяло число от 0 до 90.",
+    invalidHealthBookDays:
+      "Дните за здравна книжка трябва да са цяло число от 0 до 90.",
     invalidTime: "Изберете валиден час за напомняне.",
     invalidTimezone: "Изберете валидна часова зона.",
     invalidStores: "Изберете обекти, до които имате достъп, или всички обекти.",
@@ -791,6 +804,10 @@ export const bg = {
     urgentInfoTitle: "Спешно напомняне",
     urgentInfoBody:
       "Дневен push за продукти, които изтичат в рамките на тези дни (обикновено по-кратък прозорец). Може да е вкл./изкл. независимо от Ранно.",
+    healthBookTitle: "Здравни книжки",
+    healthBookInfoTitle: "Напомняне за здравна книжка",
+    healthBookInfoBody:
+      "Дневен push, когато здравна книжка изтича в рамките на тези дни. Собственикът получава всички добавени хора. Мениджърът получава хората от обектите, за които отговаря.",
     daysLabel: "дни",
     daysShort: "д",
     customDays: "др.",
@@ -1381,6 +1398,29 @@ export const bg = {
     titleRequired: "Въведете наименование.",
     dailyBadge: "Дневен",
     hubDueAria: "{count} температурни проверки за днес",
+  },
+  healthBooks: {
+    titlePage: "Здравни книжки",
+    add: "Добави",
+    empty: "Още няма здравни книжки. С Добави вкарвате човек от екипа или служител без акаунт.",
+    loadFailed: "Здравните книжки не можаха да се заредят.",
+    saveFailed: "Здравната книжка не можа да се запише.",
+    name: "Име",
+    pickPerson: "Човек",
+    customPerson: "Служител без акаунт",
+    personSearch: "Търси",
+    expiresOn: "Дата на изтичане",
+    locations: "Обекти",
+    nameRequired: "Въведете име.",
+    dateRequired: "Въведете дата на изтичане.",
+    storeRequired: "Изберете поне един обект.",
+    newPerson: "Добави книжка",
+    editPerson: "Редакция на книжка",
+    noDate: "без дата",
+    expired: "Изтекла",
+    datePast: "Датата е в миналото.",
+    removeTitle: "Премахване на книжка?",
+    removeMessage: "Премахване на {item} от списъка със здравни книжки?",
   },
   team: {
     title: "Екип",
@@ -1991,6 +2031,9 @@ export const bg = {
       temperature_removed: "Премахната температурна точка",
       temperature_completed: "Записана температура",
       temperature_uncompleted: "Изчистен температурен запис",
+      health_book_created: "Добавена здравна книжка",
+      health_book_updated: "Обновена здравна книжка",
+      health_book_removed: "Премахната здравна книжка",
       schedule_shifts_updated: "Обновени смени в графика",
       schedule_participant_updated: "Обновен участник в графика",
       schedule_day_finalized: "Финализиран ден от графика",

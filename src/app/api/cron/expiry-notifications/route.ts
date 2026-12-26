@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { sendHealthBookDigests } from "@/lib/health-book-notify";
 import { sendExpiryDigests } from "@/lib/push-expiry";
 import { apiT } from "@/i18n";
 
@@ -11,7 +12,7 @@ function secretsEqual(provided: string | null, expected: string | undefined): bo
   return timingSafeEqual(a, b);
 }
 
-/** Hourly cron: send expiry push digests per user notification preferences. */
+/** Hourly cron: send expiry and health book push digests per user preferences. */
 export async function POST(request: Request) {
   if (!secretsEqual(request.headers.get("x-cron-secret"), process.env.CRON_SECRET)) {
     return NextResponse.json(
@@ -21,7 +22,8 @@ export async function POST(request: Request) {
   }
 
   const push = await sendExpiryDigests();
-  return NextResponse.json({ push });
+  const healthBooks = await sendHealthBookDigests();
+  return NextResponse.json({ push, healthBooks });
 }
 
 export async function GET(request: Request) {

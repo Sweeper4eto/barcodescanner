@@ -50,6 +50,9 @@ export type AuditEvent =
   | "temperature_removed"
   | "temperature_completed"
   | "temperature_uncompleted"
+  | "health_book_created"
+  | "health_book_updated"
+  | "health_book_removed"
   | "schedule_shifts_updated"
   | "schedule_participant_updated"
   | "schedule_day_finalized"
@@ -94,6 +97,12 @@ const TEMPERATURE_EVENTS: AuditEvent[] = [
   "temperature_uncompleted",
 ];
 
+const HEALTH_BOOK_EVENTS: AuditEvent[] = [
+  "health_book_created",
+  "health_book_updated",
+  "health_book_removed",
+];
+
 export const SCHEDULE_EVENTS: AuditEvent[] = [
   "schedule_shifts_updated",
   "schedule_participant_updated",
@@ -115,6 +124,7 @@ const INVENTORY_EVENTS: AuditEvent[] = [
   "buy_list_updated",
   ...CHECKLIST_EVENTS,
   ...TEMPERATURE_EVENTS,
+  ...HEALTH_BOOK_EVENTS,
   "activity_reverted",
 ];
 const PRODUCT_EVENTS: AuditEvent[] = [

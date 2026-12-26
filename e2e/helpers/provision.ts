@@ -242,7 +242,7 @@ export async function useLocale(
  */
 export async function skipPwaInstallPrompt(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    localStorage.setItem("expire365-pwa-install-dismissed", "1");
+    localStorage.setItem("expire365-pwa-install-dismissed", String(Date.now()));
   });
 }
 

@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AppBottomNav } from "@/components/app-bottom-nav";
+import { ScrollMoreFade } from "@/components/scroll-more-fade";
 import { useAppSession } from "@/components/app-session-provider";
 import { NavigationLeaveGuardProvider } from "@/components/navigation-leave-guard";
 import { PaymentLockGate } from "@/components/payment-lock-gate";
@@ -97,6 +98,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       */}
       <div className="app-no-text-select">
         <div
+          data-scroll-page
           className={
             showBottomNav
               ? "box-border min-h-svh min-w-0 max-w-[100vw] pb-[calc(var(--app-bottom-nav-frame)+env(safe-area-inset-bottom,0px))]"
@@ -107,6 +109,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <RequireLocationGuard>{children}</RequireLocationGuard>
           </PaymentLockGate>
         </div>
+        {showBottomNav ? null : <ScrollMoreFade />}
         <AppBottomNav />
       </div>
     </NavigationLeaveGuardProvider>

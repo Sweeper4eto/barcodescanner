@@ -97,6 +97,32 @@ test("default puts schedule at page-1 position 8; Soon stay on page 2", () => {
   );
 });
 
+test("health books tile follows availability flag", () => {
+  assert.ok(
+    availableHomeModules({
+      schedule: false,
+      team: true,
+      billing: false,
+      analytics: false,
+      checklists: true,
+      temperature: true,
+      settings: true,
+      healthBooks: true,
+    }).includes("healthBooks"),
+  );
+  assert.ok(
+    !availableHomeModules({
+      schedule: false,
+      team: true,
+      billing: false,
+      analytics: false,
+      checklists: true,
+      temperature: true,
+      settings: true,
+    }).includes("healthBooks"),
+  );
+});
+
 test("settings tile follows availability flag", () => {
   assert.ok(
     availableHomeModules({

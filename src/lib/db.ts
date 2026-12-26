@@ -96,7 +96,7 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 /** Bump when the Prisma schema changes so the hot-reload cache does not keep a stale client. */
-const PRISMA_CLIENT_REV = "audit-search-folded-v1";
+const PRISMA_CLIENT_REV = "health-book-notify-v1";
 
 function getClient(): AppPrisma {
   if (

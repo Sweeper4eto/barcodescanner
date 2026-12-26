@@ -1,12 +1,8 @@
-import { readFile } from "fs/promises";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
 import { canViewUpload } from "@/lib/upload-access";
-import {
-  isSafeUploadFilename,
-  resolveLocalUploadPath,
-} from "@/lib/upload";
+import { isSafeUploadFilename, readUploadBuffer } from "@/lib/upload";
 
 const CONTENT_TYPES: Record<string, string> = {
   jpg: "image/jpeg",
@@ -43,19 +39,14 @@ export async function GET(
     return notFound();
   }
 
-  const filePath = await resolveLocalUploadPath(`/uploads/${filename}`);
-  if (!filePath) return notFound();
+  const buffer = await readUploadBuffer(`/uploads/${filename}`);
+  if (!buffer) return notFound();
 
-  try {
-    const buffer = await readFile(filePath);
-    return new NextResponse(buffer, {
-      headers: {
-        "Content-Type": contentType,
-        "Cache-Control": "private, max-age=3600",
-        "X-Content-Type-Options": "nosniff",
-      },
-    });
-  } catch {
-    return notFound();
-  }
+  return new NextResponse(new Uint8Array(buffer), {
+    headers: {
+      "Content-Type": contentType,
+      "Cache-Control": "private, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }

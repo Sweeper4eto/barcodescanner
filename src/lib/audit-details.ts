@@ -519,6 +519,27 @@ export function auditChecklistUncompleted(input: {
   ]);
 }
 
+export function auditHealthBookCreated(input: {
+  name: string;
+  expiresOn: string;
+}): string {
+  return auditJoin([
+    `health book "${input.name}"`,
+    `expires ${input.expiresOn}`,
+  ]);
+}
+
+export function auditHealthBookUpdated(input: {
+  name: string;
+  changes?: Array<string | null>;
+}): string {
+  return auditSubjectWithChanges(`health book "${input.name}"`, input.changes ?? []);
+}
+
+export function auditHealthBookRemoved(input: { name: string }): string {
+  return auditJoin([`removed health book "${input.name}"`]);
+}
+
 export function auditTemperatureCreated(input: {
   title: string;
   storeName: string;

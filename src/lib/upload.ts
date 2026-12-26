@@ -3,6 +3,13 @@ import { access, mkdir, readdir, readFile, rename, unlink, writeFile } from "fs/
 import path from "path";
 import type { MessageKey } from "@/i18n";
 import {
+  deleteStoredUpload,
+  getStoredUpload,
+  isObjectStorageEnabled,
+  putStoredUpload,
+  readStoredUploadOwner,
+} from "@/lib/object-storage";
+import {
   isLocalUploadPath,
   isSafeUploadFilename,
 } from "@/lib/upload-path";
@@ -101,6 +108,25 @@ export async function resolveLocalUploadPath(
   return null;
 }
 
+/** Photo bytes from object storage, or from local disk for older files. */
+export async function readUploadBuffer(
+  imagePath: string | null | undefined,
+): Promise<Buffer | null> {
+  if (!isLocalUploadPath(imagePath)) return null;
+  const filename = imagePath!.slice("/uploads/".length);
+  if (isObjectStorageEnabled()) {
+    const stored = await getStoredUpload(filename);
+    if (stored) return stored.body;
+  }
+  const filePath = await resolveLocalUploadPath(imagePath);
+  if (!filePath) return null;
+  try {
+    return await readFile(filePath);
+  } catch {
+    return null;
+  }
+}
+
 async function writeOwner(filename: string, userId: string): Promise<void> {
   const owner = userId.trim();
   if (!owner || owner.includes("\n") || owner.includes("\r")) return;
@@ -110,6 +136,10 @@ async function writeOwner(filename: string, userId: string): Promise<void> {
 /** User who uploaded this file before it was linked to a product or a store. */
 export async function readUploadOwner(filename: string): Promise<string | null> {
   if (!isSafeUploadFilename(filename)) return null;
+  if (isObjectStorageEnabled()) {
+    const storedOwner = await readStoredUploadOwner(filename);
+    if (storedOwner) return storedOwner;
+  }
   for (const candidate of candidatePaths(`${filename}.owner`)) {
     try {
       const owner = (await readFile(candidate, "utf8")).trim();
@@ -121,13 +151,16 @@ export async function readUploadOwner(filename: string): Promise<string | null> 
   return null;
 }
 
-/** Delete a local upload if it lives in the upload dirs. Ignores CDN URLs. */
+/** Delete a stored upload. Ignores CDN URLs. */
 export async function deleteLocalUpload(
   imagePath: string | null | undefined,
 ): Promise<boolean> {
   if (!isLocalUploadPath(imagePath)) return false;
   const filename = imagePath!.slice("/uploads/".length);
   let removed = false;
+  if (isObjectStorageEnabled()) {
+    removed = (await deleteStoredUpload(filename)) || removed;
+  }
   for (const candidate of [
     ...candidatePaths(filename),
     ...candidatePaths(`${filename}.owner`),
@@ -147,9 +180,13 @@ async function writeUploadBytes(
   ext: string,
   ownerUserId?: string | null,
 ): Promise<string> {
+  const filename = `${Date.now()}-${randomBytes(9).toString("hex")}.${ext}`;
+  if (isObjectStorageEnabled()) {
+    await putStoredUpload(filename, buffer, ownerUserId);
+    return `/uploads/${filename}`;
+  }
   await relocateLegacyUploads();
   await mkdir(UPLOAD_DIR, { recursive: true });
-  const filename = `${Date.now()}-${randomBytes(9).toString("hex")}.${ext}`;
   await writeFile(path.join(UPLOAD_DIR, filename), buffer);
   if (ownerUserId) await writeOwner(filename, ownerUserId);
   return `/uploads/${filename}`;

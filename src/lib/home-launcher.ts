@@ -16,6 +16,7 @@ export const HOME_MODULE_IDS = [
   "journal",
   "checklists",
   "temperature",
+  "healthBooks",
   "settings",
 ] as const;
 
@@ -42,6 +43,8 @@ export type HomeLauncherAvailability = {
   temperature: boolean;
   /** Owner / store manager — per-location modules. */
   settings: boolean;
+  /** Owner / store manager — health books roster. */
+  healthBooks?: boolean;
 };
 
 export type HomeLauncherLayout = {
@@ -82,6 +85,8 @@ export const DEFAULT_HOME_SLOT_BY_MODULE: Partial<
   analytics: HOME_LAUNCHER_SLOTS_PER_PAGE,
   /** Page 2 slot 4 — retail temperature journal. */
   temperature: HOME_LAUNCHER_SLOTS_PER_PAGE + 3,
+  /** Page 2 slot 5 — health books for owners/managers. */
+  healthBooks: HOME_LAUNCHER_SLOTS_PER_PAGE + 4,
   /** Page 1 slot 5 — settings for owners/managers. */
   settings: 4,
 };
@@ -109,6 +114,7 @@ export function availableHomeModules(
   if (availability.analytics) modules.push("analytics");
   if (availability.checklists) modules.push("checklists");
   if (availability.temperature) modules.push("temperature");
+  if (availability.healthBooks) modules.push("healthBooks");
   if (availability.settings) modules.push("settings");
   modules.push("journal");
   return modules;

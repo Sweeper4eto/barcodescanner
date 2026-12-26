@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import "dotenv/config";
 import { z } from "zod";
 import { sanitizeDocumentRows } from "@/lib/document-row-sanitize";
@@ -18,7 +17,7 @@ import {
   splitSrokPartidaSlashCell,
   type CombinedSrokLotOrder,
 } from "@/lib/expiry-parse";
-import { resolveLocalUploadPath } from "@/lib/upload";
+import { readUploadBuffer } from "@/lib/upload";
 
 export {
   parseDocumentExpiry,
@@ -1239,12 +1238,11 @@ export async function extractDocumentRowsFromPath(
   imagePath: string,
   systemPrompt?: string | null,
 ): Promise<DocumentOcrExtractResult> {
-  const filePath = await resolveLocalUploadPath(imagePath);
-  if (!filePath) {
+  const buffer = await readUploadBuffer(imagePath);
+  if (!buffer) {
     throw new Error("INVALID_IMAGE");
   }
-  const buffer = await readFile(filePath);
-  const name = filePath.split(/[/\\]/).pop() || "file.jpg";
+  const name = imagePath.split(/[/\\]/).pop() || "file.jpg";
   const mime = mimeFromFilename(name) ?? "image/jpeg";
   const dataUrl = `data:${mime};base64,${buffer.toString("base64")}`;
   return extractDocumentRows(dataUrl, systemPrompt);
@@ -1254,12 +1252,11 @@ export async function extractDocumentRowsFromPath(
 export async function documentDataUrlFromPath(
   imagePath: string,
 ): Promise<string> {
-  const filePath = await resolveLocalUploadPath(imagePath);
-  if (!filePath) {
+  const buffer = await readUploadBuffer(imagePath);
+  if (!buffer) {
     throw new Error("INVALID_IMAGE");
   }
-  const buffer = await readFile(filePath);
-  const name = filePath.split(/[/\\]/).pop() || "file.jpg";
+  const name = imagePath.split(/[/\\]/).pop() || "file.jpg";
   const mime = mimeFromFilename(name) ?? "image/jpeg";
   return `data:${mime};base64,${buffer.toString("base64")}`;
 }

@@ -32,9 +32,13 @@ import type { ExpiryNotificationPrefs } from "@/lib/expiry-notification-prefs";
 import {
   expiryNotificationPrefsSchema,
   messageKeyForExpiryPrefsError,
-  prefsHaveNoAlertTiers,
   snapTimeToStep,
 } from "@/lib/expiry-notification-prefs";
+import {
+  alertsFullyOff,
+  healthBookNotifyPrefsSchema,
+  messageKeyForHealthBookNotifyError,
+} from "@/lib/health-book-notify-prefs";
 import {
   buildTimezoneOptions,
   detectBrowserTimezone,
@@ -43,7 +47,13 @@ import {
 
 type StoreOption = { id: string; name: string };
 
-type SettingsResponse = ExpiryNotificationPrefs & { stores: StoreOption[] };
+type SettingsResponse = ExpiryNotificationPrefs & {
+  stores: StoreOption[];
+  healthBooksAvailable: boolean;
+  healthBookEnabled: boolean;
+  healthBookDays: number;
+  healthBookTime: string;
+};
 
 const DAYS_MIN = 0;
 const DAYS_MAX = 90;
@@ -191,12 +201,8 @@ function TierRow({
 }) {
   return (
     <div className="rounded-xl border border-card-border px-2.5 py-2">
-      <div className={`flex gap-2 ${enabled ? "items-end" : "items-center"}`}>
-        <div
-          className={`flex min-w-[4.25rem] shrink-0 items-center gap-1 ${
-            enabled ? "h-8" : ""
-          }`}
-        >
+      <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-1">
           <p
             className={`truncate text-sm font-semibold leading-none ${titleClassName}`}
           >
@@ -204,34 +210,30 @@ function TierRow({
           </p>
           <InfoHint title={infoTitle} body={infoBody} />
         </div>
-
-        {enabled ? (
-          <div className="flex min-w-0 flex-1 items-end justify-center gap-2">
-            <FieldColumn label={daysLabel}>
-              <DaysStepper
-                value={days}
-                onChange={onDaysChange}
-                label={daysLabel}
-              />
-            </FieldColumn>
-            <FieldColumn label={timeLabel}>
-              <NotifyTimeSelectInline
-                label={timeLabel}
-                value={time}
-                onChange={onTimeChange}
-                className="w-[5.25rem]"
-              />
-            </FieldColumn>
-          </div>
-        ) : (
-          <div className="min-w-0 flex-1" />
-        )}
-
-        {/* Same h-8 as days/time controls so the switch lines up with them. */}
         <div className="flex h-8 shrink-0 items-center">
           <Toggle checked={enabled} onChange={onEnabledChange} label={title} />
         </div>
       </div>
+
+      {enabled ? (
+        <div className="mt-2 flex items-end gap-3">
+          <FieldColumn label={daysLabel}>
+            <DaysStepper
+              value={days}
+              onChange={onDaysChange}
+              label={daysLabel}
+            />
+          </FieldColumn>
+          <FieldColumn label={timeLabel}>
+            <NotifyTimeSelectInline
+              label={timeLabel}
+              value={time}
+              onChange={onTimeChange}
+              className="w-[5.25rem]"
+            />
+          </FieldColumn>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -244,6 +246,10 @@ export function ExpiryNotificationSettingsForm() {
   const [message, setMessage] = useState("");
   const [stores, setStores] = useState<StoreOption[]>([]);
   const [prefs, setPrefs] = useState<ExpiryNotificationPrefs | null>(null);
+  const [healthBooksAvailable, setHealthBooksAvailable] = useState(false);
+  const [healthBookEnabled, setHealthBookEnabled] = useState(true);
+  const [healthBookDays, setHealthBookDays] = useState(14);
+  const [healthBookTime, setHealthBookTime] = useState("09:00");
   const [storeMode, setStoreMode] = useState<"all" | "selected">("all");
   const [pushState, setPushState] = useState<PushState>("loading");
 
@@ -284,6 +290,12 @@ export function ExpiryNotificationSettingsForm() {
         customized: next.customized,
       });
       setStoreMode(next.storeIds && next.storeIds.length > 0 ? "selected" : "all");
+      setHealthBooksAvailable(next.healthBooksAvailable === true);
+      setHealthBookEnabled(next.healthBookEnabled !== false);
+      setHealthBookDays(
+        typeof next.healthBookDays === "number" ? next.healthBookDays : 14,
+      );
+      setHealthBookTime(snapTimeToStep(next.healthBookTime || "09:00"));
     } catch {
       setError(t("pushSettings.loadError"));
     } finally {
@@ -342,13 +354,32 @@ export function ExpiryNotificationSettingsForm() {
         ...prefs,
         schedule: "daily" as const,
         storeIds: storeMode === "all" ? null : prefs.storeIds ?? [],
+        ...(healthBooksAvailable
+          ? {
+              healthBookEnabled,
+              healthBookDays,
+              healthBookTime,
+            }
+          : {}),
       };
       const localCheck = expiryNotificationPrefsSchema.safeParse(payload);
       if (!localCheck.success) {
         setError(t(messageKeyForExpiryPrefsError(localCheck.error)));
         return;
       }
-      const turningAlertsOff = prefsHaveNoAlertTiers(prefs);
+      if (healthBooksAvailable) {
+        const healthCheck = healthBookNotifyPrefsSchema.safeParse(payload);
+        if (!healthCheck.success) {
+          setError(t(messageKeyForHealthBookNotifyError(healthCheck.error)));
+          return;
+        }
+      }
+      const turningAlertsOff = alertsFullyOff({
+        earlyEnabled: prefs.earlyEnabled,
+        urgentEnabled: prefs.urgentEnabled,
+        healthBooksAvailable,
+        healthBookEnabled,
+      });
       const response = await fetch("/api/push/notification-settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -370,6 +401,16 @@ export function ExpiryNotificationSettingsForm() {
         setMessage(t("pushSettings.saved"));
       }
       setPrefs({ ...data.settings, customized: true });
+      setHealthBooksAvailable(data.settings.healthBooksAvailable === true);
+      setHealthBookEnabled(data.settings.healthBookEnabled !== false);
+      setHealthBookDays(
+        typeof data.settings.healthBookDays === "number"
+          ? data.settings.healthBookDays
+          : 14,
+      );
+      setHealthBookTime(
+        snapTimeToStep(data.settings.healthBookTime || "09:00"),
+      );
     } catch {
       setError(t("pushSettings.saveError"));
     } finally {
@@ -489,6 +530,22 @@ export function ExpiryNotificationSettingsForm() {
             daysLabel={t("pushSettings.daysLabel")}
             timeLabel={t("pushSettings.timeLabel")}
           />
+          {healthBooksAvailable ? (
+            <TierRow
+              title={t("pushSettings.healthBookTitle")}
+              titleClassName="text-foreground"
+              infoTitle={t("pushSettings.healthBookInfoTitle")}
+              infoBody={t("pushSettings.healthBookInfoBody")}
+              enabled={healthBookEnabled}
+              onEnabledChange={setHealthBookEnabled}
+              days={healthBookDays}
+              onDaysChange={setHealthBookDays}
+              time={healthBookTime}
+              onTimeChange={(time) => setHealthBookTime(snapTimeToStep(time))}
+              daysLabel={t("pushSettings.daysLabel")}
+              timeLabel={t("pushSettings.timeLabel")}
+            />
+          ) : null}
         </div>
 
         <p className="pt-1 text-[0.65rem] font-semibold uppercase tracking-wide text-muted">

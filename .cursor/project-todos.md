@@ -8,6 +8,7 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 
 ## Ops (not product features)
 
+- [ ] **Object storage for photos** — Hetzner bucket in Nuremberg; app uploads go there; local disk fallback for old files. Bucket needs Hetzner login.
 - [x] **Admin audit filters** — free-text search no OOM; Expires from/to; removed hour/minute filters
 - [x] **Admin minimart Place pin black map** — Tailwind img max-width collapsed tiles after zoom; verified in browser (local)
 - [x] **Admin broadcast push** — Admin → What's new: free-text EN/BG push to owners+staff / owners / staff only
@@ -78,9 +79,11 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 
 ### БАБХ (open)
 
-Already have: Задачи (чеклисти), °C дневник, OCR доставки, брак. No second checklist product.
+Already have: Задачи (типове + шаблони), °C дневник, OCR доставки, брак, здравни книжки. No second checklist product.
 
-- [ ] **БАБХ templates** — готови шаблони в Задачи: хигиена обект, лична хигиена (+ обучение once)
+- [x] **Здравни книжки** — отделен модул: настройки по локации, икона за собственик/мениджър, списък CRUD
+- [x] **Здравни книжки известия** — напомняния преди изтичане, дни в Известия, собственик/мениджър
+- [x] **БАБХ templates** — dropped: магазинът сам прави шаблони в Задачи (хигиена, лична хигиена, обучение)
 - [ ] **БАБХ inbound** — входящ контрол дневник от document OCR (доставка → записи)
 - [ ] **БАБХ DDD** — архив протоколи + дата на следваща обработка / напомняне
 - [ ] **БАБХ pack** — месечен инспекторски пакет (PDF/екран): °C + задачи + брак + входящ

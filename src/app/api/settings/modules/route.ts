@@ -31,6 +31,7 @@ async function loadStoreModules(storeId: string, clientId: string) {
       moduleChecklists: true,
       moduleTemperature: true,
       moduleAnalytics: true,
+      moduleHealthBooks: true,
       scheduleOpenMin: true,
       scheduleCloseMin: true,
       client: {
@@ -43,6 +44,7 @@ async function loadStoreModules(storeId: string, clientId: string) {
           moduleChecklists: true,
           moduleTemperature: true,
           moduleAnalytics: true,
+          moduleHealthBooks: true,
         },
       },
     },
@@ -65,6 +67,7 @@ async function loadModuleStores(clientId: string, managedIds: string[]) {
       moduleChecklists: true,
       moduleTemperature: true,
       moduleAnalytics: true,
+      moduleHealthBooks: true,
     },
     orderBy: { name: "asc" },
   });
@@ -74,6 +77,7 @@ async function loadModuleStores(clientId: string, managedIds: string[]) {
     checklists: store.moduleChecklists !== false,
     temperature: store.moduleTemperature !== false,
     analytics: store.moduleAnalytics !== false,
+    healthBooks: store.moduleHealthBooks !== false,
   }));
 }
 
@@ -113,9 +117,11 @@ function modulesPayload(
     moduleChecklists: store.moduleChecklists,
     moduleTemperature: store.moduleTemperature,
     moduleAnalytics: store.moduleAnalytics,
+    moduleHealthBooks: store.moduleHealthBooks,
     accountChecklists: store.client.moduleChecklists,
     accountTemperature: store.client.moduleTemperature,
     accountAnalytics: store.client.moduleAnalytics,
+    accountHealthBooks: store.client.moduleHealthBooks,
   });
   const scheduleEnabled = store.client.scheduleEnabled ?? true;
   const hours = resolveScheduleHours({
@@ -140,9 +146,14 @@ function modulesPayload(
     checklists: parsed.checklists,
     temperature: parsed.temperature,
     analytics: parsed.analytics,
+    healthBooks: parsed.healthBooks,
     checklistsAccount: store.client.moduleChecklists !== false,
     temperatureAccount: store.client.moduleTemperature !== false,
     analyticsAccount: store.client.moduleAnalytics !== false,
+    healthBooksAccount: store.client.moduleHealthBooks === true,
+    healthBooksAny:
+      store.client.moduleHealthBooks === true &&
+      moduleStores.some((row) => row.healthBooks),
     moduleStores,
     incoming: INCOMING_MODULE_AVAILABLE,
   };
@@ -227,12 +238,15 @@ const patchSchema = z.object({
   checklists: z.boolean().optional(),
   temperature: z.boolean().optional(),
   analytics: z.boolean().optional(),
+  healthBooks: z.boolean().optional(),
   checklistsAccount: z.boolean().optional(),
   temperatureAccount: z.boolean().optional(),
   analyticsAccount: z.boolean().optional(),
+  healthBooksAccount: z.boolean().optional(),
   checklistsAll: z.boolean().optional(),
   temperatureAll: z.boolean().optional(),
   analyticsAll: z.boolean().optional(),
+  healthBooksAll: z.boolean().optional(),
   moduleStoreId: z.string().min(1).optional(),
 });
 
@@ -392,7 +406,8 @@ export async function PATCH(request: Request) {
   const wantsAccountModule =
     parsed.data.checklistsAccount != null ||
     parsed.data.temperatureAccount != null ||
-    parsed.data.analyticsAccount != null;
+    parsed.data.analyticsAccount != null ||
+    parsed.data.healthBooksAccount != null;
   if (wantsAccountModule && !isAccountOwner(session.clientRole)) {
     return NextResponse.json(
       { error: apiT(request, "errors.forbidden") },
@@ -412,6 +427,9 @@ export async function PATCH(request: Request) {
         ...(parsed.data.analyticsAccount != null
           ? { moduleAnalytics: parsed.data.analyticsAccount }
           : {}),
+        ...(parsed.data.healthBooksAccount != null
+          ? { moduleHealthBooks: parsed.data.healthBooksAccount }
+          : {}),
       },
     });
   }
@@ -420,7 +438,8 @@ export async function PATCH(request: Request) {
   const wantsStoreModule =
     parsed.data.checklists != null ||
     parsed.data.temperature != null ||
-    parsed.data.analytics != null;
+    parsed.data.analytics != null ||
+    parsed.data.healthBooks != null;
   if (wantsStoreModule && !managedIds.includes(moduleStoreId)) {
     return NextResponse.json(
       { error: apiT(request, "errors.noStoreAccess") },
@@ -438,7 +457,8 @@ export async function PATCH(request: Request) {
   const wantsAllLocations =
     parsed.data.checklistsAll != null ||
     parsed.data.temperatureAll != null ||
-    parsed.data.analyticsAll != null;
+    parsed.data.analyticsAll != null ||
+    parsed.data.healthBooksAll != null;
   if (wantsAllLocations) {
     if (managedIds.length === 0) {
       return NextResponse.json(
@@ -462,6 +482,9 @@ export async function PATCH(request: Request) {
         ...(parsed.data.analyticsAll != null
           ? { moduleAnalytics: parsed.data.analyticsAll }
           : {}),
+        ...(parsed.data.healthBooksAll != null
+          ? { moduleHealthBooks: parsed.data.healthBooksAll }
+          : {}),
       },
     });
   }
@@ -478,6 +501,9 @@ export async function PATCH(request: Request) {
           : {}),
         ...(parsed.data.analytics != null
           ? { moduleAnalytics: parsed.data.analytics }
+          : {}),
+        ...(parsed.data.healthBooks != null
+          ? { moduleHealthBooks: parsed.data.healthBooks }
           : {}),
       },
     });

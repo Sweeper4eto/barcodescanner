@@ -204,6 +204,24 @@ export function HubSettingsIcon({ className }: IconProps) {
   );
 }
 
+/** Health books: booklet with a person drawn on the cover */
+export function HubHealthBooksIcon({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path
+        d="M7.2 3.6h9.6A1.8 1.8 0 0 1 18.6 5.4v13.2a1.8 1.8 0 0 1-1.8 1.8H7.2A1.8 1.8 0 0 1 5.4 18.6V5.4A1.8 1.8 0 0 1 7.2 3.6Z"
+        {...base}
+      />
+      <path d="M8.6 3.6v16.8" {...base} />
+      <circle cx="13.7" cy="9.15" r="2.05" {...finer} />
+      <path
+        d="M10.55 16.85c.2-2.35 1.55-3.7 3.15-3.7s2.95 1.35 3.15 3.7"
+        {...finer}
+      />
+    </Glyph>
+  );
+}
+
 /** Температурен дневник — full snowflake left, thermometer right */
 export function HubTemperatureIcon({ className }: IconProps) {
   return (

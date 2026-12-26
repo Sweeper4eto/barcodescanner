@@ -15,6 +15,10 @@ import {
 
 const legacyDir = path.join(process.cwd(), "public", "uploads");
 
+test.beforeEach(() => {
+  delete process.env.EXPIRE365_OBJECT_STORAGE;
+});
+
 test("isLocalUploadPath only accepts /uploads image filenames", () => {
   assert.equal(isLocalUploadPath("/uploads/a.jpg"), true);
   assert.equal(isLocalUploadPath("https://cdn.example/a.jpg"), false);

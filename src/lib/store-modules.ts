@@ -6,7 +6,11 @@ import {
 /** Incoming goods control is not built yet. Always off. */
 export const INCOMING_MODULE_AVAILABLE = false;
 
-export type StoreModuleKey = "checklists" | "temperature" | "analytics";
+export type StoreModuleKey =
+  | "checklists"
+  | "temperature"
+  | "analytics"
+  | "healthBooks";
 
 export type StoreModuleSettings = {
   scheduleEnabled?: boolean;
@@ -14,6 +18,7 @@ export type StoreModuleSettings = {
   checklists: boolean;
   temperature: boolean;
   analytics: boolean;
+  healthBooks: boolean;
   incoming: false;
 };
 
@@ -23,6 +28,7 @@ export type ModuleStoreRow = {
   checklists: boolean;
   temperature: boolean;
   analytics: boolean;
+  healthBooks: boolean;
 };
 
 /** True when every listed location has this module on. Empty list is off. */
@@ -41,14 +47,24 @@ export function isAccountStoreModuleOn(
   return accountOn !== false && storeOn !== false;
 }
 
+/** Health books stay off until the account master is turned on. Location null counts as on. */
+export function isHealthBooksModuleOn(
+  accountOn: boolean | null | undefined,
+  storeOn: boolean | null | undefined,
+): boolean {
+  return accountOn === true && storeOn !== false;
+}
+
 export function parseStoreModuleSettings(input: {
   scheduleAccess?: string | null;
   moduleChecklists?: boolean | null;
   moduleTemperature?: boolean | null;
   moduleAnalytics?: boolean | null;
+  moduleHealthBooks?: boolean | null;
   accountChecklists?: boolean | null;
   accountTemperature?: boolean | null;
   accountAnalytics?: boolean | null;
+  accountHealthBooks?: boolean | null;
 }): StoreModuleSettings {
   return {
     scheduleAccess: parseScheduleAccess(input.scheduleAccess),
@@ -63,6 +79,10 @@ export function parseStoreModuleSettings(input: {
     analytics: isAccountStoreModuleOn(
       input.accountAnalytics,
       input.moduleAnalytics,
+    ),
+    healthBooks: isHealthBooksModuleOn(
+      input.accountHealthBooks,
+      input.moduleHealthBooks,
     ),
     incoming: false,
   };

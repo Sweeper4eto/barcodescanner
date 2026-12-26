@@ -16,11 +16,13 @@ export async function isStoreModuleEnabled(
       moduleChecklists: true,
       moduleTemperature: true,
       moduleAnalytics: true,
+      moduleHealthBooks: true,
       client: {
         select: {
           moduleChecklists: true,
           moduleTemperature: true,
           moduleAnalytics: true,
+          moduleHealthBooks: true,
         },
       },
     },
@@ -36,6 +38,11 @@ export async function isStoreModuleEnabled(
     return isAccountStoreModuleOn(
       store.client.moduleTemperature,
       store.moduleTemperature,
+    );
+  }
+  if (module === "healthBooks") {
+    return (
+      store.client.moduleHealthBooks === true && store.moduleHealthBooks !== false
     );
   }
   return isAccountStoreModuleOn(

@@ -2146,6 +2146,118 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Задачи: На дата е за конкретен ден. Еднократно е задача, която се прави само веднъж, без значение кога.",
     href: "/app/checklists",
   },
+  {
+    key: "2026-12-health-books",
+    titleEn:
+      "Health books: owners and managers can turn the module on in Settings, then track expiry dates from a new Home icon.",
+    titleBg:
+      "Здравни книжки: собственици и мениджъри пускат модула от Настройки и следят сроковете от нова икона на Начало.",
+    href: "/app/health-books",
+  },
+  {
+    key: "2026-12-health-books-icon",
+    titleEn:
+      "The Health books Home icon is now a booklet with a person on the cover.",
+    titleBg:
+      "Иконата Здр. книжки на Начало вече е книжка с човече върху нея.",
+    href: "/app",
+  },
+  {
+    key: "2026-12-health-books-calendar",
+    titleEn:
+      "Health books use the same expiry calendar as products, with day, month, and year.",
+    titleBg:
+      "Здравните книжки ползват същия календар като стоките, с ден, месец и година.",
+    href: "/app/health-books",
+  },
+  {
+    key: "2026-12-health-books-cards",
+    titleEn:
+      "Health books now use the same cards as the expiry list, with name, location, expiry date, and days left.",
+    titleBg:
+      "Здравните книжки вече са в същите карти като списъка с годност, с име, обект, дата на изтичане и оставащи дни.",
+    href: "/app/health-books",
+  },
+  {
+    key: "2026-12-health-books-add",
+    titleEn:
+      "Health books start empty. Add picks a team member from a list or a person without an account, with one Name field.",
+    titleBg:
+      "Здравните книжки започват празни. Добави избира човек от екипа от списък или човек без акаунт, с едно поле Име.",
+    href: "/app/health-books",
+  },
+  {
+    key: "2026-12-health-books-name",
+    titleEn:
+      "Health books take a team member's Name. Username is used only when Name is empty. People without an account still get a typed Name.",
+    titleBg:
+      "Здравните книжки взимат Името на човек от екипа. Потребителското име се ползва само ако няма Име. За човек без акаунт Име се въвежда.",
+    href: "/app/health-books",
+  },
+  {
+    key: "2026-12-health-books-save",
+    titleEn:
+      "Add health book keeps Save off until Name and date are filled. A past date shows a warning. Cards show locations on one line.",
+    titleBg:
+      "Добави книжка държи Запази изключен, докато Име и дата не са попълнени. Минала дата показва предупреждение. Картите показват обектите на един ред.",
+    href: "/app/health-books",
+  },
+  {
+    key: "2026-12-health-books-edit-name",
+    titleEn:
+      "A health book copies the team member Name, then the book Name can be edited on its own.",
+    titleBg:
+      "Здравната книжка копира Името на човека от екипа. После Името на книжката може да се редактира самостоятелно.",
+    href: "/app/health-books",
+  },
+  {
+    key: "2026-12-health-books-employee-label",
+    titleEn:
+      "Add health book now lists Employee without an account.",
+    titleBg:
+      "В Добави книжка опцията вече е Служител без акаунт.",
+    href: "/app/health-books",
+  },
+  {
+    key: "2026-12-health-books-clear-scroll",
+    titleEn:
+      "On Add health book, Clear stays fully visible beside the date.",
+    titleBg:
+      "В Добави книжка Изчисти остава изцяло видимо до датата.",
+    href: "/app/health-books",
+  },
+  {
+    key: "2026-12-health-books-scroll-fade",
+    titleEn:
+      "A long health books list fades at the bottom while more people remain below.",
+    titleBg:
+      "Дългият списък със здравни книжки се замъглява отдолу, докато има още хора надолу.",
+    href: "/app/health-books",
+  },
+  {
+    key: "2026-12-hub-scroll-fade",
+    titleEn:
+      "Screens without the expiry footer fade at the bottom while more content remains below.",
+    titleBg:
+      "Екраните без футър на Годност се замъгляват отдолу, докато има още съдържание надолу.",
+    href: "/app/settings",
+  },
+  {
+    key: "2026-12-health-book-notify",
+    titleEn:
+      "Owners and managers can set how many days before a health book expires to get a reminder.",
+    titleBg:
+      "Собственици и мениджъри могат да изберат колко дни преди изтичане на здравна книжка да получат напомняне.",
+    href: "/app/settings/notifications",
+  },
+  {
+    key: "2026-12-task-filter-dropdowns",
+    titleEn:
+      "Task period and type filters are two dropdowns side by side, both set to All by default.",
+    titleBg:
+      "Филтрите за период и тип в Задачи са два падащи списъка един до друг и по подразбиране са Всички.",
+    href: "/app/checklists",
+  },
 ];
 
 

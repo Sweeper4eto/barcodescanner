@@ -50,6 +50,8 @@ type Props = {
   showTypeHint?: boolean;
   /** Tighter spacing for constrained screens (e.g. scan details). */
   compact?: boolean;
+  /** Override the default expiry date caption. */
+  dateLabel?: string;
 };
 
 export const ExpiryDatePicker = forwardRef<ExpiryDatePickerHandle, Props>(
@@ -60,6 +62,7 @@ export const ExpiryDatePicker = forwardRef<ExpiryDatePickerHandle, Props>(
       allowPast = false,
       showTypeHint = true,
       compact = false,
+      dateLabel,
     },
     ref,
   ) {
@@ -322,7 +325,7 @@ export const ExpiryDatePicker = forwardRef<ExpiryDatePickerHandle, Props>(
               : "text-sm font-medium text-foreground"
           }
         >
-          {t("expiry.dateLabel")}
+          {dateLabel ?? t("expiry.dateLabel")}
         </p>
 
         <div className="rounded-xl border border-input-border bg-transparent p-2">

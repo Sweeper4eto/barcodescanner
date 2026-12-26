@@ -3,14 +3,15 @@ import assert from "node:assert/strict";
 import {
   areAllModuleStoresOn,
   isAccountStoreModuleOn,
+  isHealthBooksModuleOn,
   isScheduleVisibleOnHome,
   parseStoreModuleSettings,
 } from "../src/lib/store-modules";
 
 test("areAllModuleStoresOn is on only when every location is on", () => {
   const stores = [
-    { checklists: true, temperature: true, analytics: true },
-    { checklists: true, temperature: false, analytics: true },
+    { checklists: true, temperature: true, analytics: true, healthBooks: true },
+    { checklists: true, temperature: false, analytics: true, healthBooks: true },
   ];
   assert.equal(areAllModuleStoresOn(stores, "checklists"), true);
   assert.equal(areAllModuleStoresOn(stores, "temperature"), false);
@@ -19,13 +20,13 @@ test("areAllModuleStoresOn is on only when every location is on", () => {
 
 test("areAllModuleStoresOn turns back on when the last location is turned on", () => {
   const offOne = [
-    { checklists: true, temperature: true, analytics: true },
-    { checklists: false, temperature: true, analytics: true },
+    { checklists: true, temperature: true, analytics: true, healthBooks: true },
+    { checklists: false, temperature: true, analytics: true, healthBooks: true },
   ];
   assert.equal(areAllModuleStoresOn(offOne, "checklists"), false);
   const allOn = [
-    { checklists: true, temperature: true, analytics: true },
-    { checklists: true, temperature: true, analytics: true },
+    { checklists: true, temperature: true, analytics: true, healthBooks: true },
+    { checklists: true, temperature: true, analytics: true, healthBooks: true },
   ];
   assert.equal(areAllModuleStoresOn(allOn, "checklists"), true);
 });
@@ -43,7 +44,16 @@ test("parseStoreModuleSettings defaults and incoming always false", () => {
   assert.equal(parsed.checklists, true);
   assert.equal(parsed.temperature, true);
   assert.equal(parsed.analytics, true);
+  assert.equal(parsed.healthBooks, false);
   assert.equal(parsed.incoming, false);
+});
+
+test("isHealthBooksModuleOn needs the account master on", () => {
+  assert.equal(isHealthBooksModuleOn(true, true), true);
+  assert.equal(isHealthBooksModuleOn(true, undefined), true);
+  assert.equal(isHealthBooksModuleOn(false, true), false);
+  assert.equal(isHealthBooksModuleOn(undefined, true), false);
+  assert.equal(isHealthBooksModuleOn(true, false), false);
 });
 
 test("parseStoreModuleSettings respects explicit flags", () => {
@@ -52,11 +62,14 @@ test("parseStoreModuleSettings respects explicit flags", () => {
     moduleChecklists: false,
     moduleTemperature: false,
     moduleAnalytics: false,
+    moduleHealthBooks: true,
+    accountHealthBooks: true,
   });
   assert.equal(parsed.scheduleAccess, "public");
   assert.equal(parsed.checklists, false);
   assert.equal(parsed.temperature, false);
   assert.equal(parsed.analytics, false);
+  assert.equal(parsed.healthBooks, true);
 });
 
 test("parseStoreModuleSettings account master off hides every location", () => {

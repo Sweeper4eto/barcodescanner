@@ -1,9 +1,8 @@
-import { readFile } from "fs/promises";
 import type { DocumentOcrRow } from "@/lib/document-ai";
 import { db } from "@/lib/db";
 import { isPushConfigured, sendPushToUser } from "@/lib/push";
 import { formatSupportTicketNumber } from "@/lib/support-ticket";
-import { resolveLocalUploadPath, saveUploadBuffer } from "@/lib/upload";
+import { readUploadBuffer, saveUploadBuffer } from "@/lib/upload";
 
 export const DOCUMENT_EXPIRY_ALERT_TOPIC = "ocr_expiry_alert";
 
@@ -93,16 +92,16 @@ export async function readDocumentAlertImage(source: {
       return { buffer, ext: extFromImageHeader(raw.slice(0, comma)) };
     }
     if (source.imagePath) {
-      const filePath = await resolveLocalUploadPath(source.imagePath);
-      if (!filePath) {
+      const buffer = await readUploadBuffer(source.imagePath);
+      if (!buffer) {
         console.error(
           `document expiry alert: temp upload missing ${source.imagePath}`,
         );
         return null;
       }
       return {
-        buffer: await readFile(filePath),
-        ext: filePath.split(".").pop()?.toLowerCase() || "jpg",
+        buffer,
+        ext: source.imagePath.split(".").pop()?.toLowerCase() || "jpg",
       };
     }
     console.error("document expiry alert: parse body had no dataUrl or imagePath");

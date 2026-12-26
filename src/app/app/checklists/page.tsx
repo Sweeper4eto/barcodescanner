@@ -15,6 +15,7 @@ import {
 import { LoadingSpinnerPage } from "@/components/loading-spinner";
 import { MobilePageHeader } from "@/components/mobile-page-header";
 import { RemoveConfirmDialog } from "@/components/remove-confirm-dialog";
+import { MenuSelect } from "@/components/menu-select";
 import { SearchField } from "@/components/search-field";
 import { useAppSession } from "@/components/app-session-provider";
 import { useT } from "@/components/i18n-provider";
@@ -260,26 +261,6 @@ export default function ChecklistsPage() {
       return;
     }
     setSelectedYmd(next);
-  }
-
-  /** Keep filter chips on-screen when the list height collapses after a filter change. */
-  function setRecurrenceFilterStable(
-    next: "all" | "daily" | "weekly" | "monthly" | "once" | "anytime",
-    anchor: HTMLElement | null,
-  ) {
-    if (next === recurrenceFilter) return;
-    const beforeTop = anchor?.getBoundingClientRect().top;
-    setRecurrenceFilter(next);
-    if (beforeTop == null) return;
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        if (!anchor.isConnected) return;
-        const delta = anchor.getBoundingClientRect().top - beforeTop;
-        if (Math.abs(delta) >= 1) {
-          window.scrollBy(0, delta);
-        }
-      });
-    });
   }
 
   const dayTasks = useMemo(() => {
@@ -697,75 +678,37 @@ export default function ChecklistsPage() {
         />
       </div>
 
-      <div
-        className="mb-3 grid grid-cols-3 gap-1 rounded-xl border border-card-border p-1"
-        role="tablist"
-        aria-label={t("checklists.filterLabel")}
-      >
-        {(
-          [
-            { id: "daily", label: t("checklists.filterDaily") },
-            { id: "weekly", label: t("checklists.filterWeekly") },
-            { id: "monthly", label: t("checklists.filterMonthly") },
-            { id: "once", label: t("checklists.filterOnce") },
-            { id: "anytime", label: t("checklists.filterAnytime") },
-            { id: "all", label: t("checklists.filterAll") },
-          ] as const
-        ).map((opt) => {
-          const active = recurrenceFilter === opt.id;
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={(event) =>
-                setRecurrenceFilterStable(opt.id, event.currentTarget)
-              }
-              className={`rounded-lg px-1 py-2 text-center text-[11px] font-semibold leading-tight ${
-                active
-                  ? "border border-primary text-primary"
-                  : "border border-transparent text-muted"
-              }`}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
-      </div>
-
-      <div
-        className="mb-3 flex flex-wrap gap-1 rounded-xl border border-card-border p-1"
-        role="tablist"
-        aria-label={t("checklists.filterKindLabel")}
-      >
-        {(
-          [
-            { id: "all", label: t("checklists.filterKindAll") },
-            { id: "general", label: t("checklists.kindGeneral") },
-            { id: "personal_hygiene", label: t("checklists.kindPersonalHygiene") },
-            { id: "store_hygiene", label: t("checklists.kindStoreHygiene") },
-            { id: "training", label: t("checklists.kindTraining") },
-          ] as const
-        ).map((opt) => {
-          const active = kindFilter === opt.id;
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setKindFilter(opt.id)}
-              className={`shrink-0 rounded-lg px-2 py-2 text-center text-[11px] font-semibold leading-tight ${
-                active
-                  ? "border border-primary text-primary"
-                  : "border border-transparent text-muted"
-              }`}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
+      <div className="mb-3 grid grid-cols-2 gap-2">
+        <MenuSelect
+          label={t("checklists.filterLabel")}
+          value={recurrenceFilter}
+          options={[
+            { value: "all", label: t("checklists.filterAll") },
+            { value: "daily", label: t("checklists.filterDaily") },
+            { value: "weekly", label: t("checklists.filterWeekly") },
+            { value: "monthly", label: t("checklists.filterMonthly") },
+            { value: "once", label: t("checklists.filterOnce") },
+            { value: "anytime", label: t("checklists.filterAnytime") },
+          ]}
+          onChange={setRecurrenceFilter}
+          size="compact"
+          buttonClassName="flex h-9 w-full min-w-0 items-center gap-1.5 rounded-lg border border-input-border bg-transparent px-2.5 text-left text-sm text-foreground"
+        />
+        <MenuSelect
+          label={t("checklists.filterKindLabel")}
+          value={kindFilter}
+          options={[
+            { value: "all", label: t("checklists.filterKindAll") },
+            { value: "general", label: t("checklists.kindGeneral") },
+            { value: "personal_hygiene", label: t("checklists.kindPersonalHygiene") },
+            { value: "store_hygiene", label: t("checklists.kindStoreHygiene") },
+            { value: "training", label: t("checklists.kindTraining") },
+          ]}
+          onChange={setKindFilter}
+          size="compact"
+          buttonClassName="flex h-9 w-full min-w-0 items-center gap-1.5 rounded-lg border border-input-border bg-transparent px-2.5 text-left text-sm text-foreground"
+          menuAlign="end"
+        />
       </div>
 
       {error ? (

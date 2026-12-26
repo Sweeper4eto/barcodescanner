@@ -66,6 +66,7 @@ export function HomeHubHome() {
     checklists: boolean;
     temperature: boolean;
     analytics: boolean;
+    healthBooksAny: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -181,6 +182,7 @@ export function HomeHubHome() {
         const data = (await res.json()) as StoreModuleSettings & {
           scheduleEnabled?: boolean;
           scheduleSeeAllStores?: boolean;
+          healthBooksAny?: boolean;
         };
         if (cancelled) return;
         setModules({
@@ -190,6 +192,7 @@ export function HomeHubHome() {
           checklists: data.checklists,
           temperature: data.temperature,
           analytics: data.analytics !== false,
+          healthBooksAny: Boolean(data.healthBooksAny),
         });
       } catch {
         /* hub still works with defaults off until retry */
@@ -223,6 +226,11 @@ export function HomeHubHome() {
         TEMPERATURE_FEATURE_ENABLED &&
         (modules?.temperature ?? true),
       settings: isOwner && stores.length > 0 && retail,
+      healthBooks:
+        isOwner &&
+        retail &&
+        stores.length > 0 &&
+        Boolean(modules?.healthBooksAny),
     };
   }, [
     modules,

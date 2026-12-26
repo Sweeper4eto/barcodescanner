@@ -7,9 +7,16 @@ import {
   mergeClientDefaults,
   messageKeyForExpiryPrefsError,
   prefsFromUserRow,
-  prefsHaveNoAlertTiers,
   prefsToUserData,
 } from "@/lib/expiry-notification-prefs";
+import { healthBookNotifyAvailableForUser } from "@/lib/health-book-notify";
+import {
+  alertsFullyOff,
+  healthBookNotifyPrefsFromUserRow,
+  healthBookNotifyPrefsSchema,
+  healthBookNotifyPrefsToUserData,
+  messageKeyForHealthBookNotifyError,
+} from "@/lib/health-book-notify-prefs";
 import { userPrefsSelect } from "@/lib/push-expiry";
 import { apiT } from "@/i18n";
 
@@ -27,10 +34,20 @@ async function sessionOrForbidden(request: Request) {
 function serializePrefs(
   prefs: ReturnType<typeof mergeClientDefaults>,
   stores: Array<{ id: string; name: string }>,
+  healthBooks: {
+    available: boolean;
+    enabled: boolean;
+    days: number;
+    time: string;
+  },
 ) {
   return {
     ...prefs,
     stores,
+    healthBooksAvailable: healthBooks.available,
+    healthBookEnabled: healthBooks.enabled,
+    healthBookDays: healthBooks.days,
+    healthBookTime: healthBooks.time,
   };
 }
 
@@ -42,6 +59,17 @@ export async function GET(request: Request) {
     where: { id: session.userId },
     select: {
       ...userPrefsSelect,
+      clientId: true,
+      clientRole: true,
+      healthBookNotifyEnabled: true,
+      healthBookNotifyDays: true,
+      healthBookNotifyTime: true,
+      client: {
+        select: {
+          ...userPrefsSelect.client.select,
+          homeUser: true,
+        },
+      },
       storeLinks: {
         where: { store: { active: true } },
         select: { store: { select: { id: true, name: true } } },
@@ -61,9 +89,21 @@ export async function GET(request: Request) {
     clientDefaultsFromRow(user.client ?? undefined),
   );
   const stores = user.storeLinks.map((link) => link.store);
+  const healthBooks = healthBookNotifyPrefsFromUserRow(user);
+  const available = await healthBookNotifyAvailableForUser({
+    userId: session.userId,
+    clientId: user.clientId,
+    clientRole: user.clientRole,
+    homeUser: user.client?.homeUser === true,
+  });
 
   return NextResponse.json({
-    settings: serializePrefs(prefs, stores),
+    settings: serializePrefs(prefs, stores, {
+      available,
+      enabled: healthBooks.enabled,
+      days: healthBooks.days,
+      time: healthBooks.time,
+    }),
   });
 }
 
@@ -95,16 +135,69 @@ export async function PATCH(request: Request) {
     }
   }
 
+  const user = await db.user.findUnique({
+    where: { id: session.userId },
+    select: {
+      clientId: true,
+      clientRole: true,
+      healthBookNotifyEnabled: true,
+      healthBookNotifyDays: true,
+      healthBookNotifyTime: true,
+      client: { select: { homeUser: true } },
+    },
+  });
+  if (!user) {
+    return NextResponse.json(
+      { error: apiT(request, "errors.forbidden") },
+      { status: 403 },
+    );
+  }
+
+  const available = await healthBookNotifyAvailableForUser({
+    userId: session.userId,
+    clientId: user.clientId,
+    clientRole: user.clientRole,
+    homeUser: user.client?.homeUser === true,
+  });
+
+  let healthBooks = healthBookNotifyPrefsFromUserRow(user);
+  if (available) {
+    const healthParsed = healthBookNotifyPrefsSchema.safeParse(json);
+    if (!healthParsed.success) {
+      return NextResponse.json(
+        {
+          error: apiT(
+            request,
+            messageKeyForHealthBookNotifyError(healthParsed.error),
+          ),
+        },
+        { status: 400 },
+      );
+    }
+    healthBooks = {
+      enabled: healthParsed.data.healthBookEnabled,
+      days: healthParsed.data.healthBookDays,
+      time: healthParsed.data.healthBookTime,
+    };
+  }
+
   const prefs = { ...parsed.data, customized: true };
-  const alertsOff = prefsHaveNoAlertTiers(prefs);
+  const alertsOff = alertsFullyOff({
+    earlyEnabled: prefs.earlyEnabled,
+    urgentEnabled: prefs.urgentEnabled,
+    healthBooksAvailable: available,
+    healthBookEnabled: healthBooks.enabled,
+  });
 
   await db.user.update({
     where: { id: session.userId },
-    data: prefsToUserData(prefs),
+    data: {
+      ...prefsToUserData(prefs),
+      ...(available ? healthBookNotifyPrefsToUserData(healthBooks) : {}),
+    },
   });
 
-  // Saving with both Early and Urgent off turns alerts off entirely —
-  // drop server-side push subscriptions so home "Enable expiry alerts" is off.
+  // Saving with every available alert off turns push off on this account.
   if (alertsOff) {
     await db.pushSubscription.deleteMany({
       where: { userId: session.userId },
@@ -118,7 +211,12 @@ export async function PATCH(request: Request) {
   });
 
   return NextResponse.json({
-    settings: serializePrefs(prefs, stores),
+    settings: serializePrefs(prefs, stores, {
+      available,
+      enabled: healthBooks.enabled,
+      days: healthBooks.days,
+      time: healthBooks.time,
+    }),
     alertsDisabled: alertsOff,
   });
 }

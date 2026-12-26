@@ -66,11 +66,15 @@ test("settings modules GET/PATCH per store for owner", async () => {
   assert.equal(get.data.checklists, true);
   assert.equal(get.data.temperature, true);
   assert.equal(get.data.analytics, true);
+  assert.equal(get.data.healthBooks, false);
   assert.equal(get.data.checklistsAccount, true);
   assert.equal(get.data.temperatureAccount, true);
   assert.equal(get.data.analyticsAccount, true);
+  assert.equal(get.data.healthBooksAccount, false);
+  assert.equal(get.data.healthBooksAny, false);
   assert.equal(get.data.moduleStores.length, 1);
   assert.equal(get.data.moduleStores[0].checklists, true);
+  assert.equal(get.data.moduleStores[0].healthBooks, true);
   assert.equal(get.data.incoming, false);
   assert.equal(get.data.scheduleAccess, "private");
   assert.equal(get.data.scheduleSeeAllStores, false);
@@ -357,6 +361,96 @@ test("owner All toggle turns every location off and back on", async () => {
   assert.ok(
     allOn.data.moduleStores.every(
       (row: { checklists: boolean }) => row.checklists === true,
+    ),
+  );
+});
+
+test("owner can turn health books on for all locations and one location off", async () => {
+  const client = await seedClientWithStore(db);
+  const storeA = client.stores[0]!;
+  const storeB = await db.store.create({
+    data: { clientId: client.id, name: "Store B", monthlyFee: 20 },
+  });
+  const owner = await seedUserWithAccess(db, client.id, storeA.id, "mod_owner_hb");
+  await db.userStore.create({
+    data: { userId: owner.id, storeId: storeB.id },
+  });
+  await db.user.update({
+    where: { id: owner.id },
+    data: { clientRole: "OWNER" },
+  });
+  const login = await loginUser("mod_owner_hb", "password123");
+  assert.ok(login.ok);
+  await setMockSession(login.token);
+
+  const before = await jsonRequest(modulesGet, {
+    url: `http://localhost/api/settings/modules?storeId=${storeA.id}`,
+  });
+  assert.equal(before.response.status, 200);
+  assert.equal(before.data.healthBooksAccount, false);
+  assert.equal(before.data.healthBooksAny, false);
+  assert.equal(before.data.moduleStores.length, 2);
+  assert.ok(
+    before.data.moduleStores.every(
+      (row: { healthBooks: boolean }) => row.healthBooks === true,
+    ),
+  );
+
+  const on = await jsonRequest(modulesPatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ storeId: storeA.id, healthBooksAccount: true }),
+  });
+  assert.equal(on.response.status, 200);
+  assert.equal(on.data.healthBooksAccount, true);
+  assert.equal(on.data.healthBooks, true);
+  assert.equal(on.data.healthBooksAny, true);
+  assert.ok(
+    on.data.moduleStores.every(
+      (row: { healthBooks: boolean }) => row.healthBooks === true,
+    ),
+  );
+
+  const offB = await jsonRequest(modulesPatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: storeA.id,
+      moduleStoreId: storeB.id,
+      healthBooks: false,
+    }),
+  });
+  assert.equal(offB.response.status, 200);
+  assert.equal(offB.data.healthBooksAccount, true);
+  assert.equal(offB.data.healthBooksAny, true);
+  const storeBRow = offB.data.moduleStores.find(
+    (row: { id: string }) => row.id === storeB.id,
+  );
+  assert.equal(storeBRow.healthBooks, false);
+
+  const allOff = await jsonRequest(modulesPatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ storeId: storeA.id, healthBooksAll: false }),
+  });
+  assert.equal(allOff.response.status, 200);
+  assert.equal(allOff.data.healthBooksAny, false);
+  assert.ok(
+    allOff.data.moduleStores.every(
+      (row: { healthBooks: boolean }) => row.healthBooks === false,
+    ),
+  );
+
+  const allOn = await jsonRequest(modulesPatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ storeId: storeA.id, healthBooksAll: true }),
+  });
+  assert.equal(allOn.response.status, 200);
+  assert.equal(allOn.data.healthBooksAny, true);
+  assert.ok(
+    allOn.data.moduleStores.every(
+      (row: { healthBooks: boolean }) => row.healthBooks === true,
     ),
   );
 });
