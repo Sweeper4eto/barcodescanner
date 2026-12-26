@@ -1,7 +1,6 @@
 /**
  * Private photo storage. Local disk stays the default.
- * When Hetzner S3 env is set, new photos go to the bucket.
- * Old files on disk are still readable.
+ * When Hetzner S3 env is set, photos are read and written in the bucket only.
  */
 
 import {

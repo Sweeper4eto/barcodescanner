@@ -13,7 +13,7 @@
 | ORM | Prisma 7 + `@prisma/adapter-better-sqlite3` (`src/lib/db.ts`) |
 | Auth | JWT само в **httpOnly** cookie `expire365_session`. Няма втори cookie, четим от JavaScript. След вход URL носи `?__session=` за миг (отговор 200 записва cookie); страницата маха параметъра |
 | Баркод | html5-qrcode и допълнителни декодери |
-| Снимки | По подразбиране `data/uploads`. При `EXPIRE365_S3_*` новите снимки отиват в Hetzner Object Storage. Старите файлове на диска още се четат. `GET /uploads/:filename` — само логнат потребител с право (`canViewUpload`). Каталожна снимка: всеки логнат. Снимка само на ред в годност: този магазин + админ |
+| Снимки | По подразбиране `data/uploads`. При `EXPIRE365_S3_*` снимките се пазят в Hetzner Object Storage. Правилата за снимане и гледане остават същите. `GET /uploads/:filename`: само логнат потребител с право (`canViewUpload`). Каталожна снимка: всеки логнат. Снимка само на ред в годност: този магазин + админ |
 | PWA | Web manifest, service worker, икони за „Добави на началния екран“ |
 | Админ guard | Всички `/api/admin/*` през `requireAdminResponse` (`src/lib/admin-guard.ts`) |
 

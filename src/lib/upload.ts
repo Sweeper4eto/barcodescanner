@@ -108,7 +108,7 @@ export async function resolveLocalUploadPath(
   return null;
 }
 
-/** Photo bytes from object storage, or from local disk for older files. */
+/** Photo bytes from object storage when it is on, otherwise from local disk. */
 export async function readUploadBuffer(
   imagePath: string | null | undefined,
 ): Promise<Buffer | null> {
@@ -116,7 +116,7 @@ export async function readUploadBuffer(
   const filename = imagePath!.slice("/uploads/".length);
   if (isObjectStorageEnabled()) {
     const stored = await getStoredUpload(filename);
-    if (stored) return stored.body;
+    return stored?.body ?? null;
   }
   const filePath = await resolveLocalUploadPath(imagePath);
   if (!filePath) return null;
@@ -137,8 +137,7 @@ async function writeOwner(filename: string, userId: string): Promise<void> {
 export async function readUploadOwner(filename: string): Promise<string | null> {
   if (!isSafeUploadFilename(filename)) return null;
   if (isObjectStorageEnabled()) {
-    const storedOwner = await readStoredUploadOwner(filename);
-    if (storedOwner) return storedOwner;
+    return readStoredUploadOwner(filename);
   }
   for (const candidate of candidatePaths(`${filename}.owner`)) {
     try {

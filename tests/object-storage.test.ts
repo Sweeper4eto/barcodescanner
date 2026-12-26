@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { access } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import {
   isObjectStorageEnabled,
   objectStorageMode,
+  putStoredUpload,
   resetMemoryObjectStorage,
 } from "../src/lib/object-storage";
 import {
@@ -52,9 +54,10 @@ test("new photos go to object storage and stay readable", async () => {
   );
 });
 
-test("old local photos still open after object storage is enabled", async () => {
+test("object storage ignores leftover disk photos until they are copied", async () => {
   delete process.env.EXPIRE365_OBJECT_STORAGE;
   const saved = await saveDataUrl(dataUrl, "legacy-user");
+  const filename = saved.slice("/uploads/".length);
   const absolute = await resolveLocalUploadPath(saved);
   assert.ok(absolute);
   await access(absolute!);
@@ -62,12 +65,15 @@ test("old local photos still open after object storage is enabled", async () => 
   process.env.EXPIRE365_OBJECT_STORAGE = "memory";
   resetMemoryObjectStorage();
 
+  assert.equal(await readUploadBuffer(saved), null);
+  assert.equal(await readUploadOwner(filename), null);
+
+  const diskBytes = await readFile(absolute!);
+  await putStoredUpload(filename, diskBytes, "legacy-user");
+
   const bytes = await readUploadBuffer(saved);
   assert.ok(bytes);
   assert.deepEqual(bytes, tinyJpeg);
-  assert.equal(
-    await readUploadOwner(saved.slice("/uploads/".length)),
-    "legacy-user",
-  );
+  assert.equal(await readUploadOwner(filename), "legacy-user");
   assert.equal(await deleteLocalUpload(saved), true);
 });

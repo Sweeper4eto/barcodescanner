@@ -1,6 +1,7 @@
 /**
  * Copy local upload files into the configured Hetzner bucket.
- * Does not delete local files. Safe to re-run: existing keys are overwritten
+ * Does not delete local files. After this, the app reads the bucket only
+ * when S3 env is set. Safe to re-run: existing keys are overwritten
  * with the same bytes.
  *
  *   npx tsx scripts/migrate-uploads-to-object-storage.ts
