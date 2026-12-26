@@ -130,19 +130,7 @@ const s3Store: ObjectStore = {
       const owner = result.Metadata?.owneruserid?.trim() || null;
       return { body, ownerUserId: owner };
     } catch (error) {
-      const name = error instanceof Error ? error.name : "";
-      const status =
-        typeof error === "object" &&
-        error !== null &&
-        "$metadata" in error &&
-        typeof (error as { $metadata?: { httpStatusCode?: number } }).$metadata
-          ?.httpStatusCode === "number"
-          ? (error as { $metadata: { httpStatusCode: number } }).$metadata
-              .httpStatusCode
-          : 0;
-      if (name === "NoSuchKey" || name === "NotFound" || status === 404) {
-        return null;
-      }
+      if (isS3Missing(error)) return null;
       throw error;
     }
   },
@@ -151,6 +139,25 @@ const s3Store: ObjectStore = {
     await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
   },
 };
+
+function s3ErrorStatus(error: unknown): { name: string; status: number } {
+  const name = error instanceof Error ? error.name : "";
+  const status =
+    typeof error === "object" &&
+    error !== null &&
+    "$metadata" in error &&
+    typeof (error as { $metadata?: { httpStatusCode?: number } }).$metadata
+      ?.httpStatusCode === "number"
+      ? (error as { $metadata: { httpStatusCode: number } }).$metadata
+          .httpStatusCode
+      : 0;
+  return { name, status };
+}
+
+function isS3Missing(error: unknown): boolean {
+  const { name, status } = s3ErrorStatus(error);
+  return name === "NoSuchKey" || name === "NotFound" || status === 404;
+}
 
 function activeStore(): ObjectStore | null {
   const mode = objectStorageMode();
@@ -207,8 +214,24 @@ export async function deleteStoredUpload(filename: string): Promise<boolean> {
 export async function readStoredUploadOwner(
   filename: string,
 ): Promise<string | null> {
-  const stored = await getStoredUpload(filename);
-  return stored?.ownerUserId ?? null;
+  const mode = objectStorageMode();
+  if (mode === "off") return null;
+  if (mode === "memory") {
+    return memoryObjects.get(objectKeyForUpload(filename))?.ownerUserId ?? null;
+  }
+  const { client, bucket } = getS3();
+  try {
+    const head = await client.send(
+      new HeadObjectCommand({
+        Bucket: bucket,
+        Key: objectKeyForUpload(filename),
+      }),
+    );
+    return head.Metadata?.owneruserid?.trim() || null;
+  } catch (error) {
+    if (isS3Missing(error)) return null;
+    throw error;
+  }
 }
 
 /** Test helper. */

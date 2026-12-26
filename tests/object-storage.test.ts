@@ -6,6 +6,7 @@ import {
   isObjectStorageEnabled,
   objectStorageMode,
   putStoredUpload,
+  readStoredUploadOwner,
   resetMemoryObjectStorage,
 } from "../src/lib/object-storage";
 import {
@@ -75,5 +76,22 @@ test("object storage ignores leftover disk photos until they are copied", async 
   assert.ok(bytes);
   assert.deepEqual(bytes, tinyJpeg);
   assert.equal(await readUploadOwner(filename), "legacy-user");
+  assert.equal(await deleteLocalUpload(saved), true);
+});
+
+test("object storage owner is read without loading the photo bytes", async () => {
+  process.env.EXPIRE365_OBJECT_STORAGE = "memory";
+  resetMemoryObjectStorage();
+
+  const saved = await saveDataUrl(dataUrl, "owner-only");
+  const filename = saved.slice("/uploads/".length);
+
+  assert.equal(await readStoredUploadOwner(filename), "owner-only");
+  assert.equal(await readUploadOwner(filename), "owner-only");
+  assert.equal(await readStoredUploadOwner("missing-owner.jpg"), null);
+
+  const bytes = await readUploadBuffer(saved);
+  assert.ok(bytes);
+  assert.deepEqual(bytes, tinyJpeg);
   assert.equal(await deleteLocalUpload(saved), true);
 });

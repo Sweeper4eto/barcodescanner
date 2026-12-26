@@ -8,7 +8,7 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 
 ## Ops (not product features)
 
-- [ ] **Object storage for photos** prod photos copied to `expire365-uploads` (707/707). Disk copies kept. Viewing and capture rules restored to the pre-storage logic. Live app still has disk fallback until deploy.
+- [ ] **Object storage for photos** prod photos copied to `expire365-uploads`. Owner check now uses bucket metadata only, photo downloaded once. Live app still needs deploy for this speed fix.
 - [x] **Admin audit filters** — free-text search no OOM; Expires from/to; removed hour/minute filters
 - [x] **Admin minimart Place pin black map** — Tailwind img max-width collapsed tiles after zoom; verified in browser (local)
 - [x] **Admin broadcast push** — Admin → What's new: free-text EN/BG push to owners+staff / owners / staff only

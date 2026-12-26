@@ -2258,6 +2258,12 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Филтрите за период и тип в Задачи са два падащи списъка един до друг и по подразбиране са Всички.",
     href: "/app/checklists",
   },
+  {
+    key: "2026-12-faster-stored-photos",
+    titleEn: "Product and task photos open faster.",
+    titleBg: "Снимките на артикули и задачи се отварят по-бързо.",
+    href: "/app/expiry",
+  },
 ];
 
 
