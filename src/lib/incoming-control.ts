@@ -4,6 +4,7 @@ import {
   incomingCalendarYmd,
   incomingDayBounds,
   incomingJournalYmd,
+  incomingRemovedPurgeCutoff,
   isIncomingYmd,
   normalizeIncomingHeader,
   type IncomingDocumentDetail,
@@ -28,6 +29,7 @@ export {
 
 export const INCOMING_MANUAL_PAGE_MAX = 20;
 export const INCOMING_DELETE_MAX = 50;
+export const activeIncomingWhere = { removedAt: null } as const;
 
 export const INCOMING_DOCUMENT_KINDS = ["invoice", "goods_receipt"] as const;
 
@@ -47,6 +49,7 @@ export async function listIncomingDocumentsForDay(storeId: string, date: string)
   const documents = await db.incomingDocument.findMany({
     where: {
       storeId,
+      ...activeIncomingWhere,
       OR: [
         { journalYmd: date },
         {
@@ -83,7 +86,7 @@ const incomingSearchInclude = {
 /** Search every journal day at this location by document fields or linked products. */
 export async function searchIncomingDocuments(storeId: string, query: string) {
   const documents = await db.incomingDocument.findMany({
-    where: { storeId },
+    where: { storeId, ...activeIncomingWhere },
     include: incomingSearchInclude,
     orderBy: { uploadedAt: "desc" },
   });
@@ -119,14 +122,56 @@ export async function searchIncomingDocuments(storeId: string, query: string) {
   );
 }
 
+export type IncomingDeletedDocument = {
+  id: string;
+  storeId: string;
+  supplierName: string | null;
+  fileLabel: string | null;
+  documentNumber: string | null;
+  journalYmd: string | null;
+};
+
+/** Soft-delete incoming copies. Files stay until the 3-month purge. */
 export async function deleteIncomingDocuments(
   storeId: string,
   ids: string[],
-): Promise<number> {
+): Promise<IncomingDeletedDocument[]> {
   const uniqueIds = [...new Set(ids.map((id) => id.trim()).filter(Boolean))];
-  if (uniqueIds.length === 0) return 0;
+  if (uniqueIds.length === 0) return [];
   const documents = await db.incomingDocument.findMany({
-    where: { storeId, id: { in: uniqueIds } },
+    where: { storeId, id: { in: uniqueIds }, ...activeIncomingWhere },
+    select: {
+      id: true,
+      storeId: true,
+      supplierName: true,
+      fileLabel: true,
+      documentNumber: true,
+      journalYmd: true,
+      uploadedAt: true,
+    },
+  });
+  if (documents.length === 0) return [];
+  await db.incomingDocument.updateMany({
+    where: { storeId, id: { in: documents.map((doc) => doc.id) } },
+    data: { removedAt: new Date() },
+  });
+  return documents.map((doc) => ({
+    id: doc.id,
+    storeId: doc.storeId,
+    supplierName: doc.supplierName,
+    fileLabel: doc.fileLabel,
+    documentNumber: doc.documentNumber,
+    journalYmd: incomingJournalYmd(doc),
+  }));
+}
+
+/** Hard-delete soft-removed incoming copies and their files after 3 months. */
+export async function purgeRemovedIncomingDocuments(
+  now = new Date(),
+): Promise<number> {
+  const cutoff = incomingRemovedPurgeCutoff(now);
+  const documents = await db.incomingDocument.findMany({
+    where: { removedAt: { not: null, lt: cutoff } },
     select: {
       id: true,
       filePath: true,
@@ -139,8 +184,9 @@ export async function deleteIncomingDocuments(
       await deleteLocalUpload(photo.imagePath);
     }
   }
+  if (documents.length === 0) return 0;
   const result = await db.incomingDocument.deleteMany({
-    where: { storeId, id: { in: documents.map((doc) => doc.id) } },
+    where: { id: { in: documents.map((doc) => doc.id) } },
   });
   return result.count;
 }

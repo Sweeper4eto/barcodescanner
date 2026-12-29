@@ -84,7 +84,7 @@ Already have: Задачи (типове + шаблони), °C дневник, 
 - [x] **Здравни книжки** — отделен модул: настройки по локации, икона за собственик/мениджър, списък CRUD
 - [x] **Здравни книжки известия** — напомняния преди изтичане, дни в Известия, собственик/мениджър
 - [x] **БАБХ templates** — dropped: магазинът сам прави шаблони в Задачи (хигиена, лична хигиена, обучение)
-- [x] **БАБХ inbound** — journal by day, page copies, expiry links, consent, search and delete.
+- [x] **БАБХ inbound audit** — log incoming actions; soft-delete with 3-month file purge; restore from audit; incoming audit filter.
 - [ ] **БАБХ DDD** — архив протоколи + дата на следваща обработка / напомняне
 - [ ] **БАБХ pack** — месечен инспекторски пакет (PDF/екран): °C + задачи + брак + входящ
 - [ ] **БАБХ inspector** — read-only достъп / линк за проверка (after pack)

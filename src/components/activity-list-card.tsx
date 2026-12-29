@@ -326,7 +326,7 @@ export function ActivityListCard({
   );
 }
 
-/** Simpler ticket for non-product audit rows (login, etc.). */
+/** Simpler ticket for non-product audit rows (login, incoming, etc.). */
 export function ActivityGenericCard({
   username,
   storeName,
@@ -334,6 +334,14 @@ export function ActivityGenericCard({
   eventLabel,
   eventClassName,
   detail,
+  selectionMode = false,
+  selected = false,
+  selectionDisabled = false,
+  showRevert = false,
+  showReverted = false,
+  onLongPressSelect,
+  onToggleSelected,
+  onRevert,
 }: {
   username: string;
   storeName: string | null;
@@ -341,29 +349,140 @@ export function ActivityGenericCard({
   eventLabel: string;
   eventClassName: string;
   detail: string | null;
+  selectionMode?: boolean;
+  selected?: boolean;
+  selectionDisabled?: boolean;
+  showRevert?: boolean;
+  showReverted?: boolean;
+  onLongPressSelect?: () => void;
+  onToggleSelected?: () => void;
+  onRevert?: () => void;
 }) {
+  const { t } = useT();
+  const longPressTimer = useRef<number | null>(null);
+  const longPressTriggered = useRef(false);
+  const pointerStart = useRef<{ x: number; y: number } | null>(null);
+
+  function clearLongPress() {
+    if (longPressTimer.current !== null) {
+      window.clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  }
+
+  function handlePointerDown(event: ReactPointerEvent) {
+    if (selectionMode || !onLongPressSelect || !showRevert) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    longPressTriggered.current = false;
+    pointerStart.current = { x: event.clientX, y: event.clientY };
+    clearLongPress();
+    longPressTimer.current = window.setTimeout(() => {
+      longPressTriggered.current = true;
+      longPressTimer.current = null;
+      window.getSelection()?.removeAllRanges();
+      onLongPressSelect();
+    }, LONG_PRESS_MS);
+  }
+
+  function handlePointerMove(event: ReactPointerEvent) {
+    if (!pointerStart.current || longPressTimer.current === null) return;
+    const dx = Math.abs(event.clientX - pointerStart.current.x);
+    const dy = Math.abs(event.clientY - pointerStart.current.y);
+    if (dx > 10 || dy > 10) clearLongPress();
+  }
+
+  function handlePointerEnd() {
+    clearLongPress();
+    pointerStart.current = null;
+  }
+
   return (
-    <article className="flex w-full overflow-hidden rounded-xl border app-ticket-gradient">
+    <article
+      className={`flex w-full touch-manipulation select-none overflow-hidden rounded-xl border transition-colors [-webkit-touch-callout:none] ${
+        selected
+          ? "border-primary bg-selected ring-1 ring-primary/50"
+          : "app-ticket-gradient"
+      } ${selectionMode && showRevert ? "cursor-pointer" : ""} ${
+        selectionDisabled ? "opacity-45" : ""
+      }`}
+      aria-pressed={selectionMode ? selected : undefined}
+      onClick={
+        selectionMode
+          ? () => {
+              if (longPressTriggered.current) {
+                longPressTriggered.current = false;
+                return;
+              }
+              if (!showRevert || selectionDisabled) return;
+              onToggleSelected?.();
+            }
+          : undefined
+      }
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerEnd}
+      onPointerCancel={handlePointerEnd}
+      onPointerLeave={handlePointerEnd}
+      onContextMenu={(event) => {
+        if (showRevert && onLongPressSelect) event.preventDefault();
+      }}
+    >
       <div className="w-1 shrink-0 self-stretch bg-card-border" aria-hidden />
-      <div className="min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <ActivityMetaHeader
           username={username}
           storeName={storeName}
           occurredAt={occurredAt}
           trailing={
-            <span
-              className={`inline-block max-w-[9rem] break-words rounded-full px-1.5 py-px text-center text-[0.6rem] font-medium leading-tight ${eventClassName}`}
-              title={eventLabel}
-            >
-              {eventLabel}
-            </span>
+            selectionMode && showRevert ? (
+              <span
+                className={`flex size-5 items-center justify-center rounded-md border text-[10px] font-bold ${
+                  selected
+                    ? "border-primary bg-selected text-primary"
+                    : "border-zinc-300/70 text-transparent"
+                }`}
+                aria-hidden
+              >
+                ✓
+              </span>
+            ) : (
+              <span
+                className={`inline-block max-w-[9rem] break-words rounded-full px-1.5 py-px text-center text-[0.6rem] font-medium leading-tight ${eventClassName}`}
+                title={eventLabel}
+              >
+                {eventLabel}
+              </span>
+            )
           }
         />
-        {detail ? (
-          <p className="break-words px-2.5 py-1.5 text-xs leading-snug text-muted">
-            {detail}
-          </p>
-        ) : null}
+        <div className="flex min-w-0 items-start justify-between gap-2 px-2.5 py-1.5">
+          {detail ? (
+            <p className="min-w-0 flex-1 break-words text-xs leading-snug text-muted">
+              {detail}
+            </p>
+          ) : (
+            <span className="min-w-0 flex-1" />
+          )}
+          {!selectionMode && showReverted ? (
+            <span className="shrink-0 text-[0.6rem] font-medium text-muted">
+              {t("team.activityAlreadyReverted")}
+            </span>
+          ) : null}
+          {!selectionMode && showRevert ? (
+            <button
+              type="button"
+              aria-label={t("team.activityRevert")}
+              title={t("team.activityRevert")}
+              className="flex h-6 shrink-0 items-center justify-center rounded-md border border-primary px-1.5 text-[0.65rem] font-semibold leading-none text-primary"
+              onClick={(event) => {
+                event.stopPropagation();
+                onRevert?.();
+              }}
+            >
+              {t("team.activityRevert")}
+            </button>
+          ) : null}
+        </div>
       </div>
     </article>
   );

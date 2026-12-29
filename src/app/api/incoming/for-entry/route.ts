@@ -54,6 +54,7 @@ export async function GET(request: Request) {
   const documents = [];
   for (const link of links) {
     if (link.document.storeId !== storeId) continue;
+    if (link.document.removedAt) continue;
     if (seen.has(link.document.id)) continue;
     seen.add(link.document.id);
     documents.push(toIncomingListItem(link.document));

@@ -1,5 +1,14 @@
 import { temperatureCalendarYmd } from "@/lib/temperature";
 
+export const INCOMING_REMOVED_RETENTION_MONTHS = 3;
+
+/** Soft-deleted incoming files stay until this cutoff, then cron purges them. */
+export function incomingRemovedPurgeCutoff(now = new Date()): Date {
+  const cutoff = new Date(now.getTime());
+  cutoff.setMonth(cutoff.getMonth() - INCOMING_REMOVED_RETENTION_MONTHS);
+  return cutoff;
+}
+
 export type IncomingDocumentListItem = {
   id: string;
   filePath: string;

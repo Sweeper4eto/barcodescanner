@@ -3,8 +3,16 @@ import { z } from "zod";
 import { requireSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
+  auditFieldChange,
+  auditIncomingRemoved,
+  auditIncomingUpdated,
+} from "@/lib/audit-details";
+import { logAuditEvent } from "@/lib/audit-log";
+import {
+  activeIncomingWhere,
   deleteIncomingDocuments,
   incomingDocumentInclude,
+  incomingJournalYmd,
   requireIncomingAccess,
   toIncomingDetail,
 } from "@/lib/incoming-control";
@@ -31,7 +39,7 @@ function emptyToNull(value: string | null | undefined): string | null {
 
 async function loadDocument(id: string, storeId: string) {
   return db.incomingDocument.findFirst({
-    where: { id, storeId },
+    where: { id, storeId, ...activeIncomingWhere },
     include: incomingDocumentInclude,
   });
 }
@@ -165,6 +173,38 @@ export async function PATCH(
   }
 
   const doc = await loadDocument(id, parsed.data.storeId);
+  if (doc) {
+    await logAuditEvent(
+      request,
+      session,
+      "incoming_updated",
+      auditIncomingUpdated({
+        supplierName: doc.supplierName,
+        fileLabel: doc.fileLabel,
+        storeName: store.name,
+        changes: [
+          auditFieldChange("supplier", existing.supplierName, doc.supplierName),
+          auditFieldChange(
+            "address",
+            existing.supplierAddress,
+            doc.supplierAddress,
+          ),
+          auditFieldChange("taxId", existing.supplierTaxId, doc.supplierTaxId),
+          auditFieldChange("kind", existing.documentKind, doc.documentKind),
+          auditFieldChange(
+            "number",
+            existing.documentNumber,
+            doc.documentNumber,
+          ),
+          auditFieldChange("date", existing.documentDate, doc.documentDate),
+          auditFieldChange("recipient", existing.recipient, doc.recipient),
+          auditFieldChange("comment", existing.comment, doc.comment),
+          parsed.data.photoDataUrl ? "extra photo added" : null,
+        ],
+      }),
+      { storeId: parsed.data.storeId },
+    );
+  }
   return NextResponse.json({ document: doc ? toIncomingDetail(doc) : null });
 }
 
@@ -204,6 +244,30 @@ export async function DELETE(
       { status: 404 },
     );
   }
-  await deleteIncomingDocuments(storeId, [id]);
-  return NextResponse.json({ deleted: 1 });
+  const deleted = await deleteIncomingDocuments(storeId, [id]);
+  const row = deleted[0];
+  if (row) {
+    await logAuditEvent(
+      request,
+      session,
+      "incoming_removed",
+      auditIncomingRemoved({
+        supplierName: row.supplierName,
+        fileLabel: row.fileLabel,
+        documentNumber: row.documentNumber,
+        journalYmd: row.journalYmd,
+        storeName: store.name,
+      }),
+      {
+        entityType: "incoming_document",
+        entityId: row.id,
+        storeId,
+        payload: {
+          soft: true,
+          journalYmd: row.journalYmd ?? incomingJournalYmd(existing),
+        },
+      },
+    );
+  }
+  return NextResponse.json({ deleted: deleted.length });
 }

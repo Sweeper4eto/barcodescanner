@@ -754,8 +754,20 @@ test("incoming delete removes the copy and keeps the expiry item", async () => {
     method: "DELETE",
   });
   assert.equal(deleted.response.status, 200);
-  assert.equal(await db.incomingDocument.count({ where: { storeId: store.id } }), 0);
+  const hidden = await db.incomingDocument.findFirstOrThrow({
+    where: { storeId: store.id },
+  });
+  assert.ok(hidden.removedAt);
+  assert.equal(hidden.filePath, stored.filePath);
+  const listed = await jsonRequest(incomingGet, {
+    url: `http://localhost/api/incoming?storeId=${store.id}&date=${incomingCalendarYmd()}`,
+  });
+  assert.equal(listed.data.documents.length, 0);
   assert.equal(await db.inventoryEntry.count({ where: { storeId: store.id } }), 1);
+  const removedAudit = await db.auditLog.findFirst({
+    where: { event: "incoming_removed", entityId: stored.id },
+  });
+  assert.ok(removedAudit);
 });
 
 test("incoming bulk delete removes selected documents only", async () => {
@@ -796,7 +808,123 @@ test("incoming bulk delete removes selected documents only", async () => {
   });
   assert.equal(deleted.response.status, 200);
   assert.equal(deleted.data.deleted, 1);
-  const left = await db.incomingDocument.findMany({ where: { storeId: store.id } });
+  const left = await db.incomingDocument.findMany({
+    where: { storeId: store.id, removedAt: null },
+  });
   assert.equal(left.length, 1);
   assert.equal(left[0]?.fileLabel, "Keep me");
+  const dropped = await db.incomingDocument.findUnique({ where: { id: dropId } });
+  assert.ok(dropped?.removedAt);
+});
+
+test("owner can restore a soft-deleted incoming document from activity", async () => {
+  const client = await seedClientWithStore(db);
+  const store = client.stores[0]!;
+  await loginAs(client.id, store.id, "in_restore");
+  await enableIncoming(store.id);
+
+  const created = await jsonRequest(incomingPost, {
+    url: "http://localhost/api/incoming",
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      date: incomingCalendarYmd(),
+      pages: [{ dataUrl: tinyJpeg, label: "Restore me" }],
+    }),
+  });
+  assert.equal(created.response.status, 200);
+  const docId = created.data.documents[0].id as string;
+  const added = await db.auditLog.findFirst({
+    where: { event: "incoming_added", storeId: store.id },
+  });
+  assert.ok(added);
+
+  const deleted = await jsonRequestWithId(incomingDelete, docId, {
+    url: `http://localhost/api/incoming/${docId}?storeId=${store.id}`,
+    method: "DELETE",
+  });
+  assert.equal(deleted.response.status, 200);
+
+  const { GET: activityGet } = await import(
+    "../src/app/api/team/activity-log/route"
+  );
+  const { POST: activityRevertPost } = await import(
+    "../src/app/api/team/activity-log/revert/route"
+  );
+  const activity = await jsonRequest(activityGet, {
+    url: "http://localhost/api/team/activity-log?filter=incoming",
+  });
+  assert.equal(activity.response.status, 200);
+  const events = (activity.data.entries as Array<{ event: string }>).map(
+    (row) => row.event,
+  );
+  assert.ok(events.includes("incoming_added"));
+  assert.ok(events.includes("incoming_removed"));
+  assert.ok(!events.includes("inventory_added"));
+
+  const removeRow = (
+    activity.data.entries as Array<{
+      id: string;
+      event: string;
+      revertible?: boolean;
+    }>
+  ).find((row) => row.event === "incoming_removed");
+  assert.equal(removeRow?.revertible, true);
+
+  const reverted = await jsonRequest(activityRevertPost, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ auditId: removeRow!.id }),
+  });
+  assert.equal(reverted.response.status, 200, JSON.stringify(reverted.data));
+
+  const restored = await db.incomingDocument.findUnique({ where: { id: docId } });
+  assert.equal(restored?.removedAt, null);
+  const listed = await jsonRequest(incomingGet, {
+    url: `http://localhost/api/incoming?storeId=${store.id}&date=${incomingCalendarYmd()}`,
+  });
+  assert.equal(listed.data.documents.length, 1);
+});
+
+test("incoming purge removes soft-deleted copies after three months", async () => {
+  const client = await seedClientWithStore(db);
+  const store = client.stores[0]!;
+  await loginAs(client.id, store.id, "in_purge");
+  await enableIncoming(store.id);
+
+  const created = await jsonRequest(incomingPost, {
+    url: "http://localhost/api/incoming",
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      date: incomingCalendarYmd(),
+      pages: [{ dataUrl: tinyJpeg, label: "Purge me" }],
+    }),
+  });
+  assert.equal(created.response.status, 200);
+  const docId = created.data.documents[0].id as string;
+  await jsonRequestWithId(incomingDelete, docId, {
+    url: `http://localhost/api/incoming/${docId}?storeId=${store.id}`,
+    method: "DELETE",
+  });
+
+  const { purgeRemovedIncomingDocuments } = await import(
+    "../src/lib/incoming-control"
+  );
+  assert.equal(await purgeRemovedIncomingDocuments(new Date()), 0);
+  assert.ok(await db.incomingDocument.findUnique({ where: { id: docId } }));
+
+  const old = new Date();
+  old.setMonth(old.getMonth() - 4);
+  await db.incomingDocument.update({
+    where: { id: docId },
+    data: { removedAt: old },
+  });
+  assert.equal(await purgeRemovedIncomingDocuments(new Date()), 1);
+  assert.equal(
+    await db.incomingDocument.findUnique({ where: { id: docId } }),
+    null,
+  );
 });

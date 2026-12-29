@@ -11,7 +11,10 @@ import { activeBuyListWhere } from "@/lib/buy-list";
 import { db } from "@/lib/db";
 import type { AuditEvent } from "@/lib/audit-log";
 
-export type AuditEntityType = "inventory_entry" | "buy_list_entry";
+export type AuditEntityType =
+  | "inventory_entry"
+  | "buy_list_entry"
+  | "incoming_document";
 
 export type AuditRevertPayload = Record<string, unknown>;
 
@@ -43,6 +46,7 @@ export const REVERTIBLE_EVENTS: readonly AuditEvent[] = [
   "buy_list_merged",
   "buy_list_removed",
   "buy_list_updated",
+  "incoming_removed",
 ] as const;
 
 const REVERTIBLE_SET = new Set<string>(REVERTIBLE_EVENTS);
@@ -104,7 +108,9 @@ export function listRevertStatus(entry: {
     return { revertible: false, revertBlockedReason: "legacy" };
   }
   if (
-    (entry.event === "inventory_removed" || entry.event === "buy_list_removed") &&
+    (entry.event === "inventory_removed" ||
+      entry.event === "buy_list_removed" ||
+      entry.event === "incoming_removed") &&
     asBool(payload.soft) === false
   ) {
     return { revertible: false, revertBlockedReason: "hard_deleted" };
@@ -158,6 +164,23 @@ async function revertInventoryRemoved(
   await db.inventoryEntry.update({
     where: { id: entry.id },
     data: { removedAt: null, writeOffQuantity: null },
+  });
+}
+
+async function revertIncomingRemoved(
+  documentId: string,
+  storeId: string,
+  clientId: string,
+) {
+  await assertStoreClient(storeId, clientId);
+  const doc = await db.incomingDocument.findFirst({
+    where: { id: documentId, storeId },
+  });
+  if (!doc) throw new AuditRevertError("purged");
+  if (!doc.removedAt) throw new AuditRevertError("conflict");
+  await db.incomingDocument.update({
+    where: { id: doc.id },
+    data: { removedAt: null },
   });
 }
 
@@ -453,6 +476,9 @@ export async function applyAuditRevert(
       return;
     case "buy_list_removed":
       await revertBuyListRemoved(row.entityId, storeId, clientId);
+      return;
+    case "incoming_removed":
+      await revertIncomingRemoved(row.entityId, storeId, clientId);
       return;
     case "inventory_added":
       await revertInventoryAdded(row.entityId, storeId, clientId, payload);

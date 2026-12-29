@@ -665,3 +665,59 @@ export function auditBuyListUpdated(input: {
     auditFieldChange("qty", input.beforeQty, input.afterQty),
   ]);
 }
+
+export function auditIncomingAdded(input: {
+  supplierName?: string | null;
+  fileLabel?: string | null;
+  documentNumber?: string | null;
+  journalYmd?: string | null;
+  storeName: string;
+  source: "manual" | "import";
+}): string {
+  const title =
+    input.supplierName?.trim() ||
+    input.fileLabel?.trim() ||
+    "incoming document";
+  return auditJoin([
+    `incoming "${title}"`,
+    input.documentNumber?.trim() ? `number ${input.documentNumber.trim()}` : null,
+    input.journalYmd ? `day ${input.journalYmd}` : null,
+    `store "${input.storeName}"`,
+    input.source,
+  ]);
+}
+
+export function auditIncomingUpdated(input: {
+  supplierName?: string | null;
+  fileLabel?: string | null;
+  storeName: string;
+  changes?: Array<string | null>;
+}): string {
+  const title =
+    input.supplierName?.trim() ||
+    input.fileLabel?.trim() ||
+    "incoming document";
+  return auditSubjectWithChanges(`incoming "${title}"`, [
+    `store "${input.storeName}"`,
+    ...(input.changes ?? []),
+  ]);
+}
+
+export function auditIncomingRemoved(input: {
+  supplierName?: string | null;
+  fileLabel?: string | null;
+  documentNumber?: string | null;
+  journalYmd?: string | null;
+  storeName: string;
+}): string {
+  const title =
+    input.supplierName?.trim() ||
+    input.fileLabel?.trim() ||
+    "incoming document";
+  return auditJoin([
+    `removed incoming "${title}"`,
+    input.documentNumber?.trim() ? `number ${input.documentNumber.trim()}` : null,
+    input.journalYmd ? `day ${input.journalYmd}` : null,
+    `store "${input.storeName}"`,
+  ]);
+}

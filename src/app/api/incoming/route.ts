@@ -16,6 +16,8 @@ import {
   toIncomingListItem,
 } from "@/lib/incoming-control";
 import { queueIncomingHeaderOcr } from "@/lib/incoming-header-ocr";
+import { auditIncomingAdded, auditIncomingRemoved } from "@/lib/audit-details";
+import { logAuditEvent } from "@/lib/audit-log";
 import { UploadError } from "@/lib/upload";
 import { apiT } from "@/i18n";
 
@@ -121,6 +123,22 @@ export async function POST(request: Request) {
       include: incomingDocumentInclude,
       orderBy: { uploadedAt: "desc" },
     });
+    for (const doc of documents) {
+      await logAuditEvent(
+        request,
+        session,
+        "incoming_added",
+        auditIncomingAdded({
+          supplierName: doc.supplierName,
+          fileLabel: doc.fileLabel,
+          documentNumber: doc.documentNumber,
+          journalYmd: doc.journalYmd,
+          storeName: store.name,
+          source: "manual",
+        }),
+        { storeId: parsed.data.storeId },
+      );
+    }
     return NextResponse.json({
       documents: documents.map(toIncomingListItem),
     });
@@ -175,5 +193,25 @@ export async function DELETE(request: Request) {
     parsed.data.storeId,
     parsed.data.ids,
   );
-  return NextResponse.json({ deleted });
+  for (const row of deleted) {
+    await logAuditEvent(
+      request,
+      session,
+      "incoming_removed",
+      auditIncomingRemoved({
+        supplierName: row.supplierName,
+        fileLabel: row.fileLabel,
+        documentNumber: row.documentNumber,
+        journalYmd: row.journalYmd,
+        storeName: store.name,
+      }),
+      {
+        entityType: "incoming_document",
+        entityId: row.id,
+        storeId: parsed.data.storeId,
+        payload: { soft: true, journalYmd: row.journalYmd },
+      },
+    );
+  }
+  return NextResponse.json({ deleted: deleted.length });
 }

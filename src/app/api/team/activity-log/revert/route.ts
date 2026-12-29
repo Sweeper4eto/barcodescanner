@@ -10,7 +10,7 @@ import { logAuditEvent } from "@/lib/audit-log";
 import { db } from "@/lib/db";
 import { apiT } from "@/i18n";
 
-export const BULK_REVERT_MAX = 50;
+const BULK_REVERT_MAX = 50;
 
 const bodySchema = z
   .object({
@@ -115,7 +115,10 @@ async function revertOne(
     auditJoin([`reverted ${row.event}`, row.details ? row.details : null]),
     row.entityType && row.entityId
       ? {
-          entityType: row.entityType as "inventory_entry" | "buy_list_entry",
+          entityType: row.entityType as
+            | "inventory_entry"
+            | "buy_list_entry"
+            | "incoming_document",
           entityId: row.entityId,
           storeId: row.storeId,
           payload: {

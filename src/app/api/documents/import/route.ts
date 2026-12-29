@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
+  auditIncomingAdded,
   auditInventoryAdded,
   auditInventoryMerged,
 } from "@/lib/audit-details";
@@ -337,6 +338,18 @@ export async function POST(request: Request) {
           });
           documentId = doc.id;
           createdDocumentIds.push(doc.id);
+          await logAuditEvent(
+            request,
+            session,
+            "incoming_added",
+            auditIncomingAdded({
+              fileLabel: doc.fileLabel,
+              journalYmd: doc.journalYmd,
+              storeName: store.name,
+              source: "import",
+            }),
+            { storeId: parsed.data.storeId },
+          );
         } catch (error) {
           if (error instanceof UploadError) {
             return NextResponse.json(

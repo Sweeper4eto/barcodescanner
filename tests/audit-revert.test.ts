@@ -77,5 +77,19 @@ test("parseAuditPayload tolerates bad JSON", () => {
 test("REVERTIBLE_EVENTS covers inventory and buy-list mutations", () => {
   assert.ok(REVERTIBLE_EVENTS.includes("inventory_updated"));
   assert.ok(REVERTIBLE_EVENTS.includes("buy_list_removed"));
+  assert.ok(REVERTIBLE_EVENTS.includes("incoming_removed"));
   assert.ok(!REVERTIBLE_EVENTS.includes("login" as never));
+});
+
+test("listRevertStatus allows soft incoming removes with payload", () => {
+  assert.deepEqual(
+    listRevertStatus({
+      event: "incoming_removed",
+      entityType: "incoming_document",
+      entityId: "in_1",
+      payloadJson: JSON.stringify({ soft: true }),
+      revertedAt: null,
+    }),
+    { revertible: true },
+  );
 });

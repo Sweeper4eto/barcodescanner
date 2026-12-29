@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { purgeRemovedIncomingDocuments } from "@/lib/incoming-control";
 import { purgeExpiredInventory } from "@/lib/inventory-purge";
 import { sendExpiryDigests } from "@/lib/push-expiry";
 import { apiT } from "@/i18n";
@@ -21,8 +22,9 @@ export async function POST(request: Request) {
   }
 
   const purged = await purgeExpiredInventory();
+  const incomingPurged = await purgeRemovedIncomingDocuments();
   const push = await sendExpiryDigests();
-  return NextResponse.json({ purged, push });
+  return NextResponse.json({ purged, incomingPurged, push });
 }
 
 export async function GET(request: Request) {

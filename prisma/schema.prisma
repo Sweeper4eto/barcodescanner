@@ -541,11 +541,14 @@ model IncomingDocument {
   recipient        String?
   comment          String?
   headerOcrStatus  String   @default("pending")
+  /** Soft-delete timestamp. Files stay until the 3-month purge. */
+  removedAt        DateTime?
   photos           IncomingDocumentPhoto[]
   entries          IncomingDocumentEntry[]
 
   @@index([storeId, uploadedAt])
   @@index([storeId, journalYmd])
+  @@index([storeId, removedAt])
   @@index([addedByUserId])
 }
 

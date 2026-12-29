@@ -46,16 +46,16 @@ export async function extractIncomingHeader(
 export async function runIncomingHeaderOcr(documentId: string): Promise<void> {
   const doc = await db.incomingDocument.findUnique({
     where: { id: documentId },
-    select: { id: true, filePath: true, headerOcrStatus: true },
+    select: { id: true, filePath: true, headerOcrStatus: true, removedAt: true },
   });
-  if (!doc) return;
+  if (!doc || doc.removedAt) return;
   try {
     const dataUrl = await documentDataUrlFromPath(doc.filePath);
     const header = await extractIncomingHeader(dataUrl);
     const current = await db.incomingDocument.findUnique({
       where: { id: documentId },
     });
-    if (!current) return;
+    if (!current || current.removedAt) return;
     await db.incomingDocument.update({
       where: { id: documentId },
       data: {

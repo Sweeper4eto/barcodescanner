@@ -271,6 +271,34 @@ test.describe("Incoming control journal", () => {
       timeout: 15_000,
     });
 
+    await page.goto("/app/team/activity");
+    await expect(page.getByRole("heading", { name: "Activity log" })).toBeVisible();
+    await page.getByRole("button", { name: "Event type" }).click();
+    await page.getByRole("option", { name: "Incoming control" }).click();
+    await expect(page.getByText("Incoming document removed")).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByText("Incoming document added")).toBeVisible();
+    await page.getByRole("button", { name: "Revert" }).click();
+    await expect(
+      page.getByRole("dialog", { name: "Revert this action?" }),
+    ).toBeVisible();
+    await page
+      .getByRole("dialog", { name: "Revert this action?" })
+      .getByRole("button", { name: "Revert" })
+      .click();
+    await expect(page.getByText("Action reverted.")).toBeVisible({
+      timeout: 15_000,
+    });
+
+    await page.goto(`/app/incoming?storeId=${user.storeId}`);
+    await page.getByRole("textbox", { name: "Supplier, document, or product" }).fill(
+      "Демо Доставчик",
+    );
+    await expect(page.getByRole("button", { name: /Added by/ })).toBeVisible({
+      timeout: 15_000,
+    });
+
     await openExpiryShowingAll(page, user.storeId);
     await expect(page.getByRole("article")).toHaveCount(0);
     await assertNoNextJsOverlay(page);

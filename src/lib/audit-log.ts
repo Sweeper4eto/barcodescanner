@@ -58,6 +58,9 @@ export type AuditEvent =
   | "schedule_day_finalized"
   | "schedule_day_reopened"
   | "schedule_settings_updated"
+  | "incoming_added"
+  | "incoming_updated"
+  | "incoming_removed"
   | "activity_reverted";
 
 export type AuditFilter =
@@ -69,6 +72,7 @@ export type AuditFilter =
   | "inventory_write_off"
   | "checklists"
   | "schedule"
+  | "incoming"
   | "products"
   | "admin";
 
@@ -109,6 +113,12 @@ export const SCHEDULE_EVENTS: AuditEvent[] = [
   "schedule_day_finalized",
   "schedule_day_reopened",
   "schedule_settings_updated",
+];
+
+export const INCOMING_EVENTS: AuditEvent[] = [
+  "incoming_added",
+  "incoming_updated",
+  "incoming_removed",
 ];
 
 const INVENTORY_EVENTS: AuditEvent[] = [
@@ -306,6 +316,8 @@ function eventsForFilter(filter: AuditFilter): AuditEvent[] | null {
       return CHECKLIST_EVENTS;
     case "schedule":
       return SCHEDULE_EVENTS;
+    case "incoming":
+      return INCOMING_EVENTS;
     case "products":
       return PRODUCT_EVENTS;
     case "admin":
@@ -332,6 +344,7 @@ export const OWNER_ACTIVITY_EVENTS: AuditEvent[] = [
   ...INVENTORY_EVENTS,
   ...PRODUCT_EVENTS,
   ...SCHEDULE_EVENTS,
+  ...INCOMING_EVENTS,
   "user_updated",
   "user_deleted",
 ];
@@ -341,6 +354,7 @@ export type OwnerActivityFilter =
   | "auth"
   | "inventory"
   | "schedule"
+  | "incoming"
   | "products";
 
 export type AuditLogQuery = {

@@ -8,6 +8,7 @@ import {
   incomingDocumentMatchesQuery,
   incomingFilePreviewKind,
   incomingJournalYmd,
+  incomingRemovedPurgeCutoff,
   isIncomingYmd,
   normalizeIncomingHeader,
 } from "../src/lib/incoming-shared";
@@ -126,4 +127,9 @@ test("incomingFilePreviewKind opens photos, PDFs, text copies, and spreadsheets"
     ),
     "file",
   );
+});
+
+test("incomingRemovedPurgeCutoff is three calendar months back", () => {
+  const cutoff = incomingRemovedPurgeCutoff(new Date("2026-12-29T12:00:00.000Z"));
+  assert.equal(cutoff.toISOString().slice(0, 10), "2026-09-29");
 });

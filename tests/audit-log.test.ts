@@ -6,9 +6,11 @@ import {
   auditScheduleDayStatus,
   auditScheduleParticipantUpdated,
   auditScheduleSettingsUpdated,
+  auditIncomingRemoved,
   auditScheduleShiftsUpdated,
 } from "../src/lib/audit-details";
 import {
+  INCOMING_EVENTS,
   OWNER_ACTIVITY_EVENTS,
   SCHEDULE_EVENTS,
   auditDetailsHasPositiveWriteOff,
@@ -301,6 +303,25 @@ test("auth filter includes login_failed", () => {
     event: { in: string[] };
   };
   assert.ok(eventClause.event.in.includes("login_failed"));
+});
+
+test("incoming filter lists incoming events and owners can see them", () => {
+  const where = buildAuditLogWhere({ filter: "incoming" });
+  assert.deepEqual(where, {
+    AND: [{ event: { in: INCOMING_EVENTS } }],
+  });
+  for (const event of INCOMING_EVENTS) {
+    assert.ok(OWNER_ACTIVITY_EVENTS.includes(event));
+  }
+  assert.match(
+    auditIncomingRemoved({
+      supplierName: "Dairy Ltd",
+      documentNumber: "SR-9",
+      journalYmd: "2026-12-20",
+      storeName: "Store A",
+    }),
+    /removed incoming "Dairy Ltd"/,
+  );
 });
 
 test("schedule filter lists schedule events and owners can see them", () => {

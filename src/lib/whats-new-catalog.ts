@@ -2328,6 +2328,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Във входящ контрол може да се търси във всички дни по доставчик или стока и да се трият документи поотделно или с мултиселекция.",
     href: "/app/incoming",
   },
+  {
+    key: "2026-12-incoming-audit-restore",
+    titleEn:
+      "Incoming control actions appear in Activity. A deleted document can be restored there for 3 months.",
+    titleBg:
+      "Действията във входящ контрол се виждат в Активност. Изтрит документ може да се върне оттам до 3 месеца.",
+    href: "/app/team/activity",
+  },
 ];
 
 
