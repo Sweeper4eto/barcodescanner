@@ -2352,6 +2352,22 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Сканирането ползва линиите на таблицата, за да вземе срока на първата стока от нейния ред, и оставя датата празна, ако на реда няма срок.",
     href: "/app/add-document",
   },
+  {
+    key: "2026-12-hub-incoming-health-icons",
+    titleEn:
+      "Home icons for Incoming and Health books now match the size of the other hub icons.",
+    titleBg:
+      "Иконите за Входящ и Здр. книжки на Начало вече са със същия размер като останалите.",
+    href: "/app",
+  },
+  {
+    key: "2026-12-document-date-for-all",
+    titleEn:
+      "Document review: Shared expiry replaces Set date. After you confirm, a short message shows the date and how many items got it.",
+    titleBg:
+      "Преглед на документ: Общ срок заменя Сложи дата. След потвърждение кратко съобщение показва датата и колко стоки я получиха.",
+    href: "/app/add-document",
+  },
 ];
 
 

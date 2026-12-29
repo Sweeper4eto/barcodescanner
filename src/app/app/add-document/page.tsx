@@ -20,6 +20,7 @@ import {
 import { CameraCapture, prepareDocumentImage } from "@/components/camera-capture";
 import { assessDocumentPhotoQuality } from "@/lib/document-image";
 import { isImageDataUrl } from "@/lib/document-upload-types";
+import { ActionFlash } from "@/components/action-flash";
 import { DocumentBulkExpiryDialog } from "@/components/document-bulk-expiry-dialog";
 import { DocumentDraftDetailSheet } from "@/components/document-draft-detail-sheet";
 import { DocumentPageSection } from "@/components/document-page-section";
@@ -47,6 +48,7 @@ import {
   appStatIconWrap,
 } from "@/lib/app-ui";
 import { useBrowserBackStack } from "@/lib/browser-back";
+import { formatLocaleDay } from "@/lib/expiry";
 import { useAppStoreId, useLockStoreSelection } from "@/hooks/use-app-store-id";
 import { useScreenWakeLock } from "@/hooks/use-screen-wake-lock";
 import { useTabReselect } from "@/hooks/use-tab-reselect";
@@ -91,7 +93,7 @@ function newKey() {
 }
 
 function AddDocumentContent() {
-  const { t } = useT();
+  const { t, dateLocale } = useT();
   const router = useRouter();
   const { ready, user } = useAppSession();
   const { storeId } = useAppStoreId();
@@ -122,6 +124,8 @@ function AddDocumentContent() {
   const [pages, setPages] = useState<DocumentPageDraft[]>([]);
   const [replacePageId, setReplacePageId] = useState<string | null>(null);
   const [bulkExpiryOpen, setBulkExpiryOpen] = useState(false);
+  const [flashMessage, setFlashMessage] = useState<string | null>(null);
+  const clearFlash = useCallback(() => setFlashMessage(null), []);
   const [pageActionBusy, setPageActionBusy] = useState(false);
   const [error, setError] = useState("");
   const [importing, setImporting] = useState(false);
@@ -584,8 +588,15 @@ function AddDocumentContent() {
       setBulkExpiryOpen(false);
       return;
     }
+    const count = flattenDocumentPageItems(pages).length;
+    const date = formatLocaleDay(expiryYmd, dateLocale, { utc: true });
     setPages((current) => setAllDocumentItemsExpiry(current, expiryYmd));
     setBulkExpiryOpen(false);
+    setFlashMessage(
+      count === 1
+        ? t("addDocument.bulkSetDateDoneOne", { date })
+        : t("addDocument.bulkSetDateDone", { date, count }),
+    );
   }
 
   useLayoutEffect(() => {
@@ -1260,6 +1271,13 @@ function AddDocumentContent() {
           onConfirm={() =>
             removePageItemsWithoutExpiry(confirmRemoveNoExpiryPageId)
           }
+        />
+      ) : null}
+      {isReviewStep ? (
+        <ActionFlash
+          message={flashMessage}
+          onClear={clearFlash}
+          bottomExtra="4rem"
         />
       ) : null}
     </>

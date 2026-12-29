@@ -209,13 +209,13 @@ export function HubHealthBooksIcon({ className }: IconProps) {
   return (
     <Glyph className={className}>
       <path
-        d="M7.2 3.6h9.6A1.8 1.8 0 0 1 18.6 5.4v13.2a1.8 1.8 0 0 1-1.8 1.8H7.2A1.8 1.8 0 0 1 5.4 18.6V5.4A1.8 1.8 0 0 1 7.2 3.6Z"
+        d="M6.2 4.4h11.6A1.8 1.8 0 0 1 19.6 6.2v11.6a1.8 1.8 0 0 1-1.8 1.8H6.2A1.8 1.8 0 0 1 4.4 17.8V6.2A1.8 1.8 0 0 1 6.2 4.4Z"
         {...base}
       />
-      <path d="M8.6 3.6v16.8" {...base} />
-      <circle cx="13.7" cy="9.15" r="2.05" {...finer} />
+      <path d="M7.8 4.4v15.2" {...base} />
+      <circle cx="13.7" cy="9.85" r="2.15" {...finer} />
       <path
-        d="M10.55 16.85c.2-2.35 1.55-3.7 3.15-3.7s2.95 1.35 3.15 3.7"
+        d="M10.55 16.45c.22-2.4 1.62-3.75 3.15-3.75s2.93 1.35 3.15 3.75"
         {...finer}
       />
     </Glyph>
@@ -298,16 +298,19 @@ export function TemperatureHotDisplayIcon({ className }: IconProps) {
   );
 }
 
-/** Incoming control — clipboard with a check */
+/** Incoming control: clipboard with a check */
 export function HubIncomingIcon({ className }: IconProps) {
   return (
     <Glyph className={className}>
       <path
-        d="M8.2 4.4h7.6A1.6 1.6 0 0 1 17.4 6v13.2a1.6 1.6 0 0 1-1.6 1.6H8.2A1.6 1.6 0 0 1 6.6 19.2V6A1.6 1.6 0 0 1 8.2 4.4Z"
+        d="M6.3 5.9h11.4A1.7 1.7 0 0 1 19.4 7.6v10.6a1.7 1.7 0 0 1-1.7 1.7H6.3A1.7 1.7 0 0 1 4.6 18.2V7.6A1.7 1.7 0 0 1 6.3 5.9Z"
         {...base}
       />
-      <path d="M9.4 3.4h5.2v2.4H9.4z" {...base} />
-      <path d="M9.2 12.2 11 14l3.8-4.2" {...base} />
+      <path
+        d="M9.35 3.95h5.3A1.15 1.15 0 0 1 15.8 5.1v1.85H8.2V5.1A1.15 1.15 0 0 1 9.35 3.95Z"
+        {...base}
+      />
+      <path d="M8.75 13.2 11.15 15.55 15.5 10.75" {...base} />
     </Glyph>
   );
 }

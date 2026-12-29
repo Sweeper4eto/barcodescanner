@@ -12,6 +12,28 @@ test("t resolves Bulgarian strings", () => {
   assert.equal(t("auth.login", undefined, "bg"), "Вход");
 });
 
+test("document bulk date copy names the action and confirms the result", () => {
+  assert.equal(t("addDocument.bulkSetDate"), "Shared expiry");
+  assert.equal(t("addDocument.bulkSetDate", undefined, "bg"), "Общ срок");
+  assert.equal(t("addDocument.bulkSetDateConfirm"), "Set on all");
+  assert.equal(
+    t("addDocument.bulkSetDateConfirm", undefined, "bg"),
+    "Сложи на всички",
+  );
+  assert.equal(
+    t("addDocument.bulkSetDateDone", { date: "10/01/2027", count: 2 }),
+    "Date 10/01/2027 was set on 2 items.",
+  );
+  assert.equal(
+    t("addDocument.bulkSetDateDone", { date: "10.01.2027", count: 2 }, "bg"),
+    "Датата 10.01.2027 е сложена на 2 стоки.",
+  );
+  assert.equal(
+    t("addDocument.bulkSetDateDoneOne", { date: "10.01.2027" }, "bg"),
+    "Датата 10.01.2027 е сложена на стоката.",
+  );
+});
+
 test("t falls back to key for unknown paths", () => {
   assert.equal(t("missing.key" as "common.appName"), "missing.key");
 });

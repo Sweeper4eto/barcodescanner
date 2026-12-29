@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarIcon, CameraIcon } from "@/components/app-nav-icons";
+import { CameraIcon } from "@/components/app-nav-icons";
 import { DocumentDraftListCard } from "@/components/document-draft-list-card";
 import { LoadingSpinnerBlock } from "@/components/loading-spinner";
 import { useT } from "@/components/i18n-provider";
@@ -102,7 +102,6 @@ export function DocumentPageSection({
             title={t("addDocument.bulkSetDateHint")}
             className={`${appButtonNeutral} min-w-0 flex-1`}
           >
-            <CalendarIcon className="size-4 shrink-0" />
             <span className="truncate">{t("addDocument.bulkSetDate")}</span>
           </button>
           <button

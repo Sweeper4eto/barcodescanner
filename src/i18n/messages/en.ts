@@ -951,13 +951,15 @@ export const en = {
     leaveCameraMessage: "Stop scanning and leave this screen?",
     leaveCameraConfirm: "Leave",
     retakePage: "Retake",
-    bulkSetDate: "Set date",
+    bulkSetDate: "Shared expiry",
     bulkSetDateHint:
       "Set one expiry date on every item. Available only when none of the recognized items have a date.",
     bulkSetDateTitle: "Date for all items",
     bulkSetDateMessage:
       "The date you pick replaces the expiry on every recognized item.",
-    bulkSetDateConfirm: "Set date",
+    bulkSetDateConfirm: "Set on all",
+    bulkSetDateDone: "Date {date} was set on {count} items.",
+    bulkSetDateDoneOne: "Date {date} was set on the item.",
     replacePageTitle: "Replace photo {n}",
     processingPage: "Reading this photo…",
     emptyPageReview: "No items from this photo. Retake it.",

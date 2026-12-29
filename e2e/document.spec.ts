@@ -206,7 +206,7 @@ test.describe("Document import", () => {
     await expect(page.getByRole("heading", { name: "Review items" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Reattach" })).toHaveCount(0);
 
-    const setDate = page.getByRole("button", { name: "Set date" });
+    const setDate = page.getByRole("button", { name: "Shared expiry" });
     await expect(setDate).toBeEnabled();
     await setDate.click();
     await expect(
@@ -216,9 +216,13 @@ test.describe("Document import", () => {
     await page.getByLabel("Selected Date").pressSequentially(typedDate);
     await page
       .getByRole("dialog", { name: "Date for all items" })
-      .getByRole("button", { name: "Set date" })
+      .getByRole("button", { name: "Set on all" })
       .click();
 
+    const shownDate = `${expiry.slice(8, 10)}/${expiry.slice(5, 7)}/${expiry.slice(0, 4)}`;
+    await expect(page.getByRole("status")).toHaveText(
+      `Date ${shownDate} was set on 2 items.`,
+    );
     await expect(page.getByText("No date found")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Add items" })).toBeEnabled();
     await expect(setDate).toBeDisabled();
@@ -230,7 +234,7 @@ test.describe("Document import", () => {
     await page.goto(`/app/add-document?storeId=${user.storeId}`);
     await uploadDocumentPhoto(page);
     await expect(page.getByRole("heading", { name: "Review items" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Set date" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Shared expiry" })).toBeDisabled();
     await assertNoNextJsOverlay(page);
   });
 });

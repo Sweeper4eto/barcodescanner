@@ -957,13 +957,15 @@ export const bg = {
     leaveCameraMessage: "Да се спре сканирането и да се напусне този екран?",
     leaveCameraConfirm: "Напусни",
     retakePage: "Повтори",
-    bulkSetDate: "Сложи дата",
+    bulkSetDate: "Общ срок",
     bulkSetDateHint:
-      "Слага един срок на всички стоки. Активен е само когато нито една разпозната стока няма дата.",
+      "Слага една дата на всички стоки. Активен е само когато нито една разпозната стока няма дата.",
     bulkSetDateTitle: "Дата за всички стоки",
     bulkSetDateMessage:
       "Избраната дата заменя срока на всяка разпозната стока.",
-    bulkSetDateConfirm: "Сложи дата",
+    bulkSetDateConfirm: "Сложи на всички",
+    bulkSetDateDone: "Датата {date} е сложена на {count} стоки.",
+    bulkSetDateDoneOne: "Датата {date} е сложена на стоката.",
     replacePageTitle: "Замени снимка {n}",
     processingPage: "Четене на тази снимка…",
     emptyPageReview: "Няма артикули от тази снимка. Повторете я.",
