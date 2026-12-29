@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import assert from "node:assert/strict";
 import { assertNoNextJsOverlay } from "./helpers/auth";
 import {
   futureExpiryIso,
@@ -101,13 +102,32 @@ test.describe("Incoming control journal", () => {
     ).toBeVisible();
     const journalTicket = page.getByRole("button", { name: /Added by/ });
     await expect(journalTicket).toBeVisible({ timeout: 20_000 });
+    const ticketBox = await journalTicket.boundingBox();
+    assert(ticketBox);
+    await page.mouse.move(ticketBox.x + 12, ticketBox.y + 12);
+    await page.mouse.down();
+    await page.waitForTimeout(550);
+    await page.mouse.up();
+    await expect(page.getByRole("heading", { name: "Selected: 1" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
     await journalTicket.click();
     await expect(page.getByText(/^Added by /)).toBeVisible();
     await expect(
       page.getByRole("textbox", { name: "Supplier", exact: true }),
     ).toHaveValue("Демо Доставчик ООД", { timeout: 15_000 });
+    await expect(
+      page.getByRole("button", { name: "Open document" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Open document" }).click();
+    await expect(page.getByRole("button", { name: "Close" }).last()).toBeVisible();
+    await page.getByRole("button", { name: "Close" }).last().click();
+    await page.getByRole("button", { name: "Document type" }).click();
+    await expect(page.getByRole("listbox", { name: "Document type" })).toBeVisible();
+    await page.getByRole("option", { name: "Goods receipt" }).click();
     await page.getByLabel("Comment").fill("Crate dented");
     await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Changes saved.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
     await expect(page.getByLabel("Comment")).toHaveValue("Crate dented");
     await page.getByRole("button", { name: "Close" }).click();
 
@@ -196,7 +216,9 @@ test.describe("Incoming control journal", () => {
       page.getByRole("heading", { name: "Incoming control" }),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Add document" })).toBeVisible();
-    await expect(page.getByRole("status", { name: "Loading..." })).toHaveCount(0);
+    await expect(page.getByRole("status", { name: "Loading..." })).toHaveCount(0, {
+      timeout: 15_000,
+    });
     await page.getByRole("button", { name: "Previous week" }).click();
     await expect(page.getByText("No documents for this day.")).toBeVisible({
       timeout: 15_000,
@@ -217,11 +239,35 @@ test.describe("Incoming control journal", () => {
 
     await expect(page.getByText(/^Added by /)).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText("Products from this page")).toHaveCount(0);
+    await expect(
+      page.getByRole("textbox", { name: "Supplier", exact: true }),
+    ).toHaveValue("Демо Доставчик ООД", { timeout: 15_000 });
+    await expect(
+      page.getByRole("button", { name: "Open document" }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Close" }).click();
     await expect(page.getByRole("button", { name: /Added by/ })).toBeVisible();
 
     await page.getByRole("button", { name: "Next week" }).click();
     await expect(page.getByText("No documents for this day.")).toBeVisible({
+      timeout: 15_000,
+    });
+    await page.getByRole("textbox", { name: "Supplier, document, or product" }).fill(
+      "Демо Доставчик",
+    );
+    await expect(page.getByRole("button", { name: /Added by/ })).toBeVisible({
+      timeout: 15_000,
+    });
+    await page.getByRole("button", { name: /Added by/ }).click();
+    await page.getByRole("button", { name: "Delete" }).click();
+    await expect(
+      page.getByRole("dialog", { name: "Delete document?" }),
+    ).toBeVisible();
+    await page
+      .getByRole("dialog", { name: "Delete document?" })
+      .getByRole("button", { name: "Delete" })
+      .click();
+    await expect(page.getByText("No matching documents.")).toBeVisible({
       timeout: 15_000,
     });
 

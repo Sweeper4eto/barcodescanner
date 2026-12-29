@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
+  deleteIncomingDocuments,
   incomingDocumentInclude,
   requireIncomingAccess,
   toIncomingDetail,
@@ -165,4 +166,44 @@ export async function PATCH(
 
   const doc = await loadDocument(id, parsed.data.storeId);
   return NextResponse.json({ document: doc ? toIncomingDetail(doc) : null });
+}
+
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  let session;
+  try {
+    session = await requireSession();
+  } catch {
+    return NextResponse.json(
+      { error: apiT(request, "errors.unauthorized") },
+      { status: 401 },
+    );
+  }
+
+  const { id } = await context.params;
+  const storeId = new URL(request.url).searchParams.get("storeId")?.trim() ?? "";
+  if (!storeId) {
+    return NextResponse.json(
+      { error: apiT(request, "errors.missingStoreId") },
+      { status: 400 },
+    );
+  }
+  const store = await requireIncomingAccess(session.userId, storeId);
+  if (!store) {
+    return NextResponse.json(
+      { error: apiT(request, "errors.forbidden") },
+      { status: 403 },
+    );
+  }
+  const existing = await loadDocument(id, storeId);
+  if (!existing) {
+    return NextResponse.json(
+      { error: apiT(request, "errors.entryNotFound") },
+      { status: 404 },
+    );
+  }
+  await deleteIncomingDocuments(storeId, [id]);
+  return NextResponse.json({ deleted: 1 });
 }

@@ -41,6 +41,8 @@ type Props = {
   writeOffBulk?: WriteOffBulkProps;
   onCancel: () => void;
   onConfirm: () => void;
+  /** Overlay stacking. Incoming detail sits above the default dialog layer. */
+  overlayClassName?: string;
 };
 
 function MessageWithItem({
@@ -148,6 +150,7 @@ export function RemoveConfirmDialog({
   writeOffBulk,
   onCancel,
   onConfirm,
+  overlayClassName = "z-[70]",
 }: Props) {
   const { offsetTop, keyboardInset } = useViewportInsets();
   const writeOffMode = writeOff?.mode ?? writeOffBulk?.mode ?? false;
@@ -172,7 +175,7 @@ export function RemoveConfirmDialog({
 
   return (
     <div
-      className="fixed inset-x-0 z-[70] flex items-center justify-center bg-black/60 px-5"
+      className={`fixed inset-x-0 flex items-center justify-center bg-black/60 px-5 ${overlayClassName}`}
       style={{ top: offsetTop, bottom: keyboardInset }}
       role="dialog"
       aria-modal="true"

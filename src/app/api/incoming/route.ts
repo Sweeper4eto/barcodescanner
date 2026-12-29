@@ -4,12 +4,15 @@ import { requireSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   INCOMING_MANUAL_PAGE_MAX,
+  INCOMING_DELETE_MAX,
   incomingCalendarYmd,
   incomingDocumentInclude,
   isIncomingYmd,
+  deleteIncomingDocuments,
   listIncomingDocumentsForDay,
   persistIncomingPages,
   requireIncomingAccess,
+  searchIncomingDocuments,
   toIncomingListItem,
 } from "@/lib/incoming-control";
 import { queueIncomingHeaderOcr } from "@/lib/incoming-header-ocr";
@@ -43,6 +46,7 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const storeId = url.searchParams.get("storeId")?.trim() ?? "";
+  const query = url.searchParams.get("q")?.trim() ?? "";
   const date = url.searchParams.get("date")?.trim() || incomingCalendarYmd();
   if (!storeId) {
     return NextResponse.json(
@@ -50,7 +54,7 @@ export async function GET(request: Request) {
       { status: 400 },
     );
   }
-  if (!isIncomingYmd(date)) {
+  if (!query && !isIncomingYmd(date)) {
     return NextResponse.json(
       { error: apiT(request, "errors.invalidData") },
       { status: 400 },
@@ -65,11 +69,14 @@ export async function GET(request: Request) {
     );
   }
 
-  const documents = await listIncomingDocumentsForDay(storeId, date);
+  const documents = query
+    ? await searchIncomingDocuments(storeId, query)
+    : await listIncomingDocumentsForDay(storeId, date);
 
   return NextResponse.json({
     todayYmd: incomingCalendarYmd(),
-    date,
+    date: query ? null : date,
+    query: query || null,
     documents: documents.map(toIncomingListItem),
   });
 }
@@ -130,4 +137,43 @@ export async function POST(request: Request) {
       { status: 500 },
     );
   }
+}
+
+const deleteSchema = z.object({
+  storeId: z.string().min(1),
+  ids: z.array(z.string().min(1)).min(1).max(INCOMING_DELETE_MAX),
+});
+
+export async function DELETE(request: Request) {
+  let session;
+  try {
+    session = await requireSession();
+  } catch {
+    return NextResponse.json(
+      { error: apiT(request, "errors.unauthorized") },
+      { status: 401 },
+    );
+  }
+
+  const parsed = deleteSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: apiT(request, "errors.invalidData") },
+      { status: 400 },
+    );
+  }
+
+  const store = await requireIncomingAccess(session.userId, parsed.data.storeId);
+  if (!store) {
+    return NextResponse.json(
+      { error: apiT(request, "errors.forbidden") },
+      { status: 403 },
+    );
+  }
+
+  const deleted = await deleteIncomingDocuments(
+    parsed.data.storeId,
+    parsed.data.ids,
+  );
+  return NextResponse.json({ deleted });
 }

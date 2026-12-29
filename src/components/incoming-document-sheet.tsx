@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CameraCapture } from "@/components/camera-capture";
 import { CancelButton } from "@/components/cancel-button";
 import { ConfirmButton } from "@/components/confirm-button";
+import { MenuSelect } from "@/components/menu-select";
 import { MobilePageHeader } from "@/components/mobile-page-header";
+import { RemoveConfirmDialog } from "@/components/remove-confirm-dialog";
 import { useT } from "@/components/i18n-provider";
 import { useViewportInsets } from "@/hooks/use-viewport-insets";
 import {
+  appButtonDangerFull,
   appButtonNeutralFull,
   appButtonPrimaryFull,
   appContentMaxW,
@@ -16,8 +19,11 @@ import {
 } from "@/lib/app-ui";
 import { formatLocaleDay, formatLocaleTime } from "@/lib/expiry";
 import {
+  incomingDocumentFormDirty,
+  incomingDocumentFormFields,
   incomingFilePreviewKind,
   type IncomingDocumentDetail,
+  type IncomingDocumentFormFields,
 } from "@/lib/incoming-shared";
 
 type Props = {
@@ -25,42 +31,71 @@ type Props = {
   storeId: string;
   onClose: () => void;
   onSaved?: (document: IncomingDocumentDetail) => void;
+  onDeleted?: () => void;
 };
+
+type ViewerTarget =
+  | { kind: "document" }
+  | { kind: "photo"; path: string };
 
 export function IncomingDocumentSheet({
   documentId,
   storeId,
   onClose,
   onSaved,
+  onDeleted,
 }: Props) {
   const { t, dateLocale } = useT();
   const { offsetTop, keyboardInset } = useViewportInsets();
   const [doc, setDoc] = useState<IncomingDocumentDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [viewerOpen, setViewerOpen] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
+  const [viewer, setViewer] = useState<ViewerTarget | null>(null);
   const [textPreview, setTextPreview] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
-  const [comment, setComment] = useState("");
-  const [supplierName, setSupplierName] = useState("");
-  const [supplierAddress, setSupplierAddress] = useState("");
-  const [supplierTaxId, setSupplierTaxId] = useState("");
-  const [documentKind, setDocumentKind] = useState("");
-  const [documentNumber, setDocumentNumber] = useState("");
-  const [documentDate, setDocumentDate] = useState("");
-  const [recipient, setRecipient] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [form, setForm] = useState<IncomingDocumentFormFields>({
+    comment: "",
+    supplierName: "",
+    supplierAddress: "",
+    supplierTaxId: "",
+    documentKind: "",
+    documentNumber: "",
+    documentDate: "",
+    recipient: "",
+  });
+  const formRef = useRef(form);
+  const docRef = useRef(doc);
+  const onSavedRef = useRef(onSaved);
+
+  useEffect(() => {
+    formRef.current = form;
+  }, [form]);
+
+  useEffect(() => {
+    docRef.current = doc;
+  }, [doc]);
+
+  useEffect(() => {
+    onSavedRef.current = onSaved;
+  }, [onSaved]);
 
   function applyDoc(next: IncomingDocumentDetail) {
     setDoc(next);
-    setComment(next.comment ?? "");
-    setSupplierName(next.supplierName ?? "");
-    setSupplierAddress(next.supplierAddress ?? "");
-    setSupplierTaxId(next.supplierTaxId ?? "");
-    setDocumentKind(next.documentKind ?? "");
-    setDocumentNumber(next.documentNumber ?? "");
-    setDocumentDate(next.documentDate ?? "");
-    setRecipient(next.recipient ?? "");
+    setForm(incomingDocumentFormFields(next));
   }
+
+  function patchForm(patch: Partial<IncomingDocumentFormFields>) {
+    setSavedNotice(false);
+    setForm((current) => ({ ...current, ...patch }));
+  }
+
+  const dirty = useMemo(
+    () => (doc ? incomingDocumentFormDirty(doc, form) : false),
+    [doc, form],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -81,8 +116,33 @@ export function IncomingDocumentSheet({
           setError(data?.error || t("incoming.loadFailed"));
           return;
         }
-        applyDoc(data.document);
-        if (data.document.headerOcrStatus === "pending" && attempt < 12) {
+        const next = data.document;
+        const current = docRef.current;
+        const userEdited =
+          Boolean(current) &&
+          incomingDocumentFormDirty(current!, formRef.current);
+        if (attempt === 0 || !userEdited) {
+          applyDoc(next);
+        } else {
+          setDoc({
+            ...next,
+            comment: current!.comment,
+            supplierName: current!.supplierName,
+            supplierAddress: current!.supplierAddress,
+            supplierTaxId: current!.supplierTaxId,
+            documentKind: current!.documentKind,
+            documentNumber: current!.documentNumber,
+            documentDate: current!.documentDate,
+            recipient: current!.recipient,
+          });
+        }
+        if (
+          next.headerOcrStatus !== "pending" &&
+          (attempt === 0 || current?.headerOcrStatus === "pending")
+        ) {
+          onSavedRef.current?.(next);
+        }
+        if (next.headerOcrStatus === "pending" && attempt < 40) {
           timer = window.setTimeout(() => {
             void load(attempt + 1);
           }, 1500);
@@ -99,17 +159,22 @@ export function IncomingDocumentSheet({
     };
   }, [documentId, storeId, t]);
 
+  const viewerPath =
+    viewer?.kind === "photo" ? viewer.path : doc?.filePath ?? "";
+  const viewerMime =
+    viewer?.kind === "photo" ? "image/jpeg" : doc?.fileMime ?? "";
+
   useEffect(() => {
-    if (!viewerOpen || !doc) {
+    if (!viewer || !doc) {
       setTextPreview(null);
       return;
     }
-    if (incomingFilePreviewKind(doc.fileMime, doc.filePath) !== "text") {
+    if (incomingFilePreviewKind(viewerMime, viewerPath) !== "text") {
       setTextPreview(null);
       return;
     }
     let cancelled = false;
-    void fetch(doc.filePath, { credentials: "same-origin", cache: "no-store" })
+    void fetch(viewerPath, { credentials: "same-origin", cache: "no-store" })
       .then((res) => (res.ok ? res.text() : Promise.reject(new Error("load"))))
       .then((text) => {
         if (!cancelled) setTextPreview(text);
@@ -120,7 +185,7 @@ export function IncomingDocumentSheet({
     return () => {
       cancelled = true;
     };
-  }, [viewerOpen, doc]);
+  }, [viewer, doc, viewerMime, viewerPath]);
 
   async function save(extra?: { photoDataUrl?: string }) {
     setSaving(true);
@@ -132,14 +197,14 @@ export function IncomingDocumentSheet({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           storeId,
-          comment,
-          supplierName,
-          supplierAddress,
-          supplierTaxId,
-          documentKind,
-          documentNumber,
-          documentDate,
-          recipient,
+          comment: form.comment,
+          supplierName: form.supplierName,
+          supplierAddress: form.supplierAddress,
+          supplierTaxId: form.supplierTaxId,
+          documentKind: form.documentKind,
+          documentNumber: form.documentNumber,
+          documentDate: form.documentDate,
+          recipient: form.recipient,
           ...(extra?.photoDataUrl ? { photoDataUrl: extra.photoDataUrl } : {}),
         }),
       });
@@ -152,6 +217,7 @@ export function IncomingDocumentSheet({
         return;
       }
       applyDoc(data.document);
+      setSavedNotice(true);
       onSaved?.(data.document);
     } catch {
       setError(t("incoming.saveFailed"));
@@ -159,6 +225,46 @@ export function IncomingDocumentSheet({
       setSaving(false);
     }
   }
+
+  async function deleteDocument() {
+    if (!doc || deleting) return;
+    setDeleting(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `/api/incoming/${encodeURIComponent(documentId)}?storeId=${encodeURIComponent(storeId)}`,
+        { method: "DELETE", credentials: "same-origin" },
+      );
+      const data = (await res.json().catch(() => null)) as {
+        error?: string;
+      } | null;
+      if (!res.ok) {
+        setError(data?.error || t("incoming.deleteFailed"));
+        setConfirmDelete(false);
+        return;
+      }
+      setConfirmDelete(false);
+      onDeleted?.();
+    } catch {
+      setError(t("incoming.deleteFailed"));
+      setConfirmDelete(false);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  function openDocument() {
+    if (!doc) return;
+    if (incomingFilePreviewKind(doc.fileMime, doc.filePath) === "file") {
+      window.open(doc.filePath, "_blank", "noopener,noreferrer");
+      return;
+    }
+    setViewer({ kind: "document" });
+  }
+
+  const previewKind = doc
+    ? incomingFilePreviewKind(doc.fileMime, doc.filePath)
+    : "file";
 
   return (
     <div
@@ -185,90 +291,113 @@ export function IncomingDocumentSheet({
                 {" · "}
                 {formatLocaleTime(doc.uploadedAt, dateLocale)}
               </p>
+              {doc.headerOcrStatus === "pending" ? (
+                <p className="mt-2 text-sm text-muted" role="status">
+                  {t("incoming.headerOcrPending")}
+                </p>
+              ) : null}
 
               <button
                 type="button"
-                className={`mt-3 ${appButtonPrimaryFull}`}
-                onClick={() => {
-                  if (
-                    doc &&
-                    incomingFilePreviewKind(doc.fileMime, doc.filePath) ===
-                      "file"
-                  ) {
-                    window.open(doc.filePath, "_blank", "noopener,noreferrer");
-                    return;
-                  }
-                  setViewerOpen(true);
-                }}
+                className="mt-3 block w-full overflow-hidden rounded-xl border border-card-border"
+                aria-label={t("incoming.openDocument")}
+                onClick={openDocument}
               >
-                {t("incoming.openDocument")}
+                {previewKind === "image" ? (
+                  <img
+                    src={doc.filePath}
+                    alt=""
+                    className="max-h-56 w-full object-contain bg-black"
+                  />
+                ) : (
+                  <span className="flex h-28 items-center justify-center text-sm text-muted">
+                    {doc.fileLabel || t("incoming.fileFallback")}
+                  </span>
+                )}
               </button>
 
               <label className="mt-4 block text-sm font-semibold">
                 {t("incoming.supplierName")}
                 <input
                   className={`mt-1 ${appFormInput}`}
-                  value={supplierName}
-                  onChange={(event) => setSupplierName(event.target.value)}
+                  value={form.supplierName}
+                  onChange={(event) =>
+                    patchForm({ supplierName: event.target.value })
+                  }
                 />
               </label>
               <label className="mt-3 block text-sm font-semibold">
                 {t("incoming.supplierAddress")}
                 <input
                   className={`mt-1 ${appFormInput}`}
-                  value={supplierAddress}
-                  onChange={(event) => setSupplierAddress(event.target.value)}
+                  value={form.supplierAddress}
+                  onChange={(event) =>
+                    patchForm({ supplierAddress: event.target.value })
+                  }
                 />
               </label>
               <label className="mt-3 block text-sm font-semibold">
                 {t("incoming.supplierTaxId")}
                 <input
                   className={`mt-1 ${appFormInput}`}
-                  value={supplierTaxId}
-                  onChange={(event) => setSupplierTaxId(event.target.value)}
+                  value={form.supplierTaxId}
+                  onChange={(event) =>
+                    patchForm({ supplierTaxId: event.target.value })
+                  }
                 />
               </label>
-              <label className="mt-3 block text-sm font-semibold">
-                {t("incoming.documentKind")}
-                <select
-                  className={`mt-1 ${appFormInput}`}
-                  value={documentKind}
-                  onChange={(event) => setDocumentKind(event.target.value)}
-                >
-                  <option value=""></option>
-                  <option value="invoice">{t("incoming.documentKindInvoice")}</option>
-                  <option value="goods_receipt">
-                    {t("incoming.documentKindReceipt")}
-                  </option>
-                  {documentKind &&
-                  documentKind !== "invoice" &&
-                  documentKind !== "goods_receipt" ? (
-                    <option value={documentKind}>{documentKind}</option>
-                  ) : null}
-                </select>
-              </label>
+              <div className="mt-3">
+                <p className="text-sm font-semibold">{t("incoming.documentKind")}</p>
+                <MenuSelect
+                  label={t("incoming.documentKind")}
+                  value={form.documentKind}
+                  options={[
+                    { value: "", label: "-" },
+                    {
+                      value: "invoice",
+                      label: t("incoming.documentKindInvoice"),
+                    },
+                    {
+                      value: "goods_receipt",
+                      label: t("incoming.documentKindReceipt"),
+                    },
+                    ...(form.documentKind &&
+                    form.documentKind !== "invoice" &&
+                    form.documentKind !== "goods_receipt"
+                      ? [{ value: form.documentKind, label: form.documentKind }]
+                      : []),
+                  ]}
+                  onChange={(value) => patchForm({ documentKind: value })}
+                />
+              </div>
               <label className="mt-3 block text-sm font-semibold">
                 {t("incoming.documentNumber")}
                 <input
                   className={`mt-1 ${appFormInput}`}
-                  value={documentNumber}
-                  onChange={(event) => setDocumentNumber(event.target.value)}
+                  value={form.documentNumber}
+                  onChange={(event) =>
+                    patchForm({ documentNumber: event.target.value })
+                  }
                 />
               </label>
               <label className="mt-3 block text-sm font-semibold">
                 {t("incoming.documentDate")}
                 <input
                   className={`mt-1 ${appFormInput}`}
-                  value={documentDate}
-                  onChange={(event) => setDocumentDate(event.target.value)}
+                  value={form.documentDate}
+                  onChange={(event) =>
+                    patchForm({ documentDate: event.target.value })
+                  }
                 />
               </label>
               <label className="mt-3 block text-sm font-semibold">
                 {t("incoming.recipient")}
                 <input
                   className={`mt-1 ${appFormInput}`}
-                  value={recipient}
-                  onChange={(event) => setRecipient(event.target.value)}
+                  value={form.recipient}
+                  onChange={(event) =>
+                    patchForm({ recipient: event.target.value })
+                  }
                 />
               </label>
 
@@ -289,9 +418,11 @@ export function IncomingDocumentSheet({
                 {t("incoming.comment")}
                 <textarea
                   className={`mt-1 min-h-24 ${appFormInput}`}
-                  value={comment}
+                  value={form.comment}
                   placeholder={t("incoming.commentPlaceholder")}
-                  onChange={(event) => setComment(event.target.value)}
+                  onChange={(event) =>
+                    patchForm({ comment: event.target.value })
+                  }
                 />
               </label>
 
@@ -311,12 +442,21 @@ export function IncomingDocumentSheet({
                   </p>
                   <div className="mt-2 grid grid-cols-3 gap-2">
                     {doc.photos.map((photo) => (
-                      <img
+                      <button
                         key={photo.id}
-                        src={photo.imagePath}
-                        alt=""
-                        className="h-20 w-full rounded-lg object-cover"
-                      />
+                        type="button"
+                        className="overflow-hidden rounded-lg"
+                        aria-label={t("incoming.openDocument")}
+                        onClick={() =>
+                          setViewer({ kind: "photo", path: photo.imagePath })
+                        }
+                      >
+                        <img
+                          src={photo.imagePath}
+                          alt=""
+                          className="h-20 w-full object-cover"
+                        />
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -325,61 +465,76 @@ export function IncomingDocumentSheet({
           ) : null}
         </div>
         <div className="shrink-0 border-t border-card-border px-4 py-3">
+          {savedNotice && !dirty ? (
+            <p className="mb-2 text-center text-sm text-primary" role="status">
+              {t("incoming.saved")}
+            </p>
+          ) : null}
           <div className={appFooterButtonGrid}>
             <CancelButton onClick={onClose} disabled={saving}>
               {t("incoming.close")}
             </CancelButton>
             <ConfirmButton
               busy={saving}
-              disabled={!doc || saving}
+              disabled={!doc || saving || !dirty}
               onClick={() => void save()}
             >
               {t("incoming.save")}
             </ConfirmButton>
           </div>
+          <button
+            type="button"
+            className={`mt-2 ${appButtonDangerFull}`}
+            disabled={!doc || saving || deleting}
+            onClick={() => setConfirmDelete(true)}
+          >
+            {t("common.delete")}
+          </button>
         </div>
       </div>
 
-      {viewerOpen && doc ? (
-        <div className="fixed inset-0 z-[90] bg-black/90 p-3">
+      {viewer && doc ? (
+        <div className="fixed inset-0 z-[100] flex flex-col bg-black/90 p-3">
+          <div className="min-h-0 flex-1 overflow-auto">
+            {incomingFilePreviewKind(viewerMime, viewerPath) === "image" ? (
+              <img
+                src={viewerPath}
+                alt=""
+                className="mx-auto max-h-full max-w-full object-contain"
+              />
+            ) : incomingFilePreviewKind(viewerMime, viewerPath) === "pdf" ? (
+              <iframe
+                title={t("incoming.fileFallback")}
+                src={viewerPath}
+                className="h-full min-h-[70vh] w-full rounded-lg bg-white"
+              />
+            ) : incomingFilePreviewKind(viewerMime, viewerPath) === "text" ? (
+              <pre className="max-h-full overflow-auto whitespace-pre-wrap rounded-lg bg-white p-3 text-sm text-black">
+                {textPreview ?? ""}
+              </pre>
+            ) : (
+              <a
+                href={viewerPath}
+                target="_blank"
+                rel="noreferrer"
+                className={appButtonPrimaryFull}
+              >
+                {t("incoming.openDocument")}
+              </a>
+            )}
+          </div>
           <button
             type="button"
-            className={`mb-3 ${appButtonNeutralFull}`}
-            onClick={() => setViewerOpen(false)}
+            className={`mt-3 shrink-0 ${appButtonNeutralFull}`}
+            onClick={() => setViewer(null)}
           >
             {t("incoming.close")}
           </button>
-          {incomingFilePreviewKind(doc.fileMime, doc.filePath) === "image" ? (
-            <img
-              src={doc.filePath}
-              alt=""
-              className="mx-auto max-h-[80vh] max-w-full object-contain"
-            />
-          ) : incomingFilePreviewKind(doc.fileMime, doc.filePath) === "pdf" ? (
-            <iframe
-              title={t("incoming.fileFallback")}
-              src={doc.filePath}
-              className="h-[80vh] w-full rounded-lg bg-white"
-            />
-          ) : incomingFilePreviewKind(doc.fileMime, doc.filePath) === "text" ? (
-            <pre className="max-h-[80vh] overflow-auto whitespace-pre-wrap rounded-lg bg-white p-3 text-sm text-black">
-              {textPreview ?? ""}
-            </pre>
-          ) : (
-            <a
-              href={doc.filePath}
-              target="_blank"
-              rel="noreferrer"
-              className={appButtonPrimaryFull}
-            >
-              {t("incoming.openDocument")}
-            </a>
-          )}
         </div>
       ) : null}
 
       {cameraOpen ? (
-        <div className="fixed inset-0 z-[90] overflow-y-auto bg-background px-4 py-4">
+        <div className="fixed inset-0 z-[100] select-none overflow-y-auto bg-background px-4 py-4">
           <CameraCapture
             autoStart
             forceInAppCamera
@@ -392,6 +547,24 @@ export function IncomingDocumentSheet({
             onCancel={() => setCameraOpen(false)}
           />
         </div>
+      ) : null}
+
+      {confirmDelete && doc ? (
+        <RemoveConfirmDialog
+          overlayClassName="z-[110]"
+          title={t("incoming.removeTitle")}
+          message={t("incoming.removeMessage")}
+          itemLabel={
+            doc.supplierName || doc.fileLabel || t("incoming.title")
+          }
+          cancelLabel={t("common.cancel")}
+          removeLabel={t("common.delete")}
+          busy={deleting}
+          onCancel={() => {
+            if (!deleting) setConfirmDelete(false);
+          }}
+          onConfirm={() => void deleteDocument()}
+        />
       ) : null}
     </div>
   );

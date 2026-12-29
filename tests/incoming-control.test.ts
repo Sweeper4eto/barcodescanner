@@ -3,6 +3,9 @@ import { test } from "node:test";
 import {
   incomingCalendarYmd,
   incomingDayBounds,
+  incomingDocumentFormDirty,
+  incomingDocumentFormFields,
+  incomingDocumentMatchesQuery,
   incomingFilePreviewKind,
   incomingJournalYmd,
   isIncomingYmd,
@@ -71,6 +74,44 @@ test("incomingJournalYmd prefers the stored day over upload time", () => {
     }),
     "2026-12-27",
   );
+});
+
+test("incomingDocumentFormDirty is false until a field changes", () => {
+  const doc = {
+    comment: "Crate dented",
+    supplierName: "Dairy",
+    supplierAddress: null,
+    supplierTaxId: null,
+    documentKind: "goods_receipt",
+    documentNumber: "SR-1",
+    documentDate: "2026-12-27",
+    recipient: "Shop",
+  };
+  const form = incomingDocumentFormFields(doc);
+  assert.equal(incomingDocumentFormDirty(doc, form), false);
+  assert.equal(
+    incomingDocumentFormDirty(doc, { ...form, comment: "New note" }),
+    true,
+  );
+});
+
+test("incomingDocumentMatchesQuery finds supplier fields and linked products", () => {
+  const doc = {
+    supplierName: "Млечни продукти",
+    documentNumber: "SR-22",
+    entries: [
+      {
+        productName: "Kiselo mliako",
+        barcode: "3800123456002",
+        articul: "YOG-400",
+        lot: "L-9",
+      },
+    ],
+  };
+  assert.equal(incomingDocumentMatchesQuery(doc, "млечни"), true);
+  assert.equal(incomingDocumentMatchesQuery(doc, "yog-400"), true);
+  assert.equal(incomingDocumentMatchesQuery(doc, "3800123456002"), true);
+  assert.equal(incomingDocumentMatchesQuery(doc, "липсва"), false);
 });
 
 test("incomingFilePreviewKind opens photos, PDFs, text copies, and spreadsheets", () => {

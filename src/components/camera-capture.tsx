@@ -24,6 +24,11 @@ import {
   pickPreferredCameraId,
 } from "@/lib/camera-select";
 import {
+  applyPointerTap,
+  emptyDoubleTapState,
+  type DoubleTapState,
+} from "@/lib/double-tap";
+import {
   DOCUMENT_FILE_ACCEPT,
   DOCUMENT_IMAGE_ACCEPT,
   ensureDataUrlMime,
@@ -606,7 +611,7 @@ export function CameraCapture({
   /** Tall full-width preview only on Galaxy A53 — leave other phones on aspect-[3/4]. */
   const [a53TallPreview, setA53TallPreview] = useState(false);
   const autoStartedRef = useRef(false);
-  const lastPreviewTapRef = useRef(0);
+  const previewTapRef = useRef<DoubleTapState>(emptyDoubleTapState());
   const documentLayout = variant === "document";
   const showCorners = showViewfinder || documentLayout;
   const { offsetTop, keyboardInset } = useViewportInsets();
@@ -930,15 +935,16 @@ export function CameraCapture({
     void takePhoto();
   }
 
-  function handlePreviewDoubleTap() {
+  function handlePreviewPointerUp(event: React.PointerEvent<HTMLDivElement>) {
     if (!captureOnPreviewTap || !active || capturing || preview) return;
-    const now = Date.now();
-    if (now - lastPreviewTapRef.current < 350) {
-      lastPreviewTapRef.current = 0;
-      void takePhoto();
-      return;
-    }
-    lastPreviewTapRef.current = now;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const result = applyPointerTap(
+      previewTapRef.current,
+      { pointerType: event.pointerType, button: event.button },
+      Date.now(),
+    );
+    previewTapRef.current = result.state;
+    if (result.doubleTap) void takePhoto();
   }
 
   const fileInputs = (allowFileUpload || showNativePath) && (
@@ -1091,11 +1097,14 @@ export function CameraCapture({
               <div
                 className={
                   active
-                    ? `absolute inset-0${captureOnPreviewTap ? " cursor-pointer" : ""}`
+                    ? `absolute inset-0 select-none${captureOnPreviewTap ? " cursor-pointer" : ""}`
                     : "pointer-events-none absolute inset-0 opacity-0"
                 }
+                style={
+                  captureOnPreviewTap ? { touchAction: "manipulation" } : undefined
+                }
                 aria-hidden={!active}
-                onClick={handlePreviewDoubleTap}
+                onPointerUp={handlePreviewPointerUp}
               >
                 <video
                   ref={videoRef}
@@ -1125,13 +1134,16 @@ export function CameraCapture({
             <div
               className={
                 active
-                  ? `${previewShellClass}${
+                  ? `${previewShellClass} select-none${
                       captureOnPreviewTap ? " cursor-pointer" : ""
                     }`
                   : "pointer-events-none absolute h-px w-px overflow-hidden opacity-0"
               }
+              style={
+                captureOnPreviewTap ? { touchAction: "manipulation" } : undefined
+              }
               aria-hidden={!active}
-              onClick={handlePreviewDoubleTap}
+              onPointerUp={handlePreviewPointerUp}
             >
               <video
                 ref={videoRef}
@@ -1147,6 +1159,12 @@ export function CameraCapture({
               ) : null}
             </div>
           )}
+
+          {captureOnPreviewTap && active ? (
+            <p className="text-center text-xs text-muted">
+              {t("camera.doubleTapHint")}
+            </p>
+          ) : null}
 
           {documentLayout ? (
             <>

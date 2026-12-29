@@ -1422,6 +1422,8 @@ export const en = {
   incoming: {
     title: "Incoming control",
     empty: "No documents for this day.",
+    searchPlaceholder: "Supplier, document, or product",
+    searchEmpty: "No matching documents.",
     addDocument: "Add document",
     addFailed: "Could not add the document.",
     close: "Close",
@@ -1430,6 +1432,8 @@ export const en = {
     pickDay: "Pick a day",
     loadFailed: "Could not load incoming control.",
     saveFailed: "Could not save the document.",
+    headerOcrPending: "Reading the document fields...",
+    saved: "Changes saved.",
     addedBy: "Added by {name}",
     unknownUser: "Unknown",
     openDocument: "Open document",
@@ -1456,6 +1460,14 @@ export const en = {
       "This item has an incoming-control document. The document stays with the item after the date change.",
     dateChangeConfirm: "Change date",
     dateChangeCancel: "Cancel",
+    deleteFailed: "Could not delete the document.",
+    removeTitle: "Delete document?",
+    removeMessage: "Delete {item} from incoming control? Linked expiry items stay.",
+    selectedCount: "Selected: {count}",
+    bulkRemoveTitle: "Delete documents?",
+    bulkRemoveMessage:
+      "Delete {item} from incoming control? Linked expiry items stay.",
+    bulkRemoveItems: "{count} documents",
   },
   team: {
     title: "Team",
@@ -1635,6 +1647,7 @@ export const en = {
     changePhotoTitle: "Take a new photo",
     iosNativeHint:
       "Opens the iPhone camera for a sharper photo (better for document scanning).",
+    doubleTapHint: "Or double tap the camera to take the photo.",
   },
   admin: {
     panel: "Admin panel",

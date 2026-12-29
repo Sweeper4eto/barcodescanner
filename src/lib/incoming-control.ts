@@ -10,8 +10,9 @@ import {
   type IncomingDocumentListItem,
   type IncomingDocumentKind,
   type IncomingHeaderFields,
+  incomingDocumentMatchesQuery,
 } from "@/lib/incoming-shared";
-import { saveIncomingDataUrl } from "@/lib/upload";
+import { deleteLocalUpload, saveIncomingDataUrl } from "@/lib/upload";
 
 export {
   incomingCalendarYmd,
@@ -26,6 +27,7 @@ export {
 };
 
 export const INCOMING_MANUAL_PAGE_MAX = 20;
+export const INCOMING_DELETE_MAX = 50;
 
 export const INCOMING_DOCUMENT_KINDS = ["invoice", "goods_receipt"] as const;
 
@@ -59,6 +61,88 @@ export async function listIncomingDocumentsForDay(storeId: string, date: string)
     orderBy: { uploadedAt: "desc" },
   });
   return documents.filter((doc) => incomingJournalYmd(doc) === date);
+}
+
+const incomingSearchInclude = {
+  addedByUser: { select: { displayName: true, username: true } },
+  entries: {
+    orderBy: { createdAt: "asc" as const },
+    include: {
+      inventoryEntry: {
+        select: {
+          barcode: true,
+          articul: true,
+          lot: true,
+          product: { select: { name: true, barcode: true } },
+        },
+      },
+    },
+  },
+} as const;
+
+/** Search every journal day at this location by document fields or linked products. */
+export async function searchIncomingDocuments(storeId: string, query: string) {
+  const documents = await db.incomingDocument.findMany({
+    where: { storeId },
+    include: incomingSearchInclude,
+    orderBy: { uploadedAt: "desc" },
+  });
+  return documents.filter((doc) =>
+    incomingDocumentMatchesQuery(
+      {
+        supplierName: doc.supplierName,
+        supplierAddress: doc.supplierAddress,
+        supplierTaxId: doc.supplierTaxId,
+        documentKind: doc.documentKind,
+        documentNumber: doc.documentNumber,
+        documentDate: doc.documentDate,
+        recipient: doc.recipient,
+        comment: doc.comment,
+        fileLabel: doc.fileLabel,
+        journalYmd: incomingJournalYmd(doc),
+        addedByName: addedByName(doc.addedByUser),
+        entries: doc.entries.map((entry) => ({
+          productName: entry.productName,
+          barcode: entry.barcode,
+          expiryYmd: entry.expiryYmd,
+          articul: entry.inventoryEntry?.articul ?? null,
+          lot: entry.inventoryEntry?.lot ?? null,
+          linkedProductName: entry.inventoryEntry?.product.name ?? null,
+          linkedBarcode:
+            entry.inventoryEntry?.product.barcode ??
+            entry.inventoryEntry?.barcode ??
+            null,
+        })),
+      },
+      query,
+    ),
+  );
+}
+
+export async function deleteIncomingDocuments(
+  storeId: string,
+  ids: string[],
+): Promise<number> {
+  const uniqueIds = [...new Set(ids.map((id) => id.trim()).filter(Boolean))];
+  if (uniqueIds.length === 0) return 0;
+  const documents = await db.incomingDocument.findMany({
+    where: { storeId, id: { in: uniqueIds } },
+    select: {
+      id: true,
+      filePath: true,
+      photos: { select: { imagePath: true } },
+    },
+  });
+  for (const doc of documents) {
+    await deleteLocalUpload(doc.filePath);
+    for (const photo of doc.photos) {
+      await deleteLocalUpload(photo.imagePath);
+    }
+  }
+  const result = await db.incomingDocument.deleteMany({
+    where: { storeId, id: { in: documents.map((doc) => doc.id) } },
+  });
+  return result.count;
 }
 
 /** Store incoming copies for a journal day. Does not create expiry items. */
@@ -107,6 +191,7 @@ export function toIncomingListItem(doc: {
   fileMime: string;
   fileLabel: string | null;
   uploadedAt: Date;
+  journalYmd?: string | null;
   supplierName: string | null;
   documentNumber: string | null;
   comment: string | null;
@@ -118,6 +203,7 @@ export function toIncomingListItem(doc: {
     fileMime: doc.fileMime,
     fileLabel: doc.fileLabel,
     uploadedAt: doc.uploadedAt.toISOString(),
+    journalYmd: incomingJournalYmd(doc),
     addedByName: addedByName(doc.addedByUser),
     supplierName: doc.supplierName,
     documentNumber: doc.documentNumber,

@@ -2304,6 +2304,30 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Във входящ контрол може да се добави документ за ден, без да се връзва към артикул в Годност.",
     href: "/app/incoming",
   },
+  {
+    key: "2026-12-incoming-document-preview",
+    titleEn:
+      "Incoming document details show the page photo. Tap it to open, and Save confirms when changes are stored.",
+    titleBg:
+      "В детайла на входящ документ се вижда снимката на страницата. Натискане я отваря, а Запази потвърждава записа.",
+    href: "/app/incoming",
+  },
+  {
+    key: "2026-12-incoming-manual-ocr-double-tap",
+    titleEn:
+      "A manually added Incoming document fills supplier and document fields from the page. Double-tap the camera to take a comment photo.",
+    titleBg:
+      "Ръчно добавен входящ документ попълва доставчик и данни от страницата. Докоснете два пъти камерата, за да снимате към коментара.",
+    href: "/app/incoming",
+  },
+  {
+    key: "2026-12-incoming-search-delete",
+    titleEn:
+      "Incoming control can search every day by supplier or product, and delete documents one by one or with multi-select.",
+    titleBg:
+      "Във входящ контрол може да се търси във всички дни по доставчик или стока и да се трият документи поотделно или с мултиселекция.",
+    href: "/app/incoming",
+  },
 ];
 
 

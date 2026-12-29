@@ -7,9 +7,13 @@ import {
 } from "@/components/app-nav-icons";
 import { CameraCapture } from "@/components/camera-capture";
 import { DayCalendarPicker } from "@/components/day-calendar-picker";
+import { ExpirySelectionFooter } from "@/components/expiry-selection-chrome";
 import { IncomingDocumentSheet } from "@/components/incoming-document-sheet";
+import { IncomingListCard } from "@/components/incoming-list-card";
 import { LoadingSpinnerPage } from "@/components/loading-spinner";
 import { MobilePageHeader } from "@/components/mobile-page-header";
+import { RemoveConfirmDialog } from "@/components/remove-confirm-dialog";
+import { SearchField } from "@/components/search-field";
 import { useAppSession } from "@/components/app-session-provider";
 import { useT } from "@/components/i18n-provider";
 import { useAppStoreId } from "@/hooks/use-app-store-id";
@@ -20,14 +24,14 @@ import {
   appListInset,
   appPageShell,
   appPageTopGlowClass,
+  appSearchInput,
 } from "@/lib/app-ui";
-import { formatLocaleDay, formatLocaleTime } from "@/lib/expiry";
 import type { IncomingDocumentListItem } from "@/lib/incoming-shared";
 import { incomingCalendarYmd } from "@/lib/incoming-shared";
 
 type ListResponse = {
   todayYmd: string;
-  date: string;
+  date: string | null;
   documents: IncomingDocumentListItem[];
   error?: string;
 };
@@ -75,6 +79,8 @@ export default function IncomingPage() {
   const { storeId, ready: storeReady } = useAppStoreId();
   const [todayYmd, setTodayYmd] = useState(() => incomingCalendarYmd());
   const [selectedYmd, setSelectedYmd] = useState(() => incomingCalendarYmd());
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [documents, setDocuments] = useState<IncomingDocumentListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -82,26 +88,43 @@ export default function IncomingPage() {
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   const [savingAdd, setSavingAdd] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Record<string, true>>({});
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+
+  const searching = Boolean(debouncedSearch.trim());
+  const selectedCount = Object.keys(selectedIds).length;
 
   useEffect(() => {
     if (!sessionReady) return;
     if (homeUser) replaceApp("/app");
   }, [sessionReady, homeUser]);
 
-  const load = useCallback(async () => {
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const load = useCallback(async (opts?: { silent?: boolean }) => {
     if (!storeId) {
       setDocuments([]);
       setLoading(false);
       setError(t("errors.missingStoreId"));
       return;
     }
-    setLoading(true);
+    if (!opts?.silent) setLoading(true);
     setError(null);
     try {
-      const res = await fetch(
-        `/api/incoming?storeId=${encodeURIComponent(storeId)}&date=${encodeURIComponent(selectedYmd)}`,
-        { credentials: "same-origin", cache: "no-store" },
-      );
+      const params = new URLSearchParams({ storeId });
+      if (debouncedSearch) params.set("q", debouncedSearch);
+      else params.set("date", selectedYmd);
+      const res = await fetch(`/api/incoming?${params.toString()}`, {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
       const data = (await res.json().catch(() => ({}))) as ListResponse;
       if (!res.ok) {
         setError(data.error || t("incoming.loadFailed"));
@@ -117,7 +140,7 @@ export default function IncomingPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedYmd, storeId, t]);
+  }, [debouncedSearch, selectedYmd, storeId, t]);
 
   useEffect(() => {
     if (!sessionReady || !storeReady) return;
@@ -125,6 +148,21 @@ export default function IncomingPage() {
   }, [load, sessionReady, storeReady]);
 
   const week = weekDaysFromYmd(selectedYmd);
+
+  function exitSelectionMode() {
+    setSelectionMode(false);
+    setSelectedIds({});
+    setBulkConfirmOpen(false);
+  }
+
+  function toggleSelected(id: string) {
+    setSelectedIds((current) => {
+      const next = { ...current };
+      if (next[id]) delete next[id];
+      else next[id] = true;
+      return next;
+    });
+  }
 
   async function addPages(pages: Array<{ dataUrl: string; label?: string }>) {
     if (!storeId || savingAdd) return;
@@ -162,12 +200,43 @@ export default function IncomingPage() {
     }
   }
 
+  async function deleteSelected() {
+    if (!storeId || selectedCount === 0 || bulkDeleting) return;
+    setBulkDeleting(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/incoming", {
+        method: "DELETE",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          storeId,
+          ids: Object.keys(selectedIds),
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setError(data.error || t("incoming.deleteFailed"));
+        return;
+      }
+      exitSelectionMode();
+      if (openId && selectedIds[openId]) setOpenId(null);
+      await load({ silent: true });
+    } catch {
+      setError(t("incoming.deleteFailed"));
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
   return (
     <div className={`relative ${appPageShell} ${appListInset} pb-24 pt-1`}>
       <div className={appPageTopGlowClass} aria-hidden />
       <MobilePageHeader className="mb-2" />
       <h1 className="text-2xl font-semibold text-foreground">
-        {t("incoming.title")}
+        {selectionMode
+          ? t("incoming.selectedCount", { count: selectedCount })
+          : t("incoming.title")}
       </h1>
       <p className="mt-0.5 text-sm capitalize text-muted">
         {parseYmdLocal(selectedYmd).toLocaleDateString(dateLocale, {
@@ -234,16 +303,28 @@ export default function IncomingPage() {
         })}
       </div>
 
-      <button
-        type="button"
-        className={`mt-3 ${appButtonPrimaryFull}`}
-        onClick={() => {
-          setAddError(null);
-          setAdding(true);
-        }}
-      >
-        {t("incoming.addDocument")}
-      </button>
+      <div className="mt-3">
+        <SearchField
+          value={search}
+          onChange={setSearch}
+          placeholder={t("incoming.searchPlaceholder")}
+          aria-label={t("incoming.searchPlaceholder")}
+          inputClassName={appSearchInput}
+        />
+      </div>
+
+      {!selectionMode ? (
+        <button
+          type="button"
+          className={`mt-3 ${appButtonPrimaryFull}`}
+          onClick={() => {
+            setAddError(null);
+            setAdding(true);
+          }}
+        >
+          {t("incoming.addDocument")}
+        </button>
+      ) : null}
 
       {loading ? <LoadingSpinnerPage /> : null}
       {error ? (
@@ -252,52 +333,41 @@ export default function IncomingPage() {
         </p>
       ) : null}
       {!loading && !error && documents.length === 0 ? (
-        <p className="mt-4 text-sm text-muted">{t("incoming.empty")}</p>
+        <p className="mt-4 text-sm text-muted">
+          {searching ? t("incoming.searchEmpty") : t("incoming.empty")}
+        </p>
       ) : null}
-      <ul className="mt-4 space-y-2">
+      <ul className="mt-4 space-y-1.5 select-none [-webkit-touch-callout:none]">
         {documents.map((doc) => (
           <li key={doc.id}>
-            <button
-              type="button"
-              onClick={() => setOpenId(doc.id)}
-              className="flex w-full items-center gap-3 rounded-2xl border border-card-border px-3 py-3 text-left"
-            >
-              {doc.fileMime.startsWith("image/") ? (
-                <img
-                  src={doc.filePath}
-                  alt=""
-                  className="size-14 shrink-0 rounded-lg object-cover"
-                />
-              ) : (
-                <span className="flex size-14 shrink-0 items-center justify-center rounded-lg border border-card-border text-xs text-muted">
-                  {t("incoming.fileFallback")}
-                </span>
-              )}
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold">
-                  {doc.supplierName || doc.fileLabel || t("incoming.title")}
-                </span>
-                <span className="mt-0.5 block text-xs text-muted">
-                  {t("incoming.addedBy", {
-                    name: doc.addedByName || t("incoming.unknownUser"),
-                  })}
-                  {" · "}
-                  {formatLocaleDay(doc.uploadedAt, dateLocale)}
-                  {" · "}
-                  {formatLocaleTime(doc.uploadedAt, dateLocale)}
-                </span>
-              </span>
-            </button>
+            <IncomingListCard
+              doc={doc}
+              showJournalDay={searching}
+              selectionMode={selectionMode}
+              selected={Boolean(selectedIds[doc.id])}
+              onOpen={() => setOpenId(doc.id)}
+              onLongPressSelect={() => {
+                setSelectionMode(true);
+                setSelectedIds({ [doc.id]: true });
+              }}
+              onToggleSelected={() => toggleSelected(doc.id)}
+            />
           </li>
         ))}
       </ul>
+
+      {selectionMode ? <div className="h-16 shrink-0" aria-hidden /> : null}
 
       {openId && storeId ? (
         <IncomingDocumentSheet
           documentId={openId}
           storeId={storeId}
           onClose={() => setOpenId(null)}
-          onSaved={() => void load()}
+          onSaved={() => void load({ silent: true })}
+          onDeleted={() => {
+            setOpenId(null);
+            void load({ silent: true });
+          }}
         />
       ) : null}
 
@@ -340,6 +410,28 @@ export default function IncomingPage() {
             )}
           </div>
         </div>
+      ) : null}
+
+      {selectionMode ? (
+        <ExpirySelectionFooter
+          selectedCount={selectedCount}
+          busy={bulkDeleting}
+          onCancel={exitSelectionMode}
+          onRemove={() => setBulkConfirmOpen(true)}
+        />
+      ) : null}
+
+      {bulkConfirmOpen ? (
+        <RemoveConfirmDialog
+          title={t("incoming.bulkRemoveTitle")}
+          message={t("incoming.bulkRemoveMessage")}
+          itemLabel={t("incoming.bulkRemoveItems", { count: selectedCount })}
+          cancelLabel={t("common.cancel")}
+          removeLabel={t("common.delete")}
+          busy={bulkDeleting}
+          onCancel={() => setBulkConfirmOpen(false)}
+          onConfirm={() => void deleteSelected()}
+        />
       ) : null}
     </div>
   );

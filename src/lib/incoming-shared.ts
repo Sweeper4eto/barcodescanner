@@ -6,6 +6,7 @@ export type IncomingDocumentListItem = {
   fileMime: string;
   fileLabel: string | null;
   uploadedAt: string;
+  journalYmd: string;
   addedByName: string | null;
   supplierName: string | null;
   documentNumber: string | null;
@@ -132,6 +133,118 @@ export function incomingDayBounds(ymd: string): { start: Date; end: Date } {
   const end = new Date(`${ymd}T00:00:00.000Z`);
   end.setUTCDate(end.getUTCDate() + 2);
   return { start, end };
+}
+
+export type IncomingDocumentFormFields = {
+  comment: string;
+  supplierName: string;
+  supplierAddress: string;
+  supplierTaxId: string;
+  documentKind: string;
+  documentNumber: string;
+  documentDate: string;
+  recipient: string;
+};
+
+export function incomingDocumentFormFields(
+  doc: Pick<
+    IncomingDocumentDetail,
+    | "comment"
+    | "supplierName"
+    | "supplierAddress"
+    | "supplierTaxId"
+    | "documentKind"
+    | "documentNumber"
+    | "documentDate"
+    | "recipient"
+  >,
+): IncomingDocumentFormFields {
+  return {
+    comment: doc.comment ?? "",
+    supplierName: doc.supplierName ?? "",
+    supplierAddress: doc.supplierAddress ?? "",
+    supplierTaxId: doc.supplierTaxId ?? "",
+    documentKind: doc.documentKind ?? "",
+    documentNumber: doc.documentNumber ?? "",
+    documentDate: doc.documentDate ?? "",
+    recipient: doc.recipient ?? "",
+  };
+}
+
+export function incomingDocumentFormDirty(
+  doc: Parameters<typeof incomingDocumentFormFields>[0],
+  form: IncomingDocumentFormFields,
+): boolean {
+  const saved = incomingDocumentFormFields(doc);
+  return (
+    saved.comment !== form.comment ||
+    saved.supplierName !== form.supplierName ||
+    saved.supplierAddress !== form.supplierAddress ||
+    saved.supplierTaxId !== form.supplierTaxId ||
+    saved.documentKind !== form.documentKind ||
+    saved.documentNumber !== form.documentNumber ||
+    saved.documentDate !== form.documentDate ||
+    saved.recipient !== form.recipient
+  );
+}
+
+export type IncomingSearchFields = {
+  supplierName?: string | null;
+  supplierAddress?: string | null;
+  supplierTaxId?: string | null;
+  documentKind?: string | null;
+  documentNumber?: string | null;
+  documentDate?: string | null;
+  recipient?: string | null;
+  comment?: string | null;
+  fileLabel?: string | null;
+  journalYmd?: string | null;
+  addedByName?: string | null;
+  entries?: Array<{
+    productName?: string | null;
+    barcode?: string | null;
+    expiryYmd?: string | null;
+    articul?: string | null;
+    lot?: string | null;
+    linkedProductName?: string | null;
+    linkedBarcode?: string | null;
+  }>;
+};
+
+function foldIncomingSearch(value: string | null | undefined): string {
+  return (value ?? "").trim().toLowerCase();
+}
+
+/** True when the query matches document fields or a linked product/attribute. */
+export function incomingDocumentMatchesQuery(
+  doc: IncomingSearchFields,
+  query: string,
+): boolean {
+  const needle = foldIncomingSearch(query);
+  if (!needle) return true;
+  const haystacks = [
+    doc.supplierName,
+    doc.supplierAddress,
+    doc.supplierTaxId,
+    doc.documentKind,
+    doc.documentNumber,
+    doc.documentDate,
+    doc.recipient,
+    doc.comment,
+    doc.fileLabel,
+    doc.journalYmd,
+    doc.addedByName,
+    ...(doc.entries ?? []).flatMap((entry) => [
+      entry.productName,
+      entry.barcode,
+      entry.expiryYmd,
+      entry.articul,
+      entry.lot,
+      entry.linkedProductName,
+      entry.linkedBarcode,
+    ]),
+  ];
+  return haystacks.some((value) => foldIncomingSearch(value).includes(needle));
 }
 
 export type IncomingFilePreviewKind = "image" | "pdf" | "text" | "file";

@@ -38,6 +38,11 @@ let incomingPatch: (
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) => Promise<Response>;
+let incomingDelete: (
+  request: Request,
+  context: { params: Promise<{ id: string }> },
+) => Promise<Response>;
+let incomingBulkDelete: (request: Request) => Promise<Response>;
 let forEntryGet: (request: Request) => Promise<Response>;
 let inventoryPatch: (request: Request) => Promise<Response>;
 let inventoryPost: (request: Request) => Promise<Response>;
@@ -127,8 +132,10 @@ test.before(async () => {
   ({ GET: incomingGet, POST: incomingPost } = await import(
     "../src/app/api/incoming/route"
   ));
-  ({ GET: incomingDetailGet, PATCH: incomingPatch } = await import(
-    "../src/app/api/incoming/[id]/route"
+  ({ GET: incomingDetailGet, PATCH: incomingPatch, DELETE: incomingDelete } =
+    await import("../src/app/api/incoming/[id]/route"));
+  ({ DELETE: incomingBulkDelete } = await import(
+    "../src/app/api/incoming/route"
   ));
   ({ GET: forEntryGet } = await import("../src/app/api/incoming/for-entry/route"));
   ({ PATCH: inventoryPatch, POST: inventoryPost } = await import(
@@ -581,6 +588,9 @@ test("manual incoming add stores a document for the chosen day without expiry it
   });
   assert.equal(stored.journalYmd, "2026-12-20");
   assert.equal(stored.entries.length, 0);
+  assert.equal(stored.headerOcrStatus, "done");
+  assert.equal(stored.supplierName, "Демо Доставчик ООД");
+  assert.equal(stored.documentNumber, "SR-1001");
   assert.equal(await db.inventoryEntry.count({ where: { storeId: store.id } }), 0);
 
   const past = await jsonRequest(incomingGet, {
@@ -650,4 +660,143 @@ test("manual incoming add keeps a PDF copy", async () => {
   assert.equal(stored.fileMime, "application/pdf");
   assert.match(stored.filePath, /\.pdf$/);
   assert.equal(await db.inventoryEntry.count({ where: { storeId: store.id } }), 0);
+});
+
+test("incoming search finds documents by supplier or linked product on any day", async () => {
+  const client = await seedClientWithStore(db);
+  const store = client.stores[0]!;
+  await loginAs(client.id, store.id, "in_search");
+  await enableIncoming(store.id);
+
+  const imported = await jsonRequest(importPost, {
+    url: "http://localhost/api/documents/import",
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      pages: [
+        pagePayload("Search page", [
+          { name: "Search Yogurt", barcode: "5903333333333" },
+        ]),
+      ],
+    }),
+  });
+  assert.equal(imported.response.status, 200);
+
+  const stored = await db.incomingDocument.findFirstOrThrow({
+    where: { storeId: store.id },
+  });
+  await db.incomingDocument.update({
+    where: { id: stored.id },
+    data: { journalYmd: "2026-12-01" },
+  });
+  const entry = await db.inventoryEntry.findFirstOrThrow({
+    where: { storeId: store.id },
+  });
+  await db.inventoryEntry.update({
+    where: { id: entry.id },
+    data: { articul: "YOG-SEARCH", lot: "LOT-77" },
+  });
+
+  const todayMiss = await jsonRequest(incomingGet, {
+    url: `http://localhost/api/incoming?storeId=${store.id}&date=${incomingCalendarYmd()}`,
+  });
+  assert.equal(todayMiss.data.documents.length, 0);
+
+  const bySupplier = await jsonRequest(incomingGet, {
+    url: `http://localhost/api/incoming?storeId=${store.id}&q=${encodeURIComponent("Демо Доставчик")}`,
+  });
+  assert.equal(bySupplier.response.status, 200);
+  assert.equal(bySupplier.data.documents.length, 1);
+
+  const byProduct = await jsonRequest(incomingGet, {
+    url: `http://localhost/api/incoming?storeId=${store.id}&q=${encodeURIComponent("Search Yogurt")}`,
+  });
+  assert.equal(byProduct.data.documents.length, 1);
+
+  const byArticul = await jsonRequest(incomingGet, {
+    url: `http://localhost/api/incoming?storeId=${store.id}&q=${encodeURIComponent("YOG-SEARCH")}`,
+  });
+  assert.equal(byArticul.data.documents.length, 1);
+
+  const byLot = await jsonRequest(incomingGet, {
+    url: `http://localhost/api/incoming?storeId=${store.id}&q=${encodeURIComponent("LOT-77")}`,
+  });
+  assert.equal(byLot.data.documents.length, 1);
+});
+
+test("incoming delete removes the copy and keeps the expiry item", async () => {
+  const client = await seedClientWithStore(db);
+  const store = client.stores[0]!;
+  await loginAs(client.id, store.id, "in_delete");
+  await enableIncoming(store.id);
+
+  const imported = await jsonRequest(importPost, {
+    url: "http://localhost/api/documents/import",
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      pages: [
+        pagePayload("Delete page", [
+          { name: "Delete Milk", barcode: "5904444444444" },
+        ]),
+      ],
+    }),
+  });
+  assert.equal(imported.response.status, 200);
+  const stored = await db.incomingDocument.findFirstOrThrow({
+    where: { storeId: store.id },
+  });
+
+  const deleted = await jsonRequestWithId(incomingDelete, stored.id, {
+    url: `http://localhost/api/incoming/${stored.id}?storeId=${store.id}`,
+    method: "DELETE",
+  });
+  assert.equal(deleted.response.status, 200);
+  assert.equal(await db.incomingDocument.count({ where: { storeId: store.id } }), 0);
+  assert.equal(await db.inventoryEntry.count({ where: { storeId: store.id } }), 1);
+});
+
+test("incoming bulk delete removes selected documents only", async () => {
+  const client = await seedClientWithStore(db);
+  const store = client.stores[0]!;
+  await loginAs(client.id, store.id, "in_bulk_del");
+  await enableIncoming(store.id);
+
+  const first = await jsonRequest(incomingPost, {
+    url: "http://localhost/api/incoming",
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      date: incomingCalendarYmd(),
+      pages: [{ dataUrl: tinyJpeg, label: "Keep me" }],
+    }),
+  });
+  const second = await jsonRequest(incomingPost, {
+    url: "http://localhost/api/incoming",
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      date: incomingCalendarYmd(),
+      pages: [{ dataUrl: tinyJpeg, label: "Drop me" }],
+    }),
+  });
+  assert.equal(first.response.status, 200);
+  assert.equal(second.response.status, 200);
+  const dropId = second.data.documents[0].id as string;
+
+  const deleted = await jsonRequest(incomingBulkDelete, {
+    url: "http://localhost/api/incoming",
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ storeId: store.id, ids: [dropId] }),
+  });
+  assert.equal(deleted.response.status, 200);
+  assert.equal(deleted.data.deleted, 1);
+  const left = await db.incomingDocument.findMany({ where: { storeId: store.id } });
+  assert.equal(left.length, 1);
+  assert.equal(left[0]?.fileLabel, "Keep me");
 });

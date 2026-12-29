@@ -1431,6 +1431,8 @@ export const bg = {
   incoming: {
     title: "Входящ контрол",
     empty: "Няма документи за този ден.",
+    searchPlaceholder: "Доставчик, документ или стока",
+    searchEmpty: "Няма съвпадащи документи.",
     addDocument: "Добави документ",
     addFailed: "Документът не можа да се добави.",
     close: "Затвори",
@@ -1439,6 +1441,8 @@ export const bg = {
     pickDay: "Избери ден",
     loadFailed: "Входящият контрол не можа да се зареди.",
     saveFailed: "Документът не можа да се запише.",
+    headerOcrPending: "Разпознаване на полетата от документа...",
+    saved: "Промените са запазени.",
     addedBy: "Въвел: {name}",
     unknownUser: "Неизвестен",
     openDocument: "Отвори документа",
@@ -1465,6 +1469,15 @@ export const bg = {
       "Към тази стока има документ от входящ контрол. Документът остава към стоката след смяната на срока.",
     dateChangeConfirm: "Смени срока",
     dateChangeCancel: "Отказ",
+    deleteFailed: "Документът не можа да се изтрие.",
+    removeTitle: "Изтриване на документ?",
+    removeMessage:
+      "Изтриване на {item} от входящия контрол? Свързаните артикули в Годност остават.",
+    selectedCount: "Избрани: {count}",
+    bulkRemoveTitle: "Изтриване на документи?",
+    bulkRemoveMessage:
+      "Изтриване на {item} от входящия контрол? Свързаните артикули в Годност остават.",
+    bulkRemoveItems: "{count} документа",
   },
   team: {
     title: "Екип",
@@ -1648,6 +1661,7 @@ export const bg = {
     changePhotoTitle: "Направи нова снимка",
     iosNativeHint:
       "Отваря камерата на iPhone за по-ясна снимка (по-добре за документи).",
+    doubleTapHint: "Или докоснете два пъти камерата, за да снимате.",
   },
   admin: {
     panel: "Админ панел",
