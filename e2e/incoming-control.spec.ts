@@ -308,6 +308,113 @@ test.describe("Incoming control journal", () => {
     await assertNoNextJsOverlay(page);
   });
 
+  test("week stays centered and selected document photos download", async ({
+    page,
+    baseURL,
+  }) => {
+    const user = await provisionBusinessOwner(baseURL!, { withProduct: false });
+    await useLocale(page, "en", baseURL!);
+    await skipPwaInstallPrompt(page);
+    await loginWithStore(page, user);
+    await enableIncoming(page);
+
+    const added = await page.evaluate(async (storeId) => {
+      const tinyJpeg = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQECAwQF";
+      const listed = await fetch(
+        `/api/incoming?storeId=${encodeURIComponent(storeId)}`,
+        { credentials: "same-origin", cache: "no-store" },
+      );
+      const listData = (await listed.json().catch(() => ({}))) as {
+        todayYmd?: string;
+      };
+      const date = listData.todayYmd;
+      if (!date) return { ok: false, ids: [] as string[] };
+      const ids: string[] = [];
+      for (const label of ["First receipt", "Second receipt"]) {
+        const response = await fetch("/api/incoming", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            storeId,
+            date,
+            pages: [{ dataUrl: tinyJpeg, label }],
+          }),
+        });
+        const data = (await response.json().catch(() => ({}))) as {
+          documents?: Array<{ id: string }>;
+        };
+        if (!response.ok || !data.documents?.[0]?.id) {
+          return { ok: false, ids };
+        }
+        ids.push(data.documents[0].id);
+      }
+      return { ok: true, ids };
+    }, user.storeId);
+    assert.equal(added.ok, true);
+    assert.equal(added.ids.length, 2);
+
+    await page.goto(`/app/incoming?storeId=${user.storeId}`);
+    await expect(
+      page.getByRole("heading", { name: "Incoming control" }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: /Added by/ })).toHaveCount(2, {
+      timeout: 15_000,
+    });
+
+    const calendar = page.getByRole("button", { name: "Pick a day" });
+    const disk = page.getByRole("button", {
+      name: "Select documents to download",
+    });
+    const prev = page.getByRole("button", { name: "Previous week" });
+    const next = page.getByRole("button", { name: "Next week" });
+    const calendarBox = await calendar.boundingBox();
+    const diskBox = await disk.boundingBox();
+    const nextBox = await next.boundingBox();
+    const prevBox = await prev.boundingBox();
+    assert(calendarBox && diskBox && nextBox && prevBox);
+    assert.ok(calendarBox.y + calendarBox.height <= nextBox.y + 2);
+    assert.ok(diskBox.y + diskBox.height <= nextBox.y + 2);
+    assert.ok(calendarBox.x < diskBox.x);
+    const weekLabel = page.locator("p").filter({ hasText: / – / }).first();
+    const weekBox = await weekLabel.boundingBox();
+    assert(weekBox);
+    const mid = (prevBox.x + prevBox.width + nextBox.x) / 2;
+    assert.ok(Math.abs(weekBox.x + weekBox.width / 2 - mid) < 24);
+
+    await disk.click();
+    await expect(page.getByRole("heading", { name: "Selected: 0" })).toBeVisible();
+    await page.getByRole("button", { name: /Added by/ }).nth(0).click();
+    await page.getByRole("button", { name: /Added by/ }).nth(1).click();
+    await expect(page.getByRole("heading", { name: "Selected: 2" })).toBeVisible();
+    const zipDownload = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download document photo" }).click();
+    const zip = await zipDownload;
+    assert.match(zip.suggestedFilename(), /\.zip$/i);
+    await expect(
+      page.getByText("Document photo saved. Open Downloads to find it."),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Incoming control" }),
+    ).toBeVisible();
+
+    const ticket = page.getByRole("button", { name: /Added by/ }).first();
+    const ticketBox = await ticket.boundingBox();
+    assert(ticketBox);
+    await page.mouse.move(ticketBox.x + 12, ticketBox.y + 12);
+    await page.mouse.down();
+    await page.waitForTimeout(550);
+    await page.mouse.up();
+    await expect(page.getByRole("heading", { name: "Selected: 1" })).toBeVisible();
+    const photoDownload = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download document photo" }).click();
+    const photo = await photoDownload;
+    assert.match(photo.suggestedFilename(), /\.(jpe?g|png|webp)$/i);
+    await assertNoNextJsOverlay(page);
+  });
+
   test("staff can add incoming documents but cannot delete them", async ({
     page,
     baseURL,
@@ -407,6 +514,20 @@ test.describe("Incoming control journal", () => {
 
     await page.getByRole("button", { name: "Close" }).click();
     await expect(page.getByRole("button", { name: /Added by/ })).toBeVisible();
+
+    const staffTicket = page.getByRole("button", { name: /Added by/ });
+    const staffBox = await staffTicket.boundingBox();
+    assert(staffBox);
+    await page.mouse.move(staffBox.x + 12, staffBox.y + 12);
+    await page.mouse.down();
+    await page.waitForTimeout(550);
+    await page.mouse.up();
+    await expect(page.getByRole("heading", { name: "Selected: 1" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0);
+    const staffDownload = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download document photo" }).click();
+    const staffFile = await staffDownload;
+    assert.match(staffFile.suggestedFilename(), /\.(jpe?g|png|webp)$/i);
     await assertNoNextJsOverlay(page);
   });
 });

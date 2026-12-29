@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   ChevronBackIcon,
   ChevronRightIcon,
+  SaveDiskIcon,
 } from "@/components/app-nav-icons";
 import { CameraCapture } from "@/components/camera-capture";
 import { DayCalendarPicker } from "@/components/day-calendar-picker";
@@ -20,13 +21,17 @@ import { useAppStoreId } from "@/hooks/use-app-store-id";
 import { replaceApp } from "@/lib/app-navigation";
 import { isStoreManagerLike } from "@/lib/client-roles";
 import {
+  appButtonNeutral,
+  appButtonNeutralFull,
   appButtonPrimaryFull,
   appContentMaxW,
+  appFooterButtonGrid,
   appListInset,
   appPageShell,
   appPageTopGlowClass,
   appSearchInput,
 } from "@/lib/app-ui";
+import { downloadIncomingDocuments } from "@/lib/incoming-document-download";
 import type { IncomingDocumentListItem } from "@/lib/incoming-shared";
 import { incomingCalendarYmd } from "@/lib/incoming-shared";
 
@@ -94,6 +99,12 @@ export default function IncomingPage() {
   const [selectedIds, setSelectedIds] = useState<Record<string, true>>({});
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadPreview, setDownloadPreview] = useState<{
+    url: string;
+    filename: string;
+  } | null>(null);
+  const [downloadSaved, setDownloadSaved] = useState(false);
 
   const searching = Boolean(debouncedSearch.trim());
   const selectedCount = Object.keys(selectedIds).length;
@@ -155,6 +166,46 @@ export default function IncomingPage() {
     setSelectionMode(false);
     setSelectedIds({});
     setBulkConfirmOpen(false);
+    setDownloadSaved(false);
+  }
+
+  function closeDownloadPreview() {
+    setDownloadPreview((current) => {
+      if (current) URL.revokeObjectURL(current.url);
+      return null;
+    });
+  }
+
+  async function downloadSelected() {
+    if (selectedCount === 0 || downloading) return;
+    setDownloading(true);
+    setError(null);
+    setDownloadSaved(false);
+    try {
+      const selected = documents.filter((doc) => selectedIds[doc.id]);
+      const result = await downloadIncomingDocuments(selected);
+      if (result.status === "failed") {
+        setError(t("incoming.downloadFailed"));
+        return;
+      }
+      if (result.status === "preview") {
+        setDownloadPreview(result);
+        return;
+      }
+      setDownloadSaved(true);
+    } catch {
+      setError(t("incoming.downloadFailed"));
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  function onDiskClick() {
+    if (!selectionMode) {
+      setSelectionMode(true);
+      return;
+    }
+    void downloadSelected();
   }
 
   function toggleSelected(id: string) {
@@ -250,32 +301,58 @@ export default function IncomingPage() {
           year: "numeric",
         })}
       </p>
-      <div className="mt-3 flex items-center gap-2">
-        <button
-          type="button"
-          className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-card-border text-foreground"
-          aria-label={t("incoming.weekPrev")}
-          onClick={() => setSelectedYmd(shiftYmd(selectedYmd, -7))}
-        >
-          <ChevronBackIcon className="size-4" />
-        </button>
-        <DayCalendarPicker
-          value={selectedYmd}
-          onChange={setSelectedYmd}
-          highlightWeekOf={selectedYmd}
-          ariaLabel={t("incoming.pickDay")}
-        />
-        <p className="min-w-0 flex-1 truncate whitespace-nowrap text-center text-xs font-semibold text-foreground">
-          {formatWeekRange(week[0]!.ymd, week[6]!.ymd)}
-        </p>
-        <button
-          type="button"
-          className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-card-border text-foreground"
-          aria-label={t("incoming.weekNext")}
-          onClick={() => setSelectedYmd(shiftYmd(selectedYmd, 7))}
-        >
-          <ChevronRightIcon className="size-4" />
-        </button>
+      <div className="mt-3">
+        <div className="mb-1.5 flex items-center justify-end gap-2">
+          <DayCalendarPicker
+            value={selectedYmd}
+            onChange={setSelectedYmd}
+            highlightWeekOf={selectedYmd}
+            ariaLabel={t("incoming.pickDay")}
+          />
+          <button
+            type="button"
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-card-border text-foreground disabled:opacity-50"
+            aria-label={
+              selectionMode
+                ? t("incoming.downloadSelected")
+                : t("incoming.selectToDownload")
+            }
+            title={
+              selectionMode
+                ? t("incoming.downloadSelected")
+                : t("incoming.selectToDownload")
+            }
+            disabled={
+              downloading ||
+              loading ||
+              (selectionMode ? selectedCount === 0 : documents.length === 0)
+            }
+            onClick={onDiskClick}
+          >
+            <SaveDiskIcon className="size-4" />
+          </button>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-card-border text-foreground"
+            aria-label={t("incoming.weekPrev")}
+            onClick={() => setSelectedYmd(shiftYmd(selectedYmd, -7))}
+          >
+            <ChevronBackIcon className="size-4" />
+          </button>
+          <p className="min-w-0 flex-1 truncate whitespace-nowrap text-center text-xs font-semibold text-foreground">
+            {formatWeekRange(week[0]!.ymd, week[6]!.ymd)}
+          </p>
+          <button
+            type="button"
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-card-border text-foreground"
+            aria-label={t("incoming.weekNext")}
+            onClick={() => setSelectedYmd(shiftYmd(selectedYmd, 7))}
+          >
+            <ChevronRightIcon className="size-4" />
+          </button>
+        </div>
       </div>
       <div className="mt-2 grid grid-cols-7 gap-1">
         {week.map((day) => {
@@ -336,6 +413,11 @@ export default function IncomingPage() {
           {error}
         </p>
       ) : null}
+      {downloadSaved ? (
+        <p className="mt-4 text-sm text-muted" role="status">
+          {t("incoming.downloadSaved")}
+        </p>
+      ) : null}
       {!loading && !error && documents.length === 0 ? (
         <p className="mt-4 text-sm text-muted">
           {searching ? t("incoming.searchEmpty") : t("incoming.empty")}
@@ -350,14 +432,10 @@ export default function IncomingPage() {
               selectionMode={selectionMode}
               selected={Boolean(selectedIds[doc.id])}
               onOpen={() => setOpenId(doc.id)}
-              onLongPressSelect={
-                canDeleteIncoming
-                  ? () => {
-                      setSelectionMode(true);
-                      setSelectedIds({ [doc.id]: true });
-                    }
-                  : undefined
-              }
+              onLongPressSelect={() => {
+                setSelectionMode(true);
+                setSelectedIds({ [doc.id]: true });
+              }}
               onToggleSelected={() => toggleSelected(doc.id)}
             />
           </li>
@@ -427,6 +505,57 @@ export default function IncomingPage() {
           onCancel={exitSelectionMode}
           onRemove={() => setBulkConfirmOpen(true)}
         />
+      ) : null}
+
+      {!canDeleteIncoming && selectionMode ? (
+        <div
+          className={`fixed inset-x-0 z-50 mx-auto w-full ${appContentMaxW} border-t border-card-border bg-background/95 px-3 pb-2 pt-2 backdrop-blur-sm supports-[backdrop-filter]:bg-background/90`}
+          style={{
+            bottom:
+              "calc(var(--app-bottom-nav-height) + env(safe-area-inset-bottom, 0px))",
+          }}
+        >
+          <button
+            type="button"
+            className={appButtonNeutralFull}
+            onClick={exitSelectionMode}
+            disabled={downloading}
+          >
+            {t("common.cancel")}
+          </button>
+        </div>
+      ) : null}
+
+      {downloadPreview ? (
+        <div
+          className={`fixed inset-0 z-[70] mx-auto flex w-full ${appContentMaxW} flex-col bg-background`}
+        >
+          <div className="min-h-0 flex-1 overflow-auto px-3 pt-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={downloadPreview.url} alt="" className="w-full" />
+            <p className="mt-3 text-sm text-muted">
+              {t("incoming.downloadSaveHint")}
+            </p>
+          </div>
+          <div
+            className={`${appFooterButtonGrid} border-t border-card-border px-3 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] pt-2`}
+          >
+            <button
+              type="button"
+              className={appButtonNeutral}
+              onClick={closeDownloadPreview}
+            >
+              {t("incoming.downloadClose")}
+            </button>
+            <a
+              href={downloadPreview.url}
+              download={downloadPreview.filename}
+              className={appButtonPrimaryFull}
+            >
+              {t("incoming.downloadSavePhotos")}
+            </a>
+          </div>
+        </div>
       ) : null}
 
       {canDeleteIncoming && bulkConfirmOpen ? (

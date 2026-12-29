@@ -1486,6 +1486,13 @@ export const bg = {
     bulkRemoveMessage:
       "Изтриване на {item} от входящия контрол? Свързаните артикули в Годност остават.",
     bulkRemoveItems: "{count} документа",
+    selectToDownload: "Избери документи за сваляне",
+    downloadSelected: "Свали снимката на документа",
+    downloadFailed: "Снимката на документа не можа да се свали.",
+    downloadSaved: "Снимката е запазена. Отворете Изтегляния, за да я намерите.",
+    downloadSaveHint: "Задръжте снимката и изберете „Добави към Снимки“.",
+    downloadSavePhotos: "Запази",
+    downloadClose: "Затвори",
   },
   team: {
     title: "Екип",

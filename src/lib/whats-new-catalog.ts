@@ -2376,6 +2376,22 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Служителите могат да добавят документи във входящия контрол. Триенето е само за собственика и управителите.",
     href: "/app/incoming",
   },
+  {
+    key: "2026-12-incoming-week-download",
+    titleEn:
+      "Incoming control: the week is centered, and you can select one or more documents to download the photo.",
+    titleBg:
+      "Входящ контрол: седмицата е центрирана, а избран документ или няколко се свалят като снимка.",
+    href: "/app/incoming",
+  },
+  {
+    key: "2026-12-health-books-card-icon",
+    titleEn:
+      "Health book cards now show the same booklet icon tile as the other list cards.",
+    titleBg:
+      "Картите за здравни книжки вече имат същата плочка с иконка като другите списъци.",
+    href: "/app/health-books",
+  },
 ];
 
 

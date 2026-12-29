@@ -1476,6 +1476,13 @@ export const en = {
     bulkRemoveMessage:
       "Delete {item} from incoming control? Linked expiry items stay.",
     bulkRemoveItems: "{count} documents",
+    selectToDownload: "Select documents to download",
+    downloadSelected: "Download document photo",
+    downloadFailed: "Could not download the document photo.",
+    downloadSaved: "Document photo saved. Open Downloads to find it.",
+    downloadSaveHint: "Hold the picture, then tap Add to Photos.",
+    downloadSavePhotos: "Save",
+    downloadClose: "Close",
   },
   team: {
     title: "Team",

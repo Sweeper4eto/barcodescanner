@@ -94,6 +94,8 @@ test.describe("Health books", () => {
     await page.getByRole("button", { name: "Save" }).click();
     const card = page.getByRole("button", { name: "Petya Georgieva" });
     await expect(card).toBeVisible();
+    await expect(card.locator("[data-health-book-icon]")).toBeVisible();
+    await expect(card.locator("[data-health-book-icon] svg")).toBeVisible();
     await expect(card.getByText(user.storeName)).toBeVisible();
     await expect(card.getByText("Valid until")).toBeVisible();
     await expect(card.getByText("15/06/2027")).toBeVisible();
