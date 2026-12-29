@@ -12,6 +12,7 @@ import {
   inferCombinedSrokLotOrderFromCells,
   looksLikeLotCodeNotExpiry,
   parseCombinedSrokLotHeaderOrder,
+  recoverExpiryFromProductName,
   resolveDocumentExpiry,
   splitCombinedSrokLotParts,
   splitSrokPartidaSlashCell,
@@ -209,6 +210,10 @@ function resolveCombinedSrokLotOrder(payload: {
   return parseCombinedSrokLotHeaderOrder(payload.combinedSrokLotHeader);
 }
 
+export function documentRowsFromOcrPayload(payload: unknown): DocumentOcrRow[] {
+  return toRows(payload);
+}
+
 function toRows(payload: unknown): DocumentOcrRow[] {
   const parsed = rowsSchema.safeParse(payload);
   if (!parsed.success) {
@@ -253,11 +258,9 @@ function toRows(payload: unknown): DocumentOcrRow[] {
         }
       }
       // Normal path = Godnost/printed date. Lot→date and lot/date slash are exceptions only.
-      const expiryYmd = resolveDocumentExpiry(
-        item.expiryDate,
-        printed,
-        lot,
-      );
+      const expiryYmd =
+        resolveDocumentExpiry(item.expiryDate, printed, lot) ??
+        recoverExpiryFromProductName(name);
       const quantity = normalizeQuantity(item.quantity);
       return { name, barcode, articul, lot, expiryYmd, quantity };
     })
@@ -371,9 +374,11 @@ ROW SEPARATOR LINES (optional — only when printed):
 WRAPPED NAMES (one product, two text lines — only when no separator line between them):
   "АЕА КРАНЦХ Krekeri пълнозърнести зехтин и"
   "сусам, 160г"
-→ ONE item: name joins both lines; qty/Godnost from that product's column cells (usually on the first name line).
+→ ONE item: name joins both lines; qty/Godnost from that product's own band, including a wrap line under the name.
 Do not emit "сусам, 160г" as its own product.
 If a printed horizontal separator (including partial/faded) sits between those two text lines, they are NOT a wrap — two products.
+- The FIRST product sits directly under the table header. Read its wrap line as carefully as every later product.
+- A wrap line may be only the batch and expiry, e.g. "парт.№:261203/2027-02-11". That line belongs to the product above it. Put the batch in lot and the calendar date after the slash in expiryPrinted. Never skip the first product's wrap line, and never copy a later row's date onto the first product.
 
 DUPLICATE NAMES (normal on warehouse lists — do NOT "fix"):
 - The SAME product name (and often the same articul) can appear on TWO OR MORE consecutive table rows — different quantity and/or Godnost batches.
@@ -410,7 +415,7 @@ OTHER:
 - quantity = pieces if printed, else 1.
 - Ignore headers, addresses, totals, signatures.
 - Page-edge cut-off crumbs (1–2 words with no columns): omit; do not attach a neighbor's qty/date.
-- Final check: for the last 3 items, confirm each name still matches the Godnost printed on its own band.`;
+- Final check: the first item and the last 3 items must keep the Godnost printed on their own band, including a парт/lot wrap line under the name.`;
   return () => PROMPT;
 })();
 

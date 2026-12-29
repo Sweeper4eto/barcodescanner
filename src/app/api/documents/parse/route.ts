@@ -5,12 +5,19 @@ import { z } from "zod";
 import { requireSession } from "@/lib/auth";
 import { userCanAccessRetailStore } from "@/lib/store-access";
 import {
+  documentDataUrlFromPath,
   extractDocumentRows,
   extractDocumentRowsFromPath,
   GEMINI_PAID_FALLBACK_MODEL,
   getDocumentAiStatus,
   isDocumentAiConfigured,
 } from "@/lib/document-ai";
+import {
+  fillFirstDocumentRowExpiry,
+  firstDocumentRowNeedsExpiryRecovery,
+} from "@/lib/document-expiry-recover";
+import { cropFirstProductBand } from "@/lib/document-first-row-band";
+import { isImageDataUrl } from "@/lib/document-upload-types";
 import { matchDocumentRows } from "@/lib/document-match";
 import {
   mockDocumentOcrRows,
@@ -206,6 +213,40 @@ export async function POST(request: Request) {
             console.warn(
               "document parse: full recheck OCR failed; keeping first pass",
               confirmError,
+            );
+          }
+        }
+
+        // Re-read only the first product band, bounded by the printed
+        // horizontal separator lines. If that band has no date, leave it empty.
+        if (firstDocumentRowNeedsExpiryRecovery(rows)) {
+          const recoverStarted = Date.now();
+          try {
+            const sourceUrl = parsed.data.dataUrl
+              ? parsed.data.dataUrl
+              : parsed.data.imagePath
+                ? await documentDataUrlFromPath(parsed.data.imagePath)
+                : null;
+            if (sourceUrl && isImageDataUrl(sourceUrl)) {
+              const band = await cropFirstProductBand(sourceUrl);
+              if (band) {
+                const recovered = await extractDocumentRows(band.dataUrl);
+                usedPaidFallback =
+                  usedPaidFallback || recovered.usedPaidFallback;
+                const filled = fillFirstDocumentRowExpiry(
+                  rows,
+                  recovered.rows,
+                );
+                rows = filled.rows;
+                console.log(
+                  `document parse: first-row band recovery filled=${filled.filled} top=${band.top} height=${band.height} rows=${rows.length} ms=${Date.now() - recoverStarted} user=${session.username}`,
+                );
+              }
+            }
+          } catch (recoverError) {
+            console.warn(
+              "document parse: first-row band recovery failed; keeping first pass",
+              recoverError,
             );
           }
         }

@@ -2344,6 +2344,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Преглед на документ: Сложи дата заменя Прикачи. Бутонът е изключен, докато нито една разпозната стока няма срок, после една дата от календара попълва всички редове.",
     href: "/app/add-document",
   },
+  {
+    key: "2026-12-document-first-row-expiry",
+    titleEn:
+      "Document scan uses the table lines to read the first product expiry from its own row, and leaves the date empty when that row has none.",
+    titleBg:
+      "Сканирането ползва линиите на таблицата, за да вземе срока на първата стока от нейния ред, и оставя датата празна, ако на реда няма срок.",
+    href: "/app/add-document",
+  },
 ];
 
 

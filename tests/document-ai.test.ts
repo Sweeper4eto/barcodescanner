@@ -798,4 +798,11 @@ describe("resolveDocumentAiSystemPrompt", () => {
       "Re-check Godnost only",
     );
   });
+
+  it("tells the model to read the first product wrap-line expiry", () => {
+    const prompt = getDocumentAiSystemPrompt();
+    assert.match(prompt, /FIRST product sits directly under the table header/);
+    assert.match(prompt, /парт\.№:261203\/2027-02-11/);
+    assert.match(prompt, /including a парт\/lot wrap line under the name/);
+  });
 });

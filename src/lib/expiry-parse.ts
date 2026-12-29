@@ -1354,6 +1354,23 @@ function acceptResolvedExpiry(
 }
 
 /**
+ * Last resort when Godnost fields are empty but the product name still
+ * carries the printed batch/date, e.g. "… парт.№:261203/2027-02-11".
+ * Requires a lot marker or an ISO date so pack sizes like "1кг" stay ignored.
+ */
+export function recoverExpiryFromProductName(
+  name: string | null | undefined,
+): string | null {
+  if (!name) return null;
+  const raw = name.trim();
+  if (!raw) return null;
+  const marked = /парт|партид|\bлот\b|\blot\b|\bbatch\b/iu.test(raw);
+  const iso = /\b\d{4}-\d{2}-\d{2}\b/.test(raw);
+  if (!marked && !iso) return null;
+  return acceptResolvedExpiry(pickPreferredDocumentExpiryYmd(raw));
+}
+
+/**
  * Prefer an explicit L… lot field; else an L… token glued after a printed date.
  * Bare compact digits in `lot` (170827) are often alternate Godnost encodings,
  * not production stamps.
