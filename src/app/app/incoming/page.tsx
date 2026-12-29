@@ -18,6 +18,7 @@ import { useAppSession } from "@/components/app-session-provider";
 import { useT } from "@/components/i18n-provider";
 import { useAppStoreId } from "@/hooks/use-app-store-id";
 import { replaceApp } from "@/lib/app-navigation";
+import { isStoreManagerLike } from "@/lib/client-roles";
 import {
   appButtonPrimaryFull,
   appContentMaxW,
@@ -75,8 +76,9 @@ function formatWeekRange(startYmd: string, endYmd: string): string {
 
 export default function IncomingPage() {
   const { t, dateLocale } = useT();
-  const { ready: sessionReady, homeUser } = useAppSession();
+  const { ready: sessionReady, homeUser, user } = useAppSession();
   const { storeId, ready: storeReady } = useAppStoreId();
+  const canDeleteIncoming = isStoreManagerLike(user?.clientRole);
   const [todayYmd, setTodayYmd] = useState(() => incomingCalendarYmd());
   const [selectedYmd, setSelectedYmd] = useState(() => incomingCalendarYmd());
   const [search, setSearch] = useState("");
@@ -201,7 +203,9 @@ export default function IncomingPage() {
   }
 
   async function deleteSelected() {
-    if (!storeId || selectedCount === 0 || bulkDeleting) return;
+    if (!canDeleteIncoming || !storeId || selectedCount === 0 || bulkDeleting) {
+      return;
+    }
     setBulkDeleting(true);
     setError(null);
     try {
@@ -346,10 +350,14 @@ export default function IncomingPage() {
               selectionMode={selectionMode}
               selected={Boolean(selectedIds[doc.id])}
               onOpen={() => setOpenId(doc.id)}
-              onLongPressSelect={() => {
-                setSelectionMode(true);
-                setSelectedIds({ [doc.id]: true });
-              }}
+              onLongPressSelect={
+                canDeleteIncoming
+                  ? () => {
+                      setSelectionMode(true);
+                      setSelectedIds({ [doc.id]: true });
+                    }
+                  : undefined
+              }
               onToggleSelected={() => toggleSelected(doc.id)}
             />
           </li>
@@ -412,7 +420,7 @@ export default function IncomingPage() {
         </div>
       ) : null}
 
-      {selectionMode ? (
+      {canDeleteIncoming && selectionMode ? (
         <ExpirySelectionFooter
           selectedCount={selectedCount}
           busy={bulkDeleting}
@@ -421,7 +429,7 @@ export default function IncomingPage() {
         />
       ) : null}
 
-      {bulkConfirmOpen ? (
+      {canDeleteIncoming && bulkConfirmOpen ? (
         <RemoveConfirmDialog
           title={t("incoming.bulkRemoveTitle")}
           message={t("incoming.bulkRemoveMessage")}

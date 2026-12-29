@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { isStoreManagerLike } from "@/lib/client-roles";
 import { userCanAccessRetailStore } from "@/lib/store-access";
 import {
   incomingCalendarYmd,
@@ -41,6 +42,21 @@ export async function requireIncomingAccess(userId: string, storeId: string) {
     select: { moduleIncoming: true },
   });
   if (client?.moduleIncoming !== true) return null;
+  return store;
+}
+
+/** Staff may add incoming copies. Only owners and store managers may delete them. */
+export async function requireIncomingDeleteAccess(
+  userId: string,
+  storeId: string,
+) {
+  const store = await requireIncomingAccess(userId, storeId);
+  if (!store) return null;
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: { clientRole: true },
+  });
+  if (!isStoreManagerLike(user?.clientRole)) return null;
   return store;
 }
 

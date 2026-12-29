@@ -2368,6 +2368,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Преглед на документ: Общ срок заменя Сложи дата. След потвърждение кратко съобщение показва датата и колко стоки я получиха.",
     href: "/app/add-document",
   },
+  {
+    key: "2026-12-incoming-staff-no-delete",
+    titleEn:
+      "Staff can add incoming-control documents. Only the owner and store managers can delete them.",
+    titleBg:
+      "Служителите могат да добавят документи във входящия контрол. Триенето е само за собственика и управителите.",
+    href: "/app/incoming",
+  },
 ];
 
 

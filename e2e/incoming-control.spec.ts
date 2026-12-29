@@ -2,13 +2,17 @@ import { test, expect, type Page } from "@playwright/test";
 import assert from "node:assert/strict";
 import { assertNoNextJsOverlay } from "./helpers/auth";
 import {
+  createTeamUserViaPage,
+  DEFAULT_PASSWORD,
   futureExpiryIso,
   loginWithStore,
+  logoutViaPage,
   openExpiryShowingAll,
   provisionBusinessOwner,
   scanKnownProductToExpiry,
   skipPwaInstallPrompt,
   uniqueBarcode,
+  uniqueUsername,
   useLocale,
 } from "./helpers/provision";
 import { documentPhotoJpeg } from "./helpers/document-photo";
@@ -301,6 +305,108 @@ test.describe("Incoming control journal", () => {
 
     await openExpiryShowingAll(page, user.storeId);
     await expect(page.getByRole("article")).toHaveCount(0);
+    await assertNoNextJsOverlay(page);
+  });
+
+  test("staff can add incoming documents but cannot delete them", async ({
+    page,
+    baseURL,
+  }) => {
+    const user = await provisionBusinessOwner(baseURL!, { withProduct: false });
+    await useLocale(page, "en", baseURL!);
+    await skipPwaInstallPrompt(page);
+    await loginWithStore(page, user);
+    await enableIncoming(page);
+
+    const staffUsername = uniqueUsername("in");
+    await createTeamUserViaPage(page, {
+      username: staffUsername,
+      storeIds: [user.storeId],
+      clientRole: "MEMBER",
+    });
+    await logoutViaPage(page);
+    await loginWithStore(page, {
+      username: staffUsername,
+      password: DEFAULT_PASSWORD,
+      storeId: user.storeId,
+    });
+    await expect(
+      page.getByRole("heading", { name: "Choose a new password" }),
+    ).toBeVisible();
+    await page.getByLabel("New password").fill("password1234");
+    await page.getByLabel("Confirm password").fill("password1234");
+    await page.getByRole("button", { name: "Save new password" }).click();
+    await expect(page).toHaveURL(/\/app/);
+
+    await page.goto(`/app/incoming?storeId=${user.storeId}`);
+    await expect(
+      page.getByRole("heading", { name: "Incoming control" }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add document" })).toBeVisible();
+    await expect(page.getByRole("status", { name: "Loading..." })).toHaveCount(
+      0,
+      { timeout: 15_000 },
+    );
+
+    const added = await page.evaluate(async (storeId) => {
+      const tinyJpeg =
+        "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQECAwQF";
+      const listed = await fetch(
+        `/api/incoming?storeId=${encodeURIComponent(storeId)}`,
+        { credentials: "same-origin", cache: "no-store" },
+      );
+      const listData = (await listed.json().catch(() => ({}))) as {
+        todayYmd?: string;
+      };
+      const date = listData.todayYmd;
+      if (!date) {
+        return { ok: false, status: listed.status, id: null };
+      }
+      const response = await fetch("/api/incoming", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          storeId,
+          date,
+          pages: [{ dataUrl: tinyJpeg, label: "Staff receipt" }],
+        }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        documents?: Array<{ id: string }>;
+      };
+      return {
+        ok: response.ok,
+        status: response.status,
+        id: data.documents?.[0]?.id ?? null,
+      };
+    }, user.storeId);
+    assert.equal(added.ok, true, `staff add failed (${added.status})`);
+    assert.ok(added.id);
+
+    await page.reload();
+    await expect(page.getByRole("button", { name: /Added by/ })).toBeVisible({
+      timeout: 15_000,
+    });
+    await page.getByRole("button", { name: /Added by/ }).click();
+    await expect(page.getByText(/^Added by /)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0);
+
+    const forbidden = await page.evaluate(
+      async ({ storeId, documentId }) => {
+        const response = await fetch(
+          `/api/incoming/${encodeURIComponent(documentId)}?storeId=${encodeURIComponent(storeId)}`,
+          { method: "DELETE", credentials: "same-origin" },
+        );
+        return response.status;
+      },
+      { storeId: user.storeId, documentId: added.id },
+    );
+    assert.equal(forbidden, 403);
+
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("button", { name: /Added by/ })).toBeVisible();
     await assertNoNextJsOverlay(page);
   });
 });

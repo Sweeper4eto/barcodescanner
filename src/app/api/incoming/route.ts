@@ -12,6 +12,7 @@ import {
   listIncomingDocumentsForDay,
   persistIncomingPages,
   requireIncomingAccess,
+  requireIncomingDeleteAccess,
   searchIncomingDocuments,
   toIncomingListItem,
 } from "@/lib/incoming-control";
@@ -181,7 +182,10 @@ export async function DELETE(request: Request) {
     );
   }
 
-  const store = await requireIncomingAccess(session.userId, parsed.data.storeId);
+  const store = await requireIncomingDeleteAccess(
+    session.userId,
+    parsed.data.storeId,
+  );
   if (!store) {
     return NextResponse.json(
       { error: apiT(request, "errors.forbidden") },

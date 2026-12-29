@@ -7,8 +7,10 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { MenuSelect } from "@/components/menu-select";
 import { MobilePageHeader } from "@/components/mobile-page-header";
 import { RemoveConfirmDialog } from "@/components/remove-confirm-dialog";
+import { useAppSession } from "@/components/app-session-provider";
 import { useT } from "@/components/i18n-provider";
 import { useViewportInsets } from "@/hooks/use-viewport-insets";
+import { isStoreManagerLike } from "@/lib/client-roles";
 import {
   appButtonDangerFull,
   appButtonNeutralFull,
@@ -46,6 +48,8 @@ export function IncomingDocumentSheet({
   onDeleted,
 }: Props) {
   const { t, dateLocale } = useT();
+  const { user } = useAppSession();
+  const canDelete = isStoreManagerLike(user?.clientRole);
   const { offsetTop, keyboardInset } = useViewportInsets();
   const [doc, setDoc] = useState<IncomingDocumentDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -227,7 +231,7 @@ export function IncomingDocumentSheet({
   }
 
   async function deleteDocument() {
-    if (!doc || deleting) return;
+    if (!canDelete || !doc || deleting) return;
     setDeleting(true);
     setError(null);
     try {
@@ -482,14 +486,16 @@ export function IncomingDocumentSheet({
               {t("incoming.save")}
             </ConfirmButton>
           </div>
-          <button
-            type="button"
-            className={`mt-2 ${appButtonDangerFull}`}
-            disabled={!doc || saving || deleting}
-            onClick={() => setConfirmDelete(true)}
-          >
-            {t("common.delete")}
-          </button>
+          {canDelete ? (
+            <button
+              type="button"
+              className={`mt-2 ${appButtonDangerFull}`}
+              disabled={!doc || saving || deleting}
+              onClick={() => setConfirmDelete(true)}
+            >
+              {t("common.delete")}
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -549,7 +555,7 @@ export function IncomingDocumentSheet({
         </div>
       ) : null}
 
-      {confirmDelete && doc ? (
+      {canDelete && confirmDelete && doc ? (
         <RemoveConfirmDialog
           overlayClassName="z-[110]"
           title={t("incoming.removeTitle")}

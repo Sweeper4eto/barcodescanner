@@ -14,6 +14,7 @@ import {
   incomingDocumentInclude,
   incomingJournalYmd,
   requireIncomingAccess,
+  requireIncomingDeleteAccess,
   toIncomingDetail,
 } from "@/lib/incoming-control";
 import { saveDataUrl, UploadError } from "@/lib/upload";
@@ -230,7 +231,7 @@ export async function DELETE(
       { status: 400 },
     );
   }
-  const store = await requireIncomingAccess(session.userId, storeId);
+  const store = await requireIncomingDeleteAccess(session.userId, storeId);
   if (!store) {
     return NextResponse.json(
       { error: apiT(request, "errors.forbidden") },

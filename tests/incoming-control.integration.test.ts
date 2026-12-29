@@ -78,7 +78,7 @@ async function loginAs(
   clientId: string,
   storeId: string,
   username: string,
-  role: "OWNER" | "MEMBER" = "OWNER",
+  role: "OWNER" | "STORE_MANAGER" | "MEMBER" = "OWNER",
 ) {
   const user = await seedUserWithAccess(db, clientId, storeId, username);
   await db.user.update({
@@ -885,6 +885,84 @@ test("owner can restore a soft-deleted incoming document from activity", async (
     url: `http://localhost/api/incoming?storeId=${store.id}&date=${incomingCalendarYmd()}`,
   });
   assert.equal(listed.data.documents.length, 1);
+});
+
+test("staff can add incoming documents but cannot delete them", async () => {
+  const client = await seedClientWithStore(db);
+  const store = client.stores[0]!;
+  await loginAs(client.id, store.id, "in_staff_owner");
+  await enableIncoming(store.id);
+
+  await loginAs(client.id, store.id, "in_staff_member", "MEMBER");
+
+  const created = await jsonRequest(incomingPost, {
+    url: "http://localhost/api/incoming",
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      date: incomingCalendarYmd(),
+      pages: [{ dataUrl: tinyJpeg, label: "Staff add" }],
+    }),
+  });
+  assert.equal(created.response.status, 200, JSON.stringify(created.data));
+  const docId = created.data.documents[0].id as string;
+
+  const listed = await jsonRequest(incomingGet, {
+    url: `http://localhost/api/incoming?storeId=${store.id}&date=${incomingCalendarYmd()}`,
+  });
+  assert.equal(listed.response.status, 200);
+  assert.equal(listed.data.documents.length, 1);
+
+  const single = await jsonRequestWithId(incomingDelete, docId, {
+    url: `http://localhost/api/incoming/${docId}?storeId=${store.id}`,
+    method: "DELETE",
+  });
+  assert.equal(single.response.status, 403);
+
+  const bulk = await jsonRequest(incomingBulkDelete, {
+    url: "http://localhost/api/incoming",
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ storeId: store.id, ids: [docId] }),
+  });
+  assert.equal(bulk.response.status, 403);
+
+  const kept = await db.incomingDocument.findUnique({ where: { id: docId } });
+  assert.equal(kept?.removedAt, null);
+  const stillListed = await jsonRequest(incomingGet, {
+    url: `http://localhost/api/incoming?storeId=${store.id}&date=${incomingCalendarYmd()}`,
+  });
+  assert.equal(stillListed.data.documents.length, 1);
+});
+
+test("store manager can delete an incoming document", async () => {
+  const client = await seedClientWithStore(db);
+  const store = client.stores[0]!;
+  await loginAs(client.id, store.id, "in_mgr_owner");
+  await enableIncoming(store.id);
+
+  await loginAs(client.id, store.id, "in_mgr", "STORE_MANAGER");
+  const created = await jsonRequest(incomingPost, {
+    url: "http://localhost/api/incoming",
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      date: incomingCalendarYmd(),
+      pages: [{ dataUrl: tinyJpeg, label: "Manager delete" }],
+    }),
+  });
+  assert.equal(created.response.status, 200);
+  const docId = created.data.documents[0].id as string;
+
+  const deleted = await jsonRequestWithId(incomingDelete, docId, {
+    url: `http://localhost/api/incoming/${docId}?storeId=${store.id}`,
+    method: "DELETE",
+  });
+  assert.equal(deleted.response.status, 200);
+  const hidden = await db.incomingDocument.findUnique({ where: { id: docId } });
+  assert.ok(hidden?.removedAt);
 });
 
 test("incoming purge removes soft-deleted copies after three months", async () => {
