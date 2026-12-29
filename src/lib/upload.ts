@@ -220,6 +220,44 @@ const DATA_URL_EXT: Record<string, string> = {
   gif: "gif",
 };
 
+const INCOMING_DATA_URL_EXT: Record<string, string> = {
+  jpeg: "jpg",
+  jpg: "jpg",
+  png: "png",
+  webp: "webp",
+  gif: "gif",
+  pdf: "pdf",
+  csv: "csv",
+  plain: "txt",
+  "vnd.ms-excel": "xls",
+  "vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+};
+
+/** Store a scanned incoming-control page: photo, PDF, or spreadsheet. */
+export async function saveIncomingDataUrl(
+  dataUrl: string,
+  ownerUserId?: string | null,
+): Promise<{ path: string; mime: string }> {
+  const match = dataUrl.match(
+    /^data:([^;,]+)(?:;charset=[\w-]+)?;base64,(.+)$/,
+  );
+  if (!match) {
+    throw new UploadError("errors.invalidImage");
+  }
+  const mime = match[1].toLowerCase().trim();
+  const subtype = mime.split("/")[1] ?? "";
+  const ext = INCOMING_DATA_URL_EXT[subtype];
+  if (!ext) {
+    throw new UploadError("errors.invalidFileFormat");
+  }
+  const buffer = Buffer.from(match[2], "base64");
+  if (buffer.length > MAX_UPLOAD_FILE_BYTES) {
+    throw new UploadError("errors.fileTooLarge");
+  }
+  const path = await writeUploadBytes(buffer, ext, ownerUserId);
+  return { path, mime };
+}
+
 export async function saveDataUrl(
   dataUrl: string,
   ownerUserId?: string | null,

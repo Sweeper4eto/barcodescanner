@@ -17,6 +17,13 @@ import {
   normalizeExpiryDate,
 } from "@/lib/inventory";
 import { apiT } from "@/i18n";
+import {
+  incomingCalendarYmd,
+  linkIncomingDocumentToEntry,
+  storeIncomingModuleOn,
+} from "@/lib/incoming-control";
+import { queueIncomingHeaderOcr } from "@/lib/incoming-header-ocr";
+import { saveIncomingDataUrl, UploadError } from "@/lib/upload";
 
 /** Large multi-page deliveries can take a while (one DB pass per row). */
 export const maxDuration = 300;
@@ -31,10 +38,23 @@ const itemSchema = z.object({
   productId: z.string().optional().nullable(),
 });
 
-const importSchema = z.object({
-  storeId: z.string().min(1),
+const pageSchema = z.object({
+  label: z.string().optional().nullable(),
+  dataUrl: z.string().min(32),
   items: z.array(itemSchema).min(1),
 });
+
+const importSchema = z
+  .object({
+    storeId: z.string().min(1),
+    items: z.array(itemSchema).min(1).optional(),
+    pages: z.array(pageSchema).min(1).optional(),
+  })
+  .refine(
+    (value) =>
+      Boolean(value.pages?.length) || Boolean(value.items && value.items.length),
+    { message: "items required" },
+  );
 
 function isUniqueConstraintError(error: unknown): boolean {
   return (
@@ -146,8 +166,30 @@ export async function POST(request: Request) {
   try {
     let created = 0;
     let merged = 0;
+    const incomingOn = await storeIncomingModuleOn(parsed.data.storeId);
+    const pages =
+      parsed.data.pages && parsed.data.pages.length > 0
+        ? parsed.data.pages
+        : [
+            {
+              label: null,
+              dataUrl: "",
+              items: parsed.data.items ?? [],
+            },
+          ];
+    if (incomingOn && (!parsed.data.pages || parsed.data.pages.length === 0)) {
+      return NextResponse.json(
+        { error: apiT(request, "errors.invalidData") },
+        { status: 400 },
+      );
+    }
 
-    for (const item of parsed.data.items) {
+    const createdDocumentIds: string[] = [];
+
+    async function importItem(
+      item: z.infer<typeof itemSchema>,
+      documentId: string | null,
+    ) {
       const articul = item.articul?.trim() || null;
       const lot = item.lot?.trim() || null;
       const name = item.name?.trim() ?? "";
@@ -212,7 +254,17 @@ export async function POST(request: Request) {
             },
           },
         );
-        continue;
+        if (documentId) {
+          await linkIncomingDocumentToEntry({
+            documentId,
+            inventoryEntryId: entry.id,
+            productName: entry.product.name,
+            barcode: entry.barcode,
+            quantity: item.quantity,
+            expiryYmd: item.expiryYmd,
+          });
+        }
+        return;
       }
 
       const entry = await db.inventoryEntry.create({
@@ -256,6 +308,52 @@ export async function POST(request: Request) {
           },
         },
       );
+      if (documentId) {
+        await linkIncomingDocumentToEntry({
+          documentId,
+          inventoryEntryId: entry.id,
+          productName: entry.product.name,
+          barcode: entry.barcode,
+          quantity: item.quantity,
+          expiryYmd: item.expiryYmd,
+        });
+      }
+    }
+
+    for (const page of pages) {
+      let documentId: string | null = null;
+      if (incomingOn) {
+        try {
+          const saved = await saveIncomingDataUrl(page.dataUrl, session.userId);
+          const doc = await db.incomingDocument.create({
+            data: {
+              storeId: parsed.data.storeId,
+              addedByUserId: session.userId,
+              journalYmd: incomingCalendarYmd(),
+              filePath: saved.path,
+              fileMime: saved.mime,
+              fileLabel: page.label?.trim() || null,
+            },
+          });
+          documentId = doc.id;
+          createdDocumentIds.push(doc.id);
+        } catch (error) {
+          if (error instanceof UploadError) {
+            return NextResponse.json(
+              { error: apiT(request, error.errorKey) },
+              { status: 400 },
+            );
+          }
+          throw error;
+        }
+      }
+      for (const item of page.items) {
+        await importItem(item, documentId);
+      }
+    }
+
+    if (createdDocumentIds.length > 0) {
+      await queueIncomingHeaderOcr(createdDocumentIds);
     }
 
     return NextResponse.json({ created, merged, total: created + merged });

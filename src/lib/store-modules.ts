@@ -3,9 +3,6 @@ import {
   type ScheduleAccess,
 } from "@/lib/schedule";
 
-/** Incoming goods control is not built yet. Always off. */
-export const INCOMING_MODULE_AVAILABLE = false;
-
 export type StoreModuleKey =
   | "checklists"
   | "temperature"
@@ -19,7 +16,7 @@ export type StoreModuleSettings = {
   temperature: boolean;
   analytics: boolean;
   healthBooks: boolean;
-  incoming: false;
+  incoming: boolean;
 };
 
 export type ModuleStoreRow = {
@@ -55,6 +52,13 @@ export function isHealthBooksModuleOn(
   return accountOn === true && storeOn !== false;
 }
 
+/** Incoming control stays off until the owner turns the account master on. */
+export function isIncomingModuleOn(
+  accountOn: boolean | null | undefined,
+): boolean {
+  return accountOn === true;
+}
+
 export function parseStoreModuleSettings(input: {
   scheduleAccess?: string | null;
   moduleChecklists?: boolean | null;
@@ -65,6 +69,7 @@ export function parseStoreModuleSettings(input: {
   accountTemperature?: boolean | null;
   accountAnalytics?: boolean | null;
   accountHealthBooks?: boolean | null;
+  accountIncoming?: boolean | null;
 }): StoreModuleSettings {
   return {
     scheduleAccess: parseScheduleAccess(input.scheduleAccess),
@@ -84,7 +89,7 @@ export function parseStoreModuleSettings(input: {
       input.accountHealthBooks,
       input.moduleHealthBooks,
     ),
-    incoming: false,
+    incoming: isIncomingModuleOn(input.accountIncoming),
   };
 }
 

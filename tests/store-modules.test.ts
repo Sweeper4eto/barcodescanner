@@ -4,6 +4,7 @@ import {
   areAllModuleStoresOn,
   isAccountStoreModuleOn,
   isHealthBooksModuleOn,
+  isIncomingModuleOn,
   isScheduleVisibleOnHome,
   parseStoreModuleSettings,
 } from "../src/lib/store-modules";
@@ -38,7 +39,7 @@ test("isAccountStoreModuleOn needs account master and location flag", () => {
   assert.equal(isAccountStoreModuleOn(false, true), false);
 });
 
-test("parseStoreModuleSettings defaults and incoming always false", () => {
+test("parseStoreModuleSettings defaults and incoming stays off", () => {
   const parsed = parseStoreModuleSettings({});
   assert.equal(parsed.scheduleAccess, "private");
   assert.equal(parsed.checklists, true);
@@ -46,6 +47,16 @@ test("parseStoreModuleSettings defaults and incoming always false", () => {
   assert.equal(parsed.analytics, true);
   assert.equal(parsed.healthBooks, false);
   assert.equal(parsed.incoming, false);
+});
+
+test("isIncomingModuleOn needs the account master on", () => {
+  assert.equal(isIncomingModuleOn(true), true);
+  assert.equal(isIncomingModuleOn(false), false);
+  assert.equal(isIncomingModuleOn(undefined), false);
+  assert.equal(
+    parseStoreModuleSettings({ accountIncoming: true }).incoming,
+    true,
+  );
 });
 
 test("isHealthBooksModuleOn needs the account master on", () => {

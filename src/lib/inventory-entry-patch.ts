@@ -28,6 +28,7 @@ import {
 import { userCanRemoveExpiry } from "@/lib/expiry-remove-access";
 import { clampWriteOffQuantity } from "@/lib/inventory-write-off";
 import { apiT } from "@/i18n";
+import { reassignIncomingLinks } from "@/lib/incoming-control";
 
 export const inventoryEntryPatchSchema = z.object({
   entryId: z.string().min(1),
@@ -365,6 +366,7 @@ export async function applyInventoryEntryPatch(
                 : {}),
             },
           });
+          await reassignIncomingLinks(existing.id, conflict.id, tx);
           // Merged-away row: hard-delete for local products so soft-removed
           // NB… rows do not keep scaffolding products alive.
           if (isAdhocBarcode(existing.barcode)) {

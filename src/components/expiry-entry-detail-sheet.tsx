@@ -37,6 +37,9 @@ import {
   resolveEntryImagePath,
 } from "@/lib/inventory-entry-display";
 import { expiryIsoToYmd, expiryYmdToIso } from "@/lib/inventory";
+import { IncomingDocumentSheet } from "@/components/incoming-document-sheet";
+import type { IncomingDocumentListItem } from "@/lib/incoming-shared";
+import { appButtonNeutralFull } from "@/lib/app-ui";
 
 function CopyTextButton({
   text,
@@ -167,6 +170,14 @@ export function ExpiryEntryDetailSheet({
   const [changingPicture, setChangingPicture] = useState(false);
   const [imageDraft, setImageDraft] = useState<string | null>(null);
   const [editingName, setEditingName] = useState(false);
+  const [incomingDocs, setIncomingDocs] = useState<IncomingDocumentListItem[]>(
+    [],
+  );
+  const [incomingListOpen, setIncomingListOpen] = useState(false);
+  const [incomingDocId, setIncomingDocId] = useState<string | null>(null);
+  const [dateChangeConfirm, setDateChangeConfirm] = useState(false);
+  const pendingExpiryRef = useRef<string | null>(null);
+  const dateChangeAcknowledgedRef = useRef(false);
 
   const savedExpiryYmd = expiryIsoToYmd(entry.expiryDate);
   const savedBarcodeDisplay = isAdhocBarcode(entry.barcode) ? "" : entry.barcode;
@@ -195,6 +206,31 @@ export function ExpiryEntryDetailSheet({
     nameDraft.trim() !== entry.product.name.trim() ||
     barcodeDraft.trim() !== savedBarcodeDisplay.trim();
   const canConfirm = hasChanges && quantityValid;
+
+  useEffect(() => {
+    if (homeUser || !storeId) {
+      setIncomingDocs([]);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/incoming/for-entry?storeId=${encodeURIComponent(storeId)}&entryId=${encodeURIComponent(entry.id)}`,
+          { credentials: "same-origin", cache: "no-store" },
+        );
+        const data = (await res.json().catch(() => null)) as {
+          documents?: IncomingDocumentListItem[];
+        } | null;
+        if (!cancelled) setIncomingDocs(data?.documents ?? []);
+      } catch {
+        if (!cancelled) setIncomingDocs([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [entry.id, homeUser, storeId]);
 
   useEffect(() => {
     setQuantity(String(entry.quantity));
@@ -287,6 +323,18 @@ export function ExpiryEntryDetailSheet({
       barcodeDraft.trim() !== savedBarcodeDisplay.trim();
     if (!nextHasChanges) return;
 
+    if (
+      !homeUser &&
+      incomingDocs.length > 0 &&
+      effectiveExpiry !== savedExpiryYmd &&
+      !dateChangeAcknowledgedRef.current
+    ) {
+      pendingExpiryRef.current = effectiveExpiry;
+      setDateChangeConfirm(true);
+      return;
+    }
+    dateChangeAcknowledgedRef.current = false;
+
     setSaving(true);
     setError(null);
 
@@ -301,8 +349,11 @@ export function ExpiryEntryDetailSheet({
       if (Number(quantity) !== entry.quantity) {
         body.quantity = Number(quantity);
       }
-      if (effectiveExpiry !== savedExpiryYmd) {
-        body.expiryDate = expiryYmdToIso(effectiveExpiry);
+      const expiryToSave = pendingExpiryRef.current ?? effectiveExpiry;
+      pendingExpiryRef.current = null;
+      setDateChangeConfirm(false);
+      if (expiryToSave !== savedExpiryYmd) {
+        body.expiryDate = expiryYmdToIso(expiryToSave);
       }
       if (!homeUser) {
         if (priceReducedDraft !== savedPriceReduced) {
@@ -682,6 +733,16 @@ export function ExpiryEntryDetailSheet({
           </div>
         ) : null}
 
+        {!homeUser && incomingDocs.length > 0 ? (
+          <button
+            type="button"
+            className={`mt-3 ${appButtonNeutralFull}`}
+            onClick={() => setIncomingListOpen(true)}
+          >
+            {t("incoming.expiryButton")}
+          </button>
+        ) : null}
+
         {error ? (
           <p className="mt-2 text-sm text-danger" role="alert">
             {error}
@@ -703,6 +764,82 @@ export function ExpiryEntryDetailSheet({
           </ConfirmButton>
         </div>
       </div>
+
+      {dateChangeConfirm ? (
+        <div className="fixed inset-0 z-[85] flex items-end justify-center bg-black/60 px-3 sm:items-center">
+          <div className="mb-3 w-full max-w-sm rounded-2xl border border-card-border bg-background px-4 pb-4 pt-5">
+            <h2 className="text-center text-lg font-semibold">
+              {t("incoming.dateChangeTitle")}
+            </h2>
+            <p className="mt-3 text-center text-sm text-muted">
+              {t("incoming.dateChangeMessage")}
+            </p>
+            <div className={`mt-4 ${appFooterButtonGrid}`}>
+              <CancelButton
+                type="button"
+                onClick={() => {
+                  pendingExpiryRef.current = null;
+                  dateChangeAcknowledgedRef.current = false;
+                  setDateChangeConfirm(false);
+                }}
+              >
+                {t("incoming.dateChangeCancel")}
+              </CancelButton>
+              <ConfirmButton
+                type="button"
+                onClick={() => {
+                  dateChangeAcknowledgedRef.current = true;
+                  setDateChangeConfirm(false);
+                  void confirmChanges();
+                }}
+              >
+                {t("incoming.dateChangeConfirm")}
+              </ConfirmButton>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {incomingListOpen ? (
+        <div className="fixed inset-0 z-[82] bg-background">
+          <div className="mx-auto flex h-full w-full max-w-lg flex-col px-4 pt-2 md:max-w-2xl lg:max-w-3xl">
+            <MobilePageHeader
+              title={t("incoming.expiryDocuments")}
+              onBack={() => setIncomingListOpen(false)}
+            />
+            <ul className="mt-3 space-y-2">
+              {incomingDocs.map((doc) => (
+                <li key={doc.id}>
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-3 rounded-2xl border border-card-border px-3 py-3 text-left"
+                    onClick={() => setIncomingDocId(doc.id)}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold">
+                        {doc.supplierName || doc.fileLabel || t("incoming.title")}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted">
+                        {t("incoming.addedBy", {
+                          name: doc.addedByName || t("incoming.unknownUser"),
+                        })}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      ) : null}
+
+      {incomingDocId ? (
+        <IncomingDocumentSheet
+          documentId={incomingDocId}
+          storeId={storeId}
+          onClose={() => setIncomingDocId(null)}
+        />
+      ) : null}
 
       {changingPicture ? (
         <div className="fixed inset-0 z-[70] flex select-none flex-col overflow-y-auto bg-background px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))]">

@@ -46,6 +46,8 @@ model User {
   registrationCodesCreated RegistrationCode[] @relation("RegistrationCodesCreated")
   priceReducedEntries InventoryEntry[] @relation("InventoryPriceReducedBy")
   addedInventoryEntries InventoryEntry[] @relation("InventoryAddedBy")
+  incomingDocuments     IncomingDocument[] @relation("IncomingDocumentAddedBy")
+  incomingDocumentPhotos IncomingDocumentPhoto[] @relation("IncomingDocumentPhotoAddedBy")
   whatsNewSeen        WhatsNewSeen[]
   scheduleShifts      ScheduleShift[]
   scheduleDayExclusions ScheduleDayExclusion[]
@@ -118,6 +120,10 @@ model Client {
   moduleAnalytics    Boolean   @default(true)
   /** Account master for health books. Default off so existing accounts stay unchanged. */
   moduleHealthBooks  Boolean   @default(false)
+  /** Account master for incoming control. Default off until the owner agrees. */
+  moduleIncoming     Boolean   @default(false)
+  /** When the owner last agreed that goods-receipt copies are stored on our server. */
+  incomingConsentAt  DateTime?
   /** When false (default), this client is not required to pay. */
   paymentsRequired   Boolean   @default(false)
   /**
@@ -201,6 +207,7 @@ model Store {
   supportRequests SupportRequest[]
   scheduleWeeks  StoreScheduleWeek[]
   healthBookLinks HealthBookPersonStore[]
+  incomingDocuments IncomingDocument[]
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
@@ -509,6 +516,65 @@ model InventoryEntry {
   @@index([storeId, removedAt, deletedAt])
   @@index([priceReducedByUserId])
   @@index([addedByUserId])
+  incomingDocumentLinks IncomingDocumentEntry[]
+}
+
+/** One scanned page/file kept for incoming control at a location. */
+model IncomingDocument {
+  id               String   @id @default(cuid())
+  storeId          String
+  store            Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  addedByUserId    String?
+  addedByUser      User?    @relation("IncomingDocumentAddedBy", fields: [addedByUserId], references: [id], onDelete: SetNull)
+  uploadedAt       DateTime @default(now())
+  /** Sofia calendar day the journal lists this copy under. Empty falls back to uploadedAt. */
+  journalYmd       String?
+  filePath         String
+  fileMime         String
+  fileLabel        String?
+  supplierName     String?
+  supplierAddress  String?
+  supplierTaxId    String?
+  documentKind     String?
+  documentNumber   String?
+  documentDate     String?
+  recipient        String?
+  comment          String?
+  headerOcrStatus  String   @default("pending")
+  photos           IncomingDocumentPhoto[]
+  entries          IncomingDocumentEntry[]
+
+  @@index([storeId, uploadedAt])
+  @@index([storeId, journalYmd])
+  @@index([addedByUserId])
+}
+
+model IncomingDocumentPhoto {
+  id            String   @id @default(cuid())
+  documentId    String
+  document      IncomingDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  imagePath     String
+  addedByUserId String?
+  addedByUser   User?    @relation("IncomingDocumentPhotoAddedBy", fields: [addedByUserId], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now())
+
+  @@index([documentId, createdAt])
+}
+
+model IncomingDocumentEntry {
+  id               String   @id @default(cuid())
+  documentId       String
+  document         IncomingDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  inventoryEntryId String?
+  inventoryEntry   InventoryEntry? @relation(fields: [inventoryEntryId], references: [id], onDelete: SetNull)
+  productName      String
+  barcode          String?
+  quantity         Int
+  expiryYmd        String
+  createdAt        DateTime @default(now())
+
+  @@unique([documentId, inventoryEntryId])
+  @@index([inventoryEntryId])
 }
 
 model FavouriteProduct {

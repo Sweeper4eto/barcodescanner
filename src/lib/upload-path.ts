@@ -3,7 +3,8 @@
  * Keep in sync with server upload storage rules in upload.ts.
  */
 
-const IMAGE_NAME = /^[a-zA-Z0-9._-]+\.(jpg|jpeg|png|webp|gif)$/;
+const IMAGE_NAME =
+  /^[a-zA-Z0-9._-]+\.(jpg|jpeg|png|webp|gif|pdf|csv|txt|xls|xlsx)$/;
 
 export function isSafeUploadFilename(filename: string): boolean {
   if (!filename) return false;

@@ -67,6 +67,7 @@ export function HomeHubHome() {
     temperature: boolean;
     analytics: boolean;
     healthBooksAny: boolean;
+    incoming: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -183,6 +184,7 @@ export function HomeHubHome() {
           scheduleEnabled?: boolean;
           scheduleSeeAllStores?: boolean;
           healthBooksAny?: boolean;
+          incoming?: boolean;
         };
         if (cancelled) return;
         setModules({
@@ -193,6 +195,7 @@ export function HomeHubHome() {
           temperature: data.temperature,
           analytics: data.analytics !== false,
           healthBooksAny: Boolean(data.healthBooksAny),
+          incoming: data.incoming === true,
         });
       } catch {
         /* hub still works with defaults off until retry */
@@ -231,6 +234,7 @@ export function HomeHubHome() {
         retail &&
         stores.length > 0 &&
         Boolean(modules?.healthBooksAny),
+      incoming: retail && Boolean(modules?.incoming),
     };
   }, [
     modules,

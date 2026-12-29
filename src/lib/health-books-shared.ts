@@ -136,6 +136,14 @@ export function personStoreIds(input: {
   return input.userId ? input.userStoreIds : input.extraStoreIds;
 }
 
+/** Keep the add/edit sheet inside the visible viewport, including when the keyboard is open. */
+export function healthBookSheetMaxHeight(viewportHeight: number): string {
+  if (!Number.isFinite(viewportHeight) || viewportHeight <= 0) {
+    return "min(92dvh, 42rem)";
+  }
+  return `min(42rem, ${Math.max(0, Math.round(viewportHeight) - 12)}px)`;
+}
+
 /** Owner sees unassigned team users. Managers only see people on their enabled stores. */
 export function isHealthBookPersonInScope(input: {
   isOwner: boolean;

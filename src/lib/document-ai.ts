@@ -1048,6 +1048,7 @@ async function extractWithOpenAI(
   mime: string,
   base64: string,
   systemPrompt?: string | null,
+  userText?: string | null,
 ): Promise<string> {
   const prompt = resolveDocumentAiSystemPrompt(systemPrompt);
   const defaultPrompt = getDocumentAiSystemPrompt();
@@ -1080,9 +1081,10 @@ async function extractWithOpenAI(
               {
                 type: "text",
                 text:
-                  prompt === defaultPrompt
+                  userText?.trim() ||
+                  (prompt === defaultPrompt
                     ? "Extract all product rows from this document photo."
-                    : "Re-read Godnost for the suspect products listed in the system instructions.",
+                    : "Re-read Godnost for the suspect products listed in the system instructions."),
               },
             ],
           },
@@ -1120,25 +1122,50 @@ async function extractDocumentRowsOnce(
   base64: string,
   systemPrompt?: string | null,
 ): Promise<DocumentOcrExtractResult> {
-  const prompt = resolveDocumentAiSystemPrompt(systemPrompt);
+  const extracted = await extractDocumentJsonOnce(
+    config,
+    mime,
+    base64,
+    systemPrompt,
+  );
+  return {
+    rows: toRows(extracted.json),
+    usedPaidFallback: extracted.usedPaidFallback,
+  };
+}
+
+async function extractDocumentJsonOnce(
+  config: { provider: "gemini" | "openai"; apiKey: string; model: string },
+  mime: string,
+  base64: string,
+  systemPrompt: string,
+  userText?: string | null,
+): Promise<{ json: unknown; usedPaidFallback: boolean }> {
   if (config.provider === "gemini") {
     const result = await extractWithGemini(
       config.apiKey,
       config.model,
       mime,
       base64,
-      prompt,
+      systemPrompt,
     );
     return {
-      rows: toRows(extractJsonObject(result.text)),
+      json: extractJsonObject(result.text),
       usedPaidFallback: result.usedPaidFallback,
     };
   }
   const text = await withProviderRetries(`openai:${config.model}`, () =>
-    extractWithOpenAI(config.apiKey, config.model, mime, base64, prompt),
+    extractWithOpenAI(
+      config.apiKey,
+      config.model,
+      mime,
+      base64,
+      systemPrompt,
+      userText,
+    ),
   );
   return {
-    rows: toRows(extractJsonObject(text)),
+    json: extractJsonObject(text),
     usedPaidFallback: false,
   };
 }
@@ -1207,6 +1234,47 @@ export async function extractDocumentRows(
     prepared.base64,
     prompt,
   );
+}
+
+/**
+ * Separate OCR that returns raw JSON. Does not use the expiry-row prompt.
+ */
+export async function extractDocumentJson(
+  dataUrl: string,
+  systemPrompt: string,
+  userText?: string | null,
+): Promise<unknown> {
+  const config = documentAiConfigured();
+  if (!config) {
+    throw new Error("OCR_NOT_CONFIGURED");
+  }
+
+  const { mime, base64 } = stripDataUrl(dataUrl);
+  const prepared = await prepareMimeAndBase64ForOcr(mime, base64);
+
+  if (config.provider === "openai" && !isImageMime(prepared.mime)) {
+    const gemini = documentAiConfiguredPreferGemini();
+    if (!gemini) {
+      throw new Error("OCR_DOCUMENT_NEEDS_GEMINI");
+    }
+    const extracted = await extractDocumentJsonOnce(
+      gemini,
+      prepared.mime,
+      prepared.base64,
+      systemPrompt,
+      userText,
+    );
+    return extracted.json;
+  }
+
+  const extracted = await extractDocumentJsonOnce(
+    config,
+    prepared.mime,
+    prepared.base64,
+    systemPrompt,
+    userText,
+  );
+  return extracted.json;
 }
 
 /**

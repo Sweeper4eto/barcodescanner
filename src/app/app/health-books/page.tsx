@@ -29,6 +29,7 @@ import {
   formatHealthBookStoreNames,
   HEALTH_BOOKS_FEATURE_ENABLED,
   healthBookDraftCanSave,
+  healthBookSheetMaxHeight,
   isHealthBookDatePast,
   type HealthBookCandidateDto,
   type HealthBookPersonDto,
@@ -76,7 +77,7 @@ function draftFromPerson(person: HealthBookPersonDto): Draft {
 export default function HealthBooksPage() {
   const { t } = useT();
   const { ready: sessionReady, homeUser, user } = useAppSession();
-  const { offsetTop, keyboardInset } = useViewportInsets();
+  const { offsetTop, keyboardInset, height: viewportHeight } = useViewportInsets();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -319,15 +320,20 @@ export default function HealthBooksPage() {
 
       {sheet ? (
         <div
-          className="fixed inset-x-0 z-[70] flex items-end justify-center bg-black/60 px-3 sm:items-center"
-          style={{ top: offsetTop, bottom: keyboardInset }}
+          className="fixed inset-x-0 z-[70] flex items-end justify-center overflow-hidden bg-black/60 px-3 sm:items-center"
+          style={
+            viewportHeight > 0
+              ? { top: offsetTop, height: viewportHeight }
+              : { top: offsetTop, bottom: keyboardInset }
+          }
           role="dialog"
           aria-modal="true"
           aria-labelledby="health-book-sheet-title"
           onClick={closeSheet}
         >
           <div
-            className="mb-3 flex max-h-[min(92dvh,42rem)] w-full max-w-sm flex-col overflow-hidden rounded-2xl border border-card-border bg-background px-4 pb-4 pt-5 shadow-[0_20px_50px_rgba(0,0,0,0.5)] sm:mb-0"
+            className="mb-3 flex max-h-full w-full max-w-sm flex-col overflow-hidden rounded-2xl border border-card-border bg-background px-4 pb-4 pt-5 shadow-[0_20px_50px_rgba(0,0,0,0.5)] sm:mb-0"
+            style={{ maxHeight: healthBookSheetMaxHeight(viewportHeight) }}
             onClick={(event) => event.stopPropagation()}
           >
             <h2
@@ -370,6 +376,12 @@ export default function HealthBooksPage() {
                       name: event.target.value,
                     }))
                   }
+                  onFocus={(event) => {
+                    event.currentTarget.scrollIntoView({
+                      block: "nearest",
+                      inline: "nearest",
+                    });
+                  }}
                 />
               </label>
               <ExpiryDatePicker

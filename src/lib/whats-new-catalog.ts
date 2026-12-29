@@ -2264,6 +2264,46 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
     titleBg: "Снимките на артикули и задачи се отварят по-бързо.",
     href: "/app/expiry",
   },
+  {
+    key: "2026-12-health-books-name-focus",
+    titleEn:
+      "On Add or Edit health book, the field you type stays visible above the keyboard.",
+    titleBg:
+      "В Добави или Редакция на здравна книжка полето, в което пишете, остава видимо над клавиатурата.",
+    href: "/app/health-books",
+  },
+  {
+    key: "2026-12-incoming-consent",
+    titleEn:
+      "Turning on Incoming control asks the owner to agree that goods-receipt copies stay on our server.",
+    titleBg:
+      "При пускане на Входящ контрол собственикът трябва да се съгласи, че копия от стоковите разписки се пазят на нашия сървър.",
+    href: "/app/settings",
+  },
+  {
+    key: "2026-12-incoming-journal",
+    titleEn:
+      "Incoming control keeps each scanned page, lists documents by day, and links them to expiry items.",
+    titleBg:
+      "Входящият контрол пази всяка сканирана страница, показва документите по дни и ги връзва към артикулите в Годност.",
+    href: "/app/incoming",
+  },
+  {
+    key: "2026-12-incoming-replaces-journal",
+    titleEn:
+      "Home no longer shows the disabled Journal tile. Incoming control is the working journal.",
+    titleBg:
+      "На Начало вече няма изключена плочка Дневник. Входящият контрол е работещият дневник.",
+    href: "/app",
+  },
+  {
+    key: "2026-12-incoming-manual-document",
+    titleEn:
+      "Incoming control can add a document for a day without linking it to an expiry item.",
+    titleBg:
+      "Във входящ контрол може да се добави документ за ден, без да се връзва към артикул в Годност.",
+    href: "/app/incoming",
+  },
 ];
 
 

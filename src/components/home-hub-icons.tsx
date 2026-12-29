@@ -298,6 +298,20 @@ export function TemperatureHotDisplayIcon({ className }: IconProps) {
   );
 }
 
+/** Incoming control — clipboard with a check */
+export function HubIncomingIcon({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path
+        d="M8.2 4.4h7.6A1.6 1.6 0 0 1 17.4 6v13.2a1.6 1.6 0 0 1-1.6 1.6H8.2A1.6 1.6 0 0 1 6.6 19.2V6A1.6 1.6 0 0 1 8.2 4.4Z"
+        {...base}
+      />
+      <path d="M9.4 3.4h5.2v2.4H9.4z" {...base} />
+      <path d="M9.2 12.2 11 14l3.8-4.2" {...base} />
+    </Glyph>
+  );
+}
+
 /** Other / друго — simple box + thermometer mark */
 export function TemperatureOtherIcon({ className }: IconProps) {
   return (

@@ -88,6 +88,33 @@ test("a store expiry photo is limited to that store and admins", async () => {
   await deleteLocalUpload(path);
 });
 
+test("an incoming document copy is limited to that store", async () => {
+  const client = await seedClientWithStore(db);
+  const store = client.stores[0]!;
+  const member = await seedUserWithAccess(db, client.id, store.id, "in_photo");
+  const otherClient = await seedClientWithStore(db);
+  const stranger = await seedUserWithAccess(
+    db,
+    otherClient.id,
+    otherClient.stores[0]!.id,
+    "in_photo_stranger",
+  );
+  const path = await saveDataUrl(tinyJpeg, member.id);
+  await db.incomingDocument.create({
+    data: {
+      storeId: store.id,
+      addedByUserId: member.id,
+      filePath: path,
+      fileMime: "image/jpeg",
+    },
+  });
+  const filename = path.slice("/uploads/".length);
+
+  assert.equal(await canViewUpload(member.id, "USER", filename), true);
+  assert.equal(await canViewUpload(stranger.id, "USER", filename), false);
+  await deleteLocalUpload(path);
+});
+
 test("a photo still on the camera screen is visible only to the person who took it", async () => {
   const client = await seedClientWithStore(db);
   const store = client.stores[0]!;

@@ -18,21 +18,36 @@ export async function canViewUpload(
   if (role === "ADMIN") return true;
 
   const imagePath = `/uploads/${filename}`;
-  const [product, entries, owner] = await Promise.all([
-    db.product.findFirst({
-      where: { imagePath },
-      select: { id: true },
-    }),
-    db.inventoryEntry.findMany({
-      where: { imagePath },
-      select: { storeId: true },
-    }),
-    readUploadOwner(filename),
-  ]);
+  const [product, entries, incomingDocs, incomingPhotos, owner] =
+    await Promise.all([
+      db.product.findFirst({
+        where: { imagePath },
+        select: { id: true },
+      }),
+      db.inventoryEntry.findMany({
+        where: { imagePath },
+        select: { storeId: true },
+      }),
+      db.incomingDocument.findMany({
+        where: { filePath: imagePath },
+        select: { storeId: true },
+      }),
+      db.incomingDocumentPhoto.findMany({
+        where: { imagePath },
+        select: { document: { select: { storeId: true } } },
+      }),
+      readUploadOwner(filename),
+    ]);
 
   if (product) return true;
 
-  const storeIds = [...new Set(entries.map((entry) => entry.storeId))];
+  const storeIds = [
+    ...new Set([
+      ...entries.map((entry) => entry.storeId),
+      ...incomingDocs.map((doc) => doc.storeId),
+      ...incomingPhotos.map((photo) => photo.document.storeId),
+    ]),
+  ];
   for (const storeId of storeIds) {
     if (await userCanAccessStore(userId, storeId)) return true;
   }

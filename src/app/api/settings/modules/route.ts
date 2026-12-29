@@ -16,10 +16,7 @@ import {
   resolveScheduleHours,
   SCHEDULE_ACCESS_OPTIONS,
 } from "@/lib/schedule";
-import {
-  INCOMING_MODULE_AVAILABLE,
-  parseStoreModuleSettings,
-} from "@/lib/store-modules";
+import { parseStoreModuleSettings } from "@/lib/store-modules";
 
 async function loadStoreModules(storeId: string, clientId: string) {
   const store = await db.store.findFirst({
@@ -45,6 +42,7 @@ async function loadStoreModules(storeId: string, clientId: string) {
           moduleTemperature: true,
           moduleAnalytics: true,
           moduleHealthBooks: true,
+          moduleIncoming: true,
         },
       },
     },
@@ -122,6 +120,7 @@ function modulesPayload(
     accountTemperature: store.client.moduleTemperature,
     accountAnalytics: store.client.moduleAnalytics,
     accountHealthBooks: store.client.moduleHealthBooks,
+    accountIncoming: store.client.moduleIncoming,
   });
   const scheduleEnabled = store.client.scheduleEnabled ?? true;
   const hours = resolveScheduleHours({
@@ -155,7 +154,7 @@ function modulesPayload(
       store.client.moduleHealthBooks === true &&
       moduleStores.some((row) => row.healthBooks),
     moduleStores,
-    incoming: INCOMING_MODULE_AVAILABLE,
+    incoming: parsed.incoming,
   };
 }
 
@@ -243,6 +242,8 @@ const patchSchema = z.object({
   temperatureAccount: z.boolean().optional(),
   analyticsAccount: z.boolean().optional(),
   healthBooksAccount: z.boolean().optional(),
+  incomingAccount: z.boolean().optional(),
+  incomingConsent: z.boolean().optional(),
   checklistsAll: z.boolean().optional(),
   temperatureAll: z.boolean().optional(),
   analyticsAll: z.boolean().optional(),
@@ -407,11 +408,18 @@ export async function PATCH(request: Request) {
     parsed.data.checklistsAccount != null ||
     parsed.data.temperatureAccount != null ||
     parsed.data.analyticsAccount != null ||
-    parsed.data.healthBooksAccount != null;
+    parsed.data.healthBooksAccount != null ||
+    parsed.data.incomingAccount != null;
   if (wantsAccountModule && !isAccountOwner(session.clientRole)) {
     return NextResponse.json(
       { error: apiT(request, "errors.forbidden") },
       { status: 403 },
+    );
+  }
+  if (parsed.data.incomingAccount === true && parsed.data.incomingConsent !== true) {
+    return NextResponse.json(
+      { error: apiT(request, "errors.invalidData") },
+      { status: 400 },
     );
   }
   if (wantsAccountModule) {
@@ -429,6 +437,14 @@ export async function PATCH(request: Request) {
           : {}),
         ...(parsed.data.healthBooksAccount != null
           ? { moduleHealthBooks: parsed.data.healthBooksAccount }
+          : {}),
+        ...(parsed.data.incomingAccount != null
+          ? {
+              moduleIncoming: parsed.data.incomingAccount,
+              ...(parsed.data.incomingAccount
+                ? { incomingConsentAt: new Date() }
+                : {}),
+            }
           : {}),
       },
     });

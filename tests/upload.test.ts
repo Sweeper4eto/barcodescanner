@@ -10,6 +10,7 @@ import {
   relocateLegacyUploads,
   resolveLocalUploadPath,
   saveDataUrl,
+  saveIncomingDataUrl,
   UploadError,
 } from "../src/lib/upload";
 
@@ -19,14 +20,26 @@ test.beforeEach(() => {
   delete process.env.EXPIRE365_OBJECT_STORAGE;
 });
 
-test("isLocalUploadPath only accepts /uploads image filenames", () => {
+test("isLocalUploadPath only accepts /uploads image and document filenames", () => {
   assert.equal(isLocalUploadPath("/uploads/a.jpg"), true);
+  assert.equal(isLocalUploadPath("/uploads/a.pdf"), true);
   assert.equal(isLocalUploadPath("https://cdn.example/a.jpg"), false);
   assert.equal(isLocalUploadPath("/uploads/../secret"), false);
   assert.equal(isLocalUploadPath("/uploads/note.owner"), false);
   assert.equal(isLocalUploadPath(null), false);
   assert.equal(isSafeUploadFilename("a.jpg"), true);
+  assert.equal(isSafeUploadFilename("a.pdf"), true);
+  assert.equal(isSafeUploadFilename("a.xlsx"), true);
   assert.equal(isSafeUploadFilename("a.owner"), false);
+});
+
+test("saveIncomingDataUrl stores a PDF copy", async () => {
+  const pdf = Buffer.from("%PDF-1.4 incoming");
+  const dataUrl = `data:application/pdf;base64,${pdf.toString("base64")}`;
+  const saved = await saveIncomingDataUrl(dataUrl, "user-1");
+  assert.match(saved.path, /^\/uploads\/\d+-[a-f0-9]+\.pdf$/);
+  assert.equal(saved.mime, "application/pdf");
+  assert.equal(await deleteLocalUpload(saved.path), true);
 });
 
 test("saveDataUrl writes a private file and an owner marker", async () => {

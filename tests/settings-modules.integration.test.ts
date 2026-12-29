@@ -455,6 +455,98 @@ test("owner can turn health books on for all locations and one location off", as
   );
 });
 
+test("incoming control stays off until the owner agrees to store receipt copies", async () => {
+  const client = await seedClientWithStore(db);
+  const store = client.stores[0]!;
+  const owner = await seedUserWithAccess(
+    db,
+    client.id,
+    store.id,
+    "mod_owner_in",
+  );
+  await db.user.update({
+    where: { id: owner.id },
+    data: { clientRole: "OWNER" },
+  });
+  const login = await loginUser("mod_owner_in", "password123");
+  assert.ok(login.ok);
+  await setMockSession(login.token);
+
+  const before = await jsonRequest(modulesGet, {
+    url: `http://localhost/api/settings/modules?storeId=${store.id}`,
+  });
+  assert.equal(before.response.status, 200);
+  assert.equal(before.data.incoming, false);
+
+  const noConsent = await jsonRequest(modulesPatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ storeId: store.id, incomingAccount: true }),
+  });
+  assert.equal(noConsent.response.status, 400);
+  const stillOff = await db.client.findUnique({
+    where: { id: client.id },
+    select: { moduleIncoming: true, incomingConsentAt: true },
+  });
+  assert.equal(stillOff?.moduleIncoming, false);
+  assert.equal(stillOff?.incomingConsentAt, null);
+
+  const agreed = await jsonRequest(modulesPatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      incomingAccount: true,
+      incomingConsent: true,
+    }),
+  });
+  assert.equal(agreed.response.status, 200);
+  assert.equal(agreed.data.incoming, true);
+  const stored = await db.client.findUnique({
+    where: { id: client.id },
+    select: { moduleIncoming: true, incomingConsentAt: true },
+  });
+  assert.equal(stored?.moduleIncoming, true);
+  assert.ok(stored?.incomingConsentAt);
+
+  const off = await jsonRequest(modulesPatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ storeId: store.id, incomingAccount: false }),
+  });
+  assert.equal(off.response.status, 200);
+  assert.equal(off.data.incoming, false);
+});
+
+test("store manager cannot turn incoming control on", async () => {
+  const client = await seedClientWithStore(db);
+  const store = client.stores[0]!;
+  const manager = await seedUserWithAccess(
+    db,
+    client.id,
+    store.id,
+    "mod_manager_in",
+  );
+  await db.user.update({
+    where: { id: manager.id },
+    data: { clientRole: "STORE_MANAGER" },
+  });
+  const login = await loginUser("mod_manager_in", "password123");
+  assert.ok(login.ok);
+  await setMockSession(login.token);
+
+  const patch = await jsonRequest(modulesPatch, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      incomingAccount: true,
+      incomingConsent: true,
+    }),
+  });
+  assert.equal(patch.response.status, 403);
+});
+
 test("store manager cannot change account module masters", async () => {
   const client = await seedClientWithStore(db);
   const store = client.stores[0]!;

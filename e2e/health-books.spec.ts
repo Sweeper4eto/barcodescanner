@@ -126,6 +126,58 @@ test.describe("Health books", () => {
     await assertNoNextJsOverlay(page);
   });
 
+  test("typing Name keeps the field visible when the keyboard shrinks the screen", async ({
+    page,
+    baseURL,
+  }) => {
+    const user = await provisionBusinessOwner(baseURL!, { withProduct: false });
+    await useLocale(page, "en", baseURL!);
+    await skipPwaInstallPrompt(page);
+    await loginWithStore(page, user);
+
+    await page.goto("/app/settings");
+    await page.getByRole("switch", { name: "Health books" }).click();
+    await expect(
+      page.getByRole("switch", { name: "Health books" }),
+    ).toHaveAttribute("aria-checked", "true");
+
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.goto("/app/health-books");
+    await page.getByRole("button", { name: "+ Add" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Add health book" }),
+    ).toBeVisible();
+
+    const nameField = page.getByLabel("Name");
+    await nameField.click();
+    await nameField.fill("Visible Name");
+
+    await page.evaluate(() => {
+      const viewport = window.visualViewport;
+      if (!viewport) throw new Error("visualViewport missing");
+      Object.defineProperty(viewport, "height", {
+        configurable: true,
+        get: () => 340,
+      });
+      Object.defineProperty(viewport, "offsetTop", {
+        configurable: true,
+        get: () => 0,
+      });
+      viewport.dispatchEvent(new Event("resize"));
+    });
+
+    await expect
+      .poll(async () => {
+        const box = await nameField.boundingBox();
+        if (!box) return false;
+        return box.y >= 0 && box.y + box.height <= 340;
+      })
+      .toBe(true);
+    await expect(nameField).toBeFocused();
+    await expect(nameField).toHaveValue("Visible Name");
+    await assertNoNextJsOverlay(page);
+  });
+
   test("long list fades at the bottom until scrolled to the end", async ({
     page,
     baseURL,

@@ -770,6 +770,9 @@ function AddDocumentContent() {
     if (!canImport || !storeId || importing) return;
     const importItems = documentPagesImportItems(pages);
     if (importItems.length === 0) return;
+    const readyPages = pages.filter(
+      (page) => page.status === "ready" && page.items.length > 0,
+    );
     setImporting(true);
     setError("");
     try {
@@ -786,6 +789,21 @@ function AddDocumentContent() {
             expiryYmd: item.expiryYmd,
             quantity: Number(item.quantity),
             productId: item.productId,
+          })),
+          pages: readyPages.map((page) => ({
+            label: page.label,
+            dataUrl: page.imageDataUrl,
+            items: page.items
+              .filter((item) => item.expiryYmd)
+              .map((item) => ({
+                name: item.name.trim(),
+                barcode: item.barcode.trim() || null,
+                articul: item.articul.trim() || null,
+                lot: item.lot.trim() || null,
+                expiryYmd: item.expiryYmd,
+                quantity: Number(item.quantity),
+                productId: item.productId,
+              })),
           })),
         }),
       });

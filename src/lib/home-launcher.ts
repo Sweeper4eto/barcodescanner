@@ -13,19 +13,17 @@ export const HOME_MODULE_IDS = [
   "contact",
   "notifications",
   "analytics",
-  "journal",
   "checklists",
   "temperature",
   "healthBooks",
+  "incoming",
   "settings",
 ] as const;
 
 export type HomeModuleId = (typeof HOME_MODULE_IDS)[number];
 
 /** Placeholder tiles — visible but not openable yet. */
-export const HOME_LOCKED_MODULE_IDS = [
-  "journal",
-] as const;
+export const HOME_LOCKED_MODULE_IDS = [] as const;
 
 export function isHomeModuleLocked(id: HomeModuleId): boolean {
   return (HOME_LOCKED_MODULE_IDS as readonly string[]).includes(id);
@@ -45,6 +43,8 @@ export type HomeLauncherAvailability = {
   settings: boolean;
   /** Owner / store manager — health books roster. */
   healthBooks?: boolean;
+  /** Incoming control journal for the selected location. */
+  incoming?: boolean;
 };
 
 export type HomeLauncherLayout = {
@@ -87,19 +87,16 @@ export const DEFAULT_HOME_SLOT_BY_MODULE: Partial<
   temperature: HOME_LAUNCHER_SLOTS_PER_PAGE + 3,
   /** Page 2 slot 5 — health books for owners/managers. */
   healthBooks: HOME_LAUNCHER_SLOTS_PER_PAGE + 4,
+  /** Page 2 slot 2 — incoming control journal. */
+  incoming: HOME_LAUNCHER_SLOTS_PER_PAGE + 1,
   /** Page 1 slot 5 — settings for owners/managers. */
   settings: 4,
 };
 
-/**
- * Default page-2 positions for “Soon” tiles (1-based on that page):
- * 2 Дневник (Анализ / °C дневник are active when available).
- */
+/** Default page-2 positions for remaining “Soon” tiles. */
 export const DEFAULT_LOCKED_SLOT_BY_MODULE: Partial<
   Record<HomeModuleId, number>
-> = {
-  journal: HOME_LAUNCHER_SLOTS_PER_PAGE + 1,
-};
+> = {};
 
 /** Modules visible for this account / flags. */
 export function availableHomeModules(
@@ -115,8 +112,8 @@ export function availableHomeModules(
   if (availability.checklists) modules.push("checklists");
   if (availability.temperature) modules.push("temperature");
   if (availability.healthBooks) modules.push("healthBooks");
+  if (availability.incoming) modules.push("incoming");
   if (availability.settings) modules.push("settings");
-  modules.push("journal");
   return modules;
 }
 

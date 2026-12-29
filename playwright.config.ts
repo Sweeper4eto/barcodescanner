@@ -36,6 +36,7 @@ export default defineConfig({
         "BKpMZKCQLLYdBM41gkgxFFA4NUB7haxCDcLkLzc5OOBOYe0qdVUuWc9dip10jxKFo19Z0ZJCnB5_oDVc74WN1ts",
       VAPID_PRIVATE_KEY: "aFeTtcqlyXtJSgqQq8iui7L1p6gshQATvzIUTv1K0SU",
       VAPID_SUBJECT: "mailto:e2e@expire365.test",
+      OCR_MOCK: "1",
     },
   },
   projects: [

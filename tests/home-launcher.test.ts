@@ -44,7 +44,7 @@ test("default page-1 layout matches product order with gaps", () => {
       HOME_LAUNCHER_SLOTS_PER_PAGE + 1,
       HOME_LAUNCHER_SLOTS_PER_PAGE + 4,
     ),
-    ["journal", null, "temperature"],
+    [null, null, "temperature"],
   );
 });
 
@@ -71,7 +71,7 @@ test("default puts schedule at page-1 position 8; Soon stay on page 2", () => {
       HOME_LAUNCHER_SLOTS_PER_PAGE + 1,
       HOME_LAUNCHER_SLOTS_PER_PAGE + 4,
     ),
-    ["journal", null, "temperature"],
+    [null, null, "temperature"],
   );
   assert.ok(
     !availableHomeModules({
@@ -95,6 +95,44 @@ test("default puts schedule at page-1 position 8; Soon stay on page 2", () => {
     settings: false,
     }).includes("schedule"),
   );
+});
+
+test("incoming tile follows availability flag", () => {
+  assert.ok(
+    availableHomeModules({
+      schedule: false,
+      team: true,
+      billing: false,
+      analytics: false,
+      checklists: true,
+      temperature: true,
+      settings: true,
+      incoming: true,
+    }).includes("incoming"),
+  );
+  assert.ok(
+    !availableHomeModules({
+      schedule: false,
+      team: true,
+      billing: false,
+      analytics: false,
+      checklists: true,
+      temperature: true,
+      settings: true,
+    }).includes("incoming"),
+  );
+  const layout = defaultHomeLauncherLayout({
+    schedule: false,
+    team: true,
+    billing: false,
+    analytics: true,
+    checklists: true,
+    temperature: true,
+    settings: true,
+    incoming: true,
+  });
+  assert.equal(layout.slots[HOME_LAUNCHER_SLOTS_PER_PAGE + 1], "incoming");
+  assert.ok(!layout.slots.includes("journal" as never));
 });
 
 test("health books tile follows availability flag", () => {
@@ -251,7 +289,7 @@ test("reconcile keeps sparse active positions and places new in preferred slot",
       HOME_LAUNCHER_SLOTS_PER_PAGE + 1,
       HOME_LAUNCHER_SLOTS_PER_PAGE + 4,
     ),
-    ["journal", null, "temperature"],
+    [null, null, "temperature"],
   );
 });
 
@@ -304,7 +342,7 @@ test("move swaps or places into empty slot", () => {
   assert.equal(swapped.slots[2], "expiry");
 });
 
-test("occupied pages include locked page-2 tiles", () => {
+test("occupied pages include page-2 tiles", () => {
   const base = defaultHomeLauncherLayout({
     schedule: false,
     team: false,
@@ -317,7 +355,7 @@ test("occupied pages include locked page-2 tiles", () => {
   assert.equal(occupiedHomeLauncherPages(base), 2);
   const onPage3 = moveHomeLauncherIcon(
     base,
-    HOME_LAUNCHER_SLOTS_PER_PAGE + 1,
+    HOME_LAUNCHER_SLOTS_PER_PAGE + 3,
     18,
   );
   assert.equal(occupiedHomeLauncherPages(onPage3), 3);
@@ -348,13 +386,13 @@ test("legacy document tile is dropped from saved layouts", () => {
   assert.ok(!next.slots.some((id) => id === ("document" as never)));
 });
 
-test("reconcile keeps Soon tiles moved onto page 1", () => {
+test("legacy journal tile is dropped from saved layouts", () => {
   const slots = emptyLauncherSlots();
   slots[0] = "expiry";
   slots[2] = "notifications";
   slots[3] = "analytics";
   slots[6] = "contact";
-  slots[HOME_LAUNCHER_SLOTS_PER_PAGE + 1] = "journal";
+  slots[HOME_LAUNCHER_SLOTS_PER_PAGE + 1] = "journal" as (typeof slots)[number];
 
   const next = reconcileHomeLauncherLayout(
     { slots },
@@ -364,13 +402,15 @@ test("reconcile keeps Soon tiles moved onto page 1", () => {
       billing: false,
       analytics: true,
       checklists: true,
-    temperature: true,
-    settings: false,
+      temperature: true,
+      settings: false,
+      incoming: true,
     },
   );
 
   assert.equal(next.slots[3], "analytics");
-  assert.equal(next.slots[HOME_LAUNCHER_SLOTS_PER_PAGE + 1], "journal");
+  assert.ok(!next.slots.includes("journal" as never));
+  assert.equal(next.slots[HOME_LAUNCHER_SLOTS_PER_PAGE + 1], "incoming");
   assert.ok(next.slots.includes("checklists"));
   assert.ok(next.slots.includes("temperature"));
 });

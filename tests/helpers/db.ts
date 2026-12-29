@@ -34,6 +34,9 @@ export async function resetTestDb(db: PrismaClient): Promise<void> {
   await db.auditLog.deleteMany();
   await db.payment.deleteMany();
   await db.buyListEntry.deleteMany();
+  await db.incomingDocumentPhoto.deleteMany();
+  await db.incomingDocumentEntry.deleteMany();
+  await db.incomingDocument.deleteMany();
   await db.inventoryEntry.deleteMany();
   await db.temperatureReading.deleteMany();
   await db.temperaturePoint.deleteMany();

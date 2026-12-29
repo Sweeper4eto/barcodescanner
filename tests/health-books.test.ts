@@ -6,6 +6,7 @@ import {
   formatHealthBookStoreCardLabel,
   formatHealthBookStoreNames,
   healthBookDraftCanSave,
+  healthBookSheetMaxHeight,
   healthBookListedName,
   isHealthBookDateAllowed,
   isHealthBookDatePast,
@@ -191,6 +192,12 @@ test("isHealthBookPersonInScope owner vs manager", () => {
     }),
     true,
   );
+});
+
+test("healthBookSheetMaxHeight stays inside the visible viewport", () => {
+  assert.equal(healthBookSheetMaxHeight(0), "min(92dvh, 42rem)");
+  assert.equal(healthBookSheetMaxHeight(340), "min(42rem, 328px)");
+  assert.equal(healthBookSheetMaxHeight(900), "min(42rem, 888px)");
 });
 
 test("isValidHealthBookYmd accepts real calendar dates", () => {

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { LoadingSpinnerPage } from "@/components/loading-spinner";
 import { MobilePageHeader } from "@/components/mobile-page-header";
 import { PrimaryButton } from "@/components/auth-forms";
+import { CancelButton } from "@/components/cancel-button";
+import { ConfirmButton } from "@/components/confirm-button";
 import { MenuSelect } from "@/components/menu-select";
 import { RemoveConfirmDialog } from "@/components/remove-confirm-dialog";
 import { InfoHint } from "@/components/info-hint";
@@ -19,6 +21,7 @@ import {
 } from "@/components/home-hub-icons";
 import { AddNavIcon, TrashIcon } from "@/components/app-nav-icons";
 import {
+  appFooterButtonGrid,
   appListInset,
   appPageShell,
   appPageTopGlowClass,
@@ -220,6 +223,7 @@ export default function SettingsPage() {
   const [removeCustomStoreId, setRemoveCustomStoreId] = useState<string | null>(
     null,
   );
+  const [incomingConsentOpen, setIncomingConsentOpen] = useState(false);
   const [mods, setMods] = useState<ModulesState>({
     scheduleEnabled: true,
     scheduleAccess: "private",
@@ -258,6 +262,13 @@ export default function SettingsPage() {
       open: removeCustomStoreId != null,
       close: () => setRemoveCustomStoreId(null),
     },
+    {
+      id: "settings-incoming-consent",
+      open: incomingConsentOpen,
+      close: () => {
+        if (!saving) setIncomingConsentOpen(false);
+      },
+    },
   ]);
 
   const applyModules = useCallback((data: Partial<ModulesState>) => {
@@ -285,7 +296,7 @@ export default function SettingsPage() {
       analyticsAccount: data.analyticsAccount !== false,
       healthBooksAccount: data.healthBooksAccount === true,
       moduleStores: Array.isArray(data.moduleStores) ? data.moduleStores : [],
-      incoming: false,
+      incoming: data.incoming === true,
     });
   }, []);
 
@@ -662,30 +673,32 @@ export default function SettingsPage() {
               ))}
 
               <div className="flex items-center justify-between gap-3 px-3.5 py-3.5">
-                <div className="min-w-0 opacity-40">
+                <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <p className="text-sm font-semibold text-foreground">
                       {t("settings.modIncoming")}
                     </p>
-                    <span className="pointer-events-auto opacity-100">
-                      <InfoHint
-                        title={t("settings.modIncomingInfoTitle")}
-                        body={t("settings.modIncomingInfoBody")}
-                      />
-                    </span>
+                    <InfoHint
+                      title={t("settings.modIncomingInfoTitle")}
+                      body={t("settings.modIncomingInfoBody")}
+                    />
                   </div>
                   <p className="mt-0.5 text-xs text-muted">
                     {t("settings.modIncomingHint")}
                   </p>
                 </div>
-                <div className="opacity-40 pointer-events-none">
-                  <Toggle
-                    on={false}
-                    disabled
-                    ariaLabel={t("settings.modIncoming")}
-                    onClick={() => undefined}
-                  />
-                </div>
+                <Toggle
+                  on={mods.incoming}
+                  disabled={saving || !isAccountOwner}
+                  ariaLabel={t("settings.modIncoming")}
+                  onClick={() => {
+                    if (mods.incoming) {
+                      void patch({ incomingAccount: false });
+                      return;
+                    }
+                    setIncomingConsentOpen(true);
+                  }}
+                />
               </div>
             </div>
           </div>
@@ -1129,6 +1142,59 @@ export default function SettingsPage() {
               onCancel={() => setRemoveCustomStoreId(null)}
               onConfirm={() => void confirmRemoveCustomHours()}
             />
+          ) : null}
+
+          {incomingConsentOpen ? (
+            <div
+              className="fixed inset-x-0 z-[80] flex items-end justify-center bg-black/60 px-3 sm:items-center"
+              style={{ top: offsetTop, bottom: keyboardInset }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="incoming-consent-title"
+              onClick={() => {
+                if (!saving) setIncomingConsentOpen(false);
+              }}
+            >
+              <div
+                className="mb-3 w-full max-w-sm rounded-2xl border border-card-border bg-background px-4 pb-4 pt-5 shadow-[0_20px_50px_rgba(0,0,0,0.5)] sm:mb-0"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <h2
+                  id="incoming-consent-title"
+                  className="text-center text-lg font-semibold text-foreground"
+                >
+                  {t("settings.incomingConsentTitle")}
+                </h2>
+                <p className="mt-3 text-center text-sm text-muted">
+                  {t("settings.incomingConsentBody")}
+                </p>
+                <div className={`mt-4 ${appFooterButtonGrid}`}>
+                  <CancelButton
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setIncomingConsentOpen(false)}
+                  >
+                    {t("settings.incomingConsentRefuse")}
+                  </CancelButton>
+                  <ConfirmButton
+                    type="button"
+                    busy={saving}
+                    disabled={saving}
+                    onClick={() => {
+                      void (async () => {
+                        const saved = await patch({
+                          incomingAccount: true,
+                          incomingConsent: true,
+                        });
+                        if (saved) setIncomingConsentOpen(false);
+                      })();
+                    }}
+                  >
+                    {t("settings.incomingConsentAgree")}
+                  </ConfirmButton>
+                </div>
+              </div>
+            </div>
           ) : null}
         </>
       )}
