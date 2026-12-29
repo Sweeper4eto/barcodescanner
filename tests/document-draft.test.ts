@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   computeRowShiftWarningKeys,
+  documentReviewCanBulkSetExpiry,
   draftHasMissingInfo,
   draftHasWarnings,
   draftItemValid,
   draftMatchesSearch,
   draftWarnings,
   flattenDocumentPageItems,
+  setAllDocumentItemsExpiry,
   type DocumentDraftItem,
   type DocumentPageDraft,
 } from "../src/lib/document-draft";
@@ -159,5 +161,82 @@ describe("document-draft", () => {
       flat.map((item) => item.key),
       ["a1", "b1", "b2"],
     );
+  });
+
+  it("allows bulk expiry only when every recognized item has no date", () => {
+    const undatedPages: DocumentPageDraft[] = [
+      {
+        id: "p1",
+        label: "a.jpg",
+        imageDataUrl: "data:image/jpeg;base64,AA",
+        status: "ready",
+        items: [
+          { ...base, key: "a1", expiryYmd: "" },
+          { ...base, key: "a2", expiryYmd: "" },
+        ],
+      },
+    ];
+    assert.equal(documentReviewCanBulkSetExpiry(undatedPages), true);
+    assert.equal(
+      documentReviewCanBulkSetExpiry([
+        {
+          ...undatedPages[0]!,
+          items: [
+            { ...base, key: "a1", expiryYmd: "" },
+            { ...base, key: "a2", expiryYmd: "2026-12-01" },
+          ],
+        },
+      ]),
+      false,
+    );
+    assert.equal(documentReviewCanBulkSetExpiry([]), false);
+    assert.equal(
+      documentReviewCanBulkSetExpiry([
+        { ...undatedPages[0]!, status: "processing" },
+      ]),
+      false,
+    );
+    assert.equal(
+      documentReviewCanBulkSetExpiry([
+        undatedPages[0]!,
+        {
+          id: "p2",
+          label: "b.jpg",
+          imageDataUrl: "data:image/jpeg;base64,BB",
+          status: "ready",
+          items: [{ ...base, key: "b1", expiryYmd: "2027-01-15" }],
+        },
+      ]),
+      false,
+    );
+  });
+
+  it("sets the same expiry on every recognized item", () => {
+    const pages: DocumentPageDraft[] = [
+      {
+        id: "p1",
+        label: "a.jpg",
+        imageDataUrl: "data:image/jpeg;base64,AA",
+        status: "ready",
+        items: [
+          { ...base, key: "a1", name: "Eggs", expiryYmd: "" },
+          { ...base, key: "a2", name: "Milk", expiryYmd: "" },
+        ],
+      },
+      {
+        id: "p2",
+        label: "b.jpg",
+        imageDataUrl: "data:image/jpeg;base64,BB",
+        status: "ready",
+        items: [{ ...base, key: "b1", name: "Bread", expiryYmd: "" }],
+      },
+    ];
+    const next = setAllDocumentItemsExpiry(pages, "2027-01-15");
+    assert.deepEqual(
+      flattenDocumentPageItems(next).map((item) => item.expiryYmd),
+      ["2027-01-15", "2027-01-15", "2027-01-15"],
+    );
+    assert.equal(documentReviewCanBulkSetExpiry(next), false);
+    assert.equal(setAllDocumentItemsExpiry(pages, "15.01.2027"), pages);
   });
 });

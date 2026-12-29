@@ -2336,6 +2336,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Действията във входящ контрол се виждат в Активност. Изтрит документ може да се върне оттам до 3 месеца.",
     href: "/app/team/activity",
   },
+  {
+    key: "2026-12-document-bulk-expiry",
+    titleEn:
+      "Document review: Set date replaces Reattach. It stays off until none of the recognized items have an expiry, then one calendar date fills every row.",
+    titleBg:
+      "Преглед на документ: Сложи дата заменя Прикачи. Бутонът е изключен, докато нито една разпозната стока няма срок, после една дата от календара попълва всички редове.",
+    href: "/app/add-document",
+  },
 ];
 
 

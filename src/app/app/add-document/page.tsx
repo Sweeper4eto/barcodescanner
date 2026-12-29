@@ -9,7 +9,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ChangeEvent,
 } from "react";
 import {
   DocumentNavIcon,
@@ -20,14 +19,8 @@ import {
 } from "@/components/app-nav-icons";
 import { CameraCapture, prepareDocumentImage } from "@/components/camera-capture";
 import { assessDocumentPhotoQuality } from "@/lib/document-image";
-import {
-  DOCUMENT_FILE_ACCEPT,
-  DOCUMENT_IMAGE_ACCEPT,
-  ensureDataUrlMime,
-  isAcceptedDocumentFile,
-  isAcceptedImageFile,
-  isImageDataUrl,
-} from "@/lib/document-upload-types";
+import { isImageDataUrl } from "@/lib/document-upload-types";
+import { DocumentBulkExpiryDialog } from "@/components/document-bulk-expiry-dialog";
 import { DocumentDraftDetailSheet } from "@/components/document-draft-detail-sheet";
 import { DocumentPageSection } from "@/components/document-page-section";
 import { DocumentProcessingPanel } from "@/components/document-processing-panel";
@@ -63,6 +56,7 @@ import {
   type DocumentPageDraft,
   documentPagesCanImport,
   documentPagesImportItems,
+  documentReviewCanBulkSetExpiry,
   draftMissingExpiry,
   filterDocumentPagesBySearch,
   flattenDocumentPageItems,
@@ -72,6 +66,7 @@ import {
   removeDocumentPageItemsWithoutExpiry,
   removeDocumentPagesItemsWithoutExpiry,
   replaceDocumentPageContent,
+  setAllDocumentItemsExpiry,
   setDocumentPageError,
   updateDocumentPageItem,
 } from "@/lib/document-draft";
@@ -79,8 +74,6 @@ import {
 /** Full-height review shell — no horizontal pad (content uses appListInset). */
 const reviewPageShellClassName =
   `mx-auto flex h-[calc(100svh-var(--app-bottom-nav-frame)-env(safe-area-inset-bottom,0px))] min-h-0 w-full ${appContentMaxW} flex-col overflow-x-visible pt-1`;
-
-const MAX_REATTACH_BYTES = 12 * 1024 * 1024;
 
 type Step =
   | "confirmLocation"
@@ -102,10 +95,9 @@ function AddDocumentContent() {
   const router = useRouter();
   const { ready, user } = useAppSession();
   const { storeId } = useAppStoreId();
-  const reattachInputRef = useRef<HTMLInputElement>(null);
-  /** After retake/reattach, keep the review list on that page section. */
+  /** After retake, keep the review list on that page section. */
   const restoreReviewPageIdRef = useRef<string | null>(null);
-  /** Ignore stale retake/reattach completions when a newer attempt started. */
+  /** Ignore stale retake completions when a newer attempt started. */
   const replaceAttemptRef = useRef(0);
 
   const [checking, setChecking] = useState(true);
@@ -129,7 +121,7 @@ function AddDocumentContent() {
 
   const [pages, setPages] = useState<DocumentPageDraft[]>([]);
   const [replacePageId, setReplacePageId] = useState<string | null>(null);
-  const [reattachPageId, setReattachPageId] = useState<string | null>(null);
+  const [bulkExpiryOpen, setBulkExpiryOpen] = useState(false);
   const [pageActionBusy, setPageActionBusy] = useState(false);
   const [error, setError] = useState("");
   const [importing, setImporting] = useState(false);
@@ -225,6 +217,11 @@ function AddDocumentContent() {
       id: "draft-remove-no-expiry",
       open: confirmRemoveNoExpiry,
       close: () => setConfirmRemoveNoExpiry(false),
+    },
+    {
+      id: "draft-bulk-expiry",
+      open: bulkExpiryOpen,
+      close: () => setBulkExpiryOpen(false),
     },
     {
       id: "replace-page",
@@ -576,11 +573,19 @@ function AddDocumentContent() {
     setCameraSession((n) => n + 1);
   }
 
-  function startReattachPage(pageId: string) {
+  function openBulkExpiry() {
+    if (!documentReviewCanBulkSetExpiry(pages) || pageActionBusy) return;
     setError("");
-    restoreReviewPageIdRef.current = pageId;
-    setReattachPageId(pageId);
-    reattachInputRef.current?.click();
+    setBulkExpiryOpen(true);
+  }
+
+  function applyBulkExpiry(expiryYmd: string) {
+    if (!documentReviewCanBulkSetExpiry(pages)) {
+      setBulkExpiryOpen(false);
+      return;
+    }
+    setPages((current) => setAllDocumentItemsExpiry(current, expiryYmd));
+    setBulkExpiryOpen(false);
   }
 
   useLayoutEffect(() => {
@@ -596,45 +601,6 @@ function AddDocumentContent() {
       restoreReviewPageIdRef.current = null;
     }
   }, [step, pages, pageActionBusy]);
-
-  async function onReattachFileSelected(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    const pageId = reattachPageId;
-    setReattachPageId(null);
-    if (!file || !pageId) {
-      if (!file) restoreReviewPageIdRef.current = null;
-      return;
-    }
-
-    if (!isAcceptedImageFile(file) && !isAcceptedDocumentFile(file)) {
-      setError(t("errors.invalidDocumentFormat"));
-      return;
-    }
-    if (file.size > MAX_REATTACH_BYTES) {
-      setError(t("errors.fileTooLarge"));
-      return;
-    }
-
-    try {
-      const dataUrl = ensureDataUrlMime(
-        await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => {
-            if (typeof reader.result === "string") resolve(reader.result);
-            else reject(new Error("read failed"));
-          };
-          reader.onerror = () =>
-            reject(reader.error ?? new Error("read failed"));
-          reader.readAsDataURL(file);
-        }),
-        file.name,
-      );
-      await replacePageWithImage(pageId, dataUrl, file.name);
-    } catch {
-      setError(t("errors.uploadFailed"));
-    }
-  }
 
   function updateItem(key: string, patch: Partial<DocumentDraftItem>) {
     setPages((current) => updateDocumentPageItem(current, key, patch));
@@ -744,6 +710,10 @@ function AddDocumentContent() {
     () => items.filter((item) => draftMissingExpiry(item)).length,
     [items],
   );
+  const canBulkSetExpiry = useMemo(
+    () => documentReviewCanBulkSetExpiry(pages),
+    [pages],
+  );
 
   const confirmRemoveNoExpiryPage = useMemo(
     () =>
@@ -849,14 +819,6 @@ function AddDocumentContent() {
 
   return (
     <>
-      <input
-        ref={reattachInputRef}
-        type="file"
-        accept={`${DOCUMENT_IMAGE_ACCEPT},${DOCUMENT_FILE_ACCEPT}`}
-        className="hidden"
-        onChange={(event) => void onReattachFileSelected(event)}
-      />
-
       <div
         className={
           isReviewStep
@@ -1042,7 +1004,8 @@ function AddDocumentContent() {
                       selectionMode={selectionMode}
                       selectedIds={selectedIds}
                       onRetake={() => startRetakePage(page.id)}
-                      onReattach={() => startReattachPage(page.id)}
+                      onSetDate={openBulkExpiry}
+                      canSetDate={canBulkSetExpiry}
                       onRemoveNoExpiry={() =>
                         setConfirmRemoveNoExpiryPageId(page.id)
                       }
@@ -1272,6 +1235,12 @@ function AddDocumentContent() {
           removeLabel={t("expiry.remove")}
           onCancel={() => setConfirmRemoveNoExpiry(false)}
           onConfirm={removeItemsWithoutExpiry}
+        />
+      ) : null}
+      {bulkExpiryOpen ? (
+        <DocumentBulkExpiryDialog
+          onCancel={() => setBulkExpiryOpen(false)}
+          onConfirm={applyBulkExpiry}
         />
       ) : null}
       {confirmRemoveNoExpiryPageId && confirmRemoveNoExpiryPage ? (

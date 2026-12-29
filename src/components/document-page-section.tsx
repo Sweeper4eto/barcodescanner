@@ -1,6 +1,6 @@
 "use client";
 
-import { CameraIcon, RefreshIcon } from "@/components/app-nav-icons";
+import { CalendarIcon, CameraIcon } from "@/components/app-nav-icons";
 import { DocumentDraftListCard } from "@/components/document-draft-list-card";
 import { LoadingSpinnerBlock } from "@/components/loading-spinner";
 import { useT } from "@/components/i18n-provider";
@@ -21,7 +21,8 @@ type Props = {
   selectionMode?: boolean;
   selectedIds?: Record<string, true>;
   onRetake: () => void;
-  onReattach: () => void;
+  onSetDate: () => void;
+  canSetDate: boolean;
   onRemoveNoExpiry: () => void;
   onOpenItem: (key: string) => void;
   onRemoveItem: (key: string) => void;
@@ -37,7 +38,8 @@ export function DocumentPageSection({
   selectionMode = false,
   selectedIds = {},
   onRetake,
-  onReattach,
+  onSetDate,
+  canSetDate,
   onRemoveNoExpiry,
   onOpenItem,
   onRemoveItem,
@@ -95,12 +97,13 @@ export function DocumentPageSection({
           </button>
           <button
             type="button"
-            disabled={busy || processing}
-            onClick={onReattach}
+            disabled={busy || processing || !canSetDate}
+            onClick={onSetDate}
+            title={t("addDocument.bulkSetDateHint")}
             className={`${appButtonNeutral} min-w-0 flex-1`}
           >
-            <RefreshIcon className="size-4 shrink-0" />
-            <span className="truncate">{t("addDocument.reattachPage")}</span>
+            <CalendarIcon className="size-4 shrink-0" />
+            <span className="truncate">{t("addDocument.bulkSetDate")}</span>
           </button>
           <button
             type="button"

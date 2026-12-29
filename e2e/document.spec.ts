@@ -6,6 +6,7 @@ import {
   openExpiryShowingAll,
   provisionBusinessOwner,
   uniqueBarcode,
+  useLocale,
 } from "./helpers/provision";
 import { documentPhotoJpeg } from "./helpers/document-photo";
 
@@ -47,12 +48,13 @@ async function stubParse(
 }
 
 async function uploadDocumentPhoto(page: Page) {
+  await page.getByRole("button", { name: "Yes", exact: true }).click();
   await page.setInputFiles('input[type="file"][multiple]', {
     name: "delivery.jpg",
     mimeType: "image/jpeg",
     buffer: await documentPhotoJpeg(),
   });
-  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
 }
 
 test.describe("Document import", () => {
@@ -161,7 +163,12 @@ test.describe("Document import", () => {
     const importButton = page.getByRole("button", { name: "Add items" });
     await expect(importButton).toBeDisabled();
 
-    await page.getByRole("button", { name: /Remove 1 rows with no expiry date/ }).click();
+    await page
+      .getByRole("button", {
+        name: "Remove 1 rows with no expiry date",
+        exact: true,
+      })
+      .click();
     await page
       .getByRole("dialog")
       .getByRole("button", { name: "Remove", exact: true })
@@ -173,6 +180,57 @@ test.describe("Document import", () => {
     await expect(
       page.getByRole("heading", { name: "Import complete" }),
     ).toBeVisible();
+    await assertNoNextJsOverlay(page);
+  });
+
+  test("set date fills every undated row and stays off when any row has a date", async ({
+    page,
+    baseURL,
+  }) => {
+    const user = await provisionBusinessOwner(baseURL!, { withProduct: false });
+    const firstName = `Doc Eggs ${Date.now().toString(36).slice(-4)}`;
+    const secondName = `Doc Egg Tray ${Date.now().toString(36).slice(-4)}`;
+    const datedName = `Doc Dated Mix ${Date.now().toString(36).slice(-4)}`;
+    const expiry = ymd(12);
+    const typedDate = `${expiry.slice(8, 10)}${expiry.slice(5, 7)}${expiry.slice(0, 4)}`;
+
+    await useLocale(page, "en", baseURL!);
+    await loginWithStore(page, user);
+    await stubParse(page, [
+      { name: firstName, barcode: uniqueBarcode(), quantity: 1, expiryYmd: null },
+      { name: secondName, barcode: uniqueBarcode(), quantity: 1, expiryYmd: null },
+    ]);
+
+    await page.goto(`/app/add-document?storeId=${user.storeId}`);
+    await uploadDocumentPhoto(page);
+    await expect(page.getByRole("heading", { name: "Review items" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Reattach" })).toHaveCount(0);
+
+    const setDate = page.getByRole("button", { name: "Set date" });
+    await expect(setDate).toBeEnabled();
+    await setDate.click();
+    await expect(
+      page.getByRole("dialog", { name: "Date for all items" }),
+    ).toBeVisible();
+    await page.getByLabel("Selected Date").click();
+    await page.getByLabel("Selected Date").pressSequentially(typedDate);
+    await page
+      .getByRole("dialog", { name: "Date for all items" })
+      .getByRole("button", { name: "Set date" })
+      .click();
+
+    await expect(page.getByText("No date found")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Add items" })).toBeEnabled();
+    await expect(setDate).toBeDisabled();
+
+    await stubParse(page, [
+      { name: datedName, barcode: uniqueBarcode(), quantity: 1, expiryYmd: expiry },
+      { name: firstName, barcode: uniqueBarcode(), quantity: 1, expiryYmd: null },
+    ]);
+    await page.goto(`/app/add-document?storeId=${user.storeId}`);
+    await uploadDocumentPhoto(page);
+    await expect(page.getByRole("heading", { name: "Review items" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Set date" })).toBeDisabled();
     await assertNoNextJsOverlay(page);
   });
 });

@@ -49,7 +49,7 @@ export function markDocumentPageProcessing(
   });
 }
 
-/** Restore ready + error after a failed retake/reattach (old items kept). */
+/** Restore ready + error after a failed retake (old items kept). */
 export function setDocumentPageError(
   pages: DocumentPageDraft[],
   pageId: string,
@@ -64,7 +64,7 @@ export function setDocumentPageError(
 
 /**
  * Replace one page's image + OCR rows in place (same index / id).
- * Other pages are unchanged — used by Retake / Reattach.
+ * Other pages are unchanged. Used by Retake.
  */
 export function replaceDocumentPageContent(
   pages: DocumentPageDraft[],
@@ -146,6 +146,30 @@ export function removeDocumentPageItemsWithoutExpiry(
           items: page.items.filter((item) => !draftMissingExpiry(item)),
         },
   );
+}
+
+/**
+ * Bulk date is allowed only when OCR found items and none of them have expiry.
+ * A page still being read keeps the action off.
+ */
+export function documentReviewCanBulkSetExpiry(
+  pages: DocumentPageDraft[],
+): boolean {
+  if (pages.some((page) => page.status === "processing")) return false;
+  const items = flattenDocumentPageItems(pages);
+  return items.length > 0 && items.every((item) => draftMissingExpiry(item));
+}
+
+/** Set the same expiry on every recognized row. Other fields stay. */
+export function setAllDocumentItemsExpiry(
+  pages: DocumentPageDraft[],
+  expiryYmd: string,
+): DocumentPageDraft[] {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(expiryYmd)) return pages;
+  return pages.map((page) => ({
+    ...page,
+    items: page.items.map((item) => ({ ...item, expiryYmd })),
+  }));
 }
 
 /** Pages that still have at least one row matching search (empty search → all). */

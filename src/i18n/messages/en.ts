@@ -933,7 +933,7 @@ export const en = {
     reviewCount: "{count} rows ready to import",
     reviewHint: "Check and confirm the OCR results below.",
     reviewHintMulti:
-      "{pages} photos. Each section can be retaken or reattached without losing the others.",
+      "{pages} photos. Each section can be retaken without losing the others.",
     leaveReviewTitle: "Leave review?",
     leaveReviewMessage:
       "You will lose this document review and any edits you have not imported yet.",
@@ -951,10 +951,16 @@ export const en = {
     leaveCameraMessage: "Stop scanning and leave this screen?",
     leaveCameraConfirm: "Leave",
     retakePage: "Retake",
-    reattachPage: "Reattach",
+    bulkSetDate: "Set date",
+    bulkSetDateHint:
+      "Set one expiry date on every item. Available only when none of the recognized items have a date.",
+    bulkSetDateTitle: "Date for all items",
+    bulkSetDateMessage:
+      "The date you pick replaces the expiry on every recognized item.",
+    bulkSetDateConfirm: "Set date",
     replacePageTitle: "Replace photo {n}",
     processingPage: "Reading this photo…",
-    emptyPageReview: "No items from this photo. Retake or reattach it.",
+    emptyPageReview: "No items from this photo. Retake it.",
     startOver: "Start over",
     confirmRetakeMessage:
       "Leave this review and open the camera again? A new photo replaces {item}.",
