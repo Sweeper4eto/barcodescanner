@@ -514,7 +514,7 @@ select option {
   gap: 0.28rem;
   overflow: hidden;
   border-radius: clamp(1.15rem, 4.5cqw, 1.85rem);
-  padding: 0.5rem 0.35rem 0.55rem;
+  padding: 0.5rem 0.22rem 0.55rem;
   text-align: center;
   color: #fff;
   background-image: var(--hub-tile-gradient);
@@ -549,22 +549,29 @@ select option {
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4));
 }
 
+/* List cards share one drawing size. Homepage tiles keep their own glyph scale. */
+.card-icon-art,
+.card-icon-tile .home-hub-glyph {
+  width: 82% !important;
+  height: 82% !important;
+  max-width: none !important;
+  aspect-ratio: 1 / 1;
+}
+
 .home-hub-label {
   position: relative;
   z-index: 1;
-  display: -webkit-box;
-  max-width: 96%;
+  display: block;
+  max-width: 100%;
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  /* cqw tracks tile/page width — not full desktop viewport */
-  font-size: clamp(0.65rem, 4.1cqw, 0.9375rem);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  /* cqw tracks tile/page width, not full desktop viewport */
+  font-size: clamp(0.58rem, 3.85cqw, 0.9375rem);
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.15;
   color: #fff;
-  word-break: normal;
-  overflow-wrap: anywhere;
 }
 
 .home-hub-soon {

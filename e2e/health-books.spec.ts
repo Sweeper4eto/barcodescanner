@@ -104,6 +104,9 @@ test.describe("Health books", () => {
     await expect(
       page.getByRole("heading", { name: "Edit health book" }),
     ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+    await page.getByLabel("Name").fill("Petya Georgieva Edited");
+    await expect(page.getByRole("button", { name: "Save" })).toBeEnabled();
     await page.getByRole("button", { name: "Cancel" }).click();
 
     await page.getByRole("button", { name: "+ Add" }).click();

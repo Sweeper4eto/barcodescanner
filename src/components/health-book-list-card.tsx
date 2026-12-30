@@ -2,6 +2,7 @@
 
 import { HubHealthBooksIcon } from "@/components/home-hub-icons";
 import { useT } from "@/components/i18n-provider";
+import { CARD_ICON_TILE_BORDER_CLASS } from "@/lib/card-icon";
 import {
   daysUntilExpiry,
   expiryUrgencyBadgeClass,
@@ -51,7 +52,8 @@ export function HealthBookListCard({
       >
         <span
           data-health-book-icon=""
-          className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-card-border bg-zinc-950/60 text-primary [&_.home-hub-glyph]:!h-7 [&_.home-hub-glyph]:!w-7 [&_.home-hub-glyph]:!max-w-none"
+          data-card-icon=""
+          className={`card-icon-tile flex size-12 shrink-0 items-center justify-center rounded-lg border ${CARD_ICON_TILE_BORDER_CLASS} bg-zinc-950/60 text-primary`}
           aria-hidden
         >
           <HubHealthBooksIcon />

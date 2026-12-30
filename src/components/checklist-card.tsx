@@ -11,7 +11,7 @@ export { recurrenceAccentClass } from "@/lib/checklist-accent";
 type Props = {
   task: ChecklistTaskDto;
   recurrenceLabel: string;
-  /** Short label inside the period tile (Дневен / Седмичен / …). */
+  /** Short period label on the card (Дневен / Седмичен / …). */
   recurrenceBadge: string;
   onOpen: () => void;
   onToggleChecked: () => void;
@@ -57,7 +57,6 @@ export function ChecklistCard({
           <ChecklistRecurrencePlaceholder
             recurrence={task.recurrence}
             kind={task.kind}
-            caption={recurrenceBadge}
             toneClassName={accent}
             className="size-12 shrink-0 rounded-lg"
             title={recurrenceLabel}
@@ -75,6 +74,8 @@ export function ChecklistCard({
               {task.title}
             </p>
             <p className="mt-0.5 truncate text-[10px] leading-tight text-muted">
+              {recurrenceBadge}
+              {" · "}
               {task.kind === "personal_hygiene"
                 ? t("checklists.kindPersonalHygiene")
                 : task.kind === "store_hygiene"

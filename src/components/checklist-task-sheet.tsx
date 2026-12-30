@@ -28,12 +28,16 @@ import {
   serializeCommentImagePaths,
   CHECKLIST_KINDS,
   checklistFieldsFromTemplate,
+  checklistCommentDraftDirty,
+  checklistDraftCanSave,
+  checklistDraftDirty,
   type ChecklistAssigneeDto,
   type ChecklistFavouriteDto,
   type ChecklistKind,
   type ChecklistRecurrence,
   type ChecklistTaskDto,
 } from "@/lib/checklist";
+import { recordFormSaveEnabled } from "@/lib/record-form-save";
 
 export const CHECKLIST_ASSIGNEE_EVERYONE = "everyone";
 
@@ -275,6 +279,18 @@ export function ChecklistTaskSheet({
     }
   }
 
+  const baseline = initial ? fromTask(initial) : null;
+  const ownerCanSave = recordFormSaveEnabled({
+    mode: mode === "create" ? "create" : "edit",
+    requiredReady: checklistDraftCanSave(draft),
+    dirty: baseline ? checklistDraftDirty(baseline, draft) : true,
+  });
+  const commentCanSave = recordFormSaveEnabled({
+    mode: "edit",
+    requiredReady: true,
+    dirty: baseline ? checklistCommentDraftDirty(baseline, draft) : false,
+  });
+
   const showOwnerSave = editable && onSave;
   const canMarkDone =
     Boolean(onToggleDone) &&
@@ -304,26 +320,18 @@ export function ChecklistTaskSheet({
                   recurrence={draft.recurrence}
                   kind={draft.kind}
                   toneClassName={accent}
-                  caption={
-                    draft.recurrence === "daily"
-                      ? t("checklists.badgeDaily")
-                      : draft.recurrence === "weekly"
-                        ? t("checklists.badgeWeekly")
-                        : draft.recurrence === "monthly"
-                          ? t("checklists.badgeMonthly")
-                          : draft.recurrence === "anytime"
-                            ? t("checklists.badgeAnytime")
-                            : draft.dueDate
-                              ? draft.dueDate.split("-").length === 3
-                                ? `${draft.dueDate.split("-")[2]}.${draft.dueDate.split("-")[1]}`
-                                : draft.dueDate
-                              : t("checklists.recurrenceOnce")
-                  }
                   className="size-12 shrink-0 rounded-xl"
                 />
-                <p className="text-sm font-semibold">
-                  {periodBadge(draft.recurrence, draft.dueDate, t)}
-                </p>
+                <div className="min-w-0">
+                  <h1 className="text-2xl font-semibold text-foreground">
+                    {editable
+                      ? t("checklists.editTask")
+                      : t("checklists.taskDetails")}
+                  </h1>
+                  <p className="text-sm font-semibold">
+                    {periodBadge(draft.recurrence, draft.dueDate, t)}
+                  </p>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -687,7 +695,7 @@ export function ChecklistTaskSheet({
           ) : null}
         </div>
 
-        <div className="shrink-0 space-y-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="shrink-0 space-y-2 border-t border-card-border pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {/* Owners edit tasks in this sheet — still need mark-done like staff. */}
           {canMarkDone ? (
             <button
@@ -705,19 +713,28 @@ export function ChecklistTaskSheet({
 
           {showOwnerSave ? (
             <div className={appFooterButtonGrid}>
-              <CancelButton onClick={onClose}>{t("common.cancel")}</CancelButton>
-              <ConfirmButton disabled={saving} onClick={() => void handleSave()}>
-                {saving ? t("common.loading") : t("common.save")}
+              <CancelButton disabled={saving} onClick={onClose}>
+                {t("common.cancel")}
+              </CancelButton>
+              <ConfirmButton
+                busy={saving}
+                disabled={!ownerCanSave}
+                onClick={() => void handleSave()}
+              >
+                {t("common.save")}
               </ConfirmButton>
             </div>
           ) : showStaffCommentSave ? (
             <div className={appFooterButtonGrid}>
-              <CancelButton onClick={onClose}>{t("common.cancel")}</CancelButton>
+              <CancelButton disabled={saving} onClick={onClose}>
+                {t("common.cancel")}
+              </CancelButton>
               <ConfirmButton
-                disabled={saving}
+                busy={saving}
+                disabled={!commentCanSave}
                 onClick={() => void handleSaveComment()}
               >
-                {saving ? t("common.loading") : t("common.save")}
+                {t("common.save")}
               </ConfirmButton>
             </div>
           ) : !canMarkDone ? (

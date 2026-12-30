@@ -2392,6 +2392,78 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Картите за здравни книжки вече имат същата плочка с иконка като другите списъци.",
     href: "/app/health-books",
   },
+  {
+    key: "2026-12-settings-incoming-active-icon",
+    titleEn:
+      "Settings Active shows the Incoming control icon, wrapping to the next row when the first row is full.",
+    titleBg:
+      "В Настройки, Активни вече показва иконата за Входящ контрол. Ако редът е пълен, тя минава на следващия.",
+    href: "/app/settings",
+  },
+  {
+    key: "2026-12-expiry-incoming-standard-cards",
+    titleEn:
+      "Incoming documents opened from an expiry item now use the same cards, with the photo, date, and name.",
+    titleBg:
+      "Документите от входящ контрол към стока вече са със стандартните карти: снимка, дата и име.",
+    href: "/app/expiry",
+  },
+  {
+    key: "2026-12-hub-icons-same-size",
+    titleEn:
+      "Home icons now use the same drawing size, so the tiles look even.",
+    titleBg:
+      "Иконите на Начало вече са с еднакъв размер на рисунката, за да изглеждат равномерно.",
+    href: "/app",
+  },
+  {
+    key: "2026-12-hub-health-books-one-line",
+    titleEn:
+      "On Home, the Health books label now stays on one line.",
+    titleBg:
+      "На Начало етикетът на здравните книжки вече стои на един ред.",
+    href: "/app",
+  },
+  {
+    key: "2026-12-card-icons-same-size",
+    titleEn:
+      "List cards now use the same icon size on the same square tile.",
+    titleBg:
+      "Картите в списъците вече ползват еднакъв размер на иконата в същата квадратна плочка.",
+    href: "/app/expiry",
+  },
+  {
+    key: "2026-12-card-icon-mint-border",
+    titleEn:
+      "Health books, temperature, and incoming file tiles now use the same mint border as expiry cards.",
+    titleBg:
+      "Плочките на здравните книжки, температурите и файловете от входящия контрол вече ползват същия ментов кант като картите за годност.",
+    href: "/app/health-books",
+  },
+  {
+    key: "2026-12-temp-hot-display-last",
+    titleEn:
+      "Temp. log: Hot display is listed after the cold types, just above Other.",
+    titleBg:
+      "°C дневник: Топла витрина е след студените типове, точно над Друго.",
+    href: "/app/temperature",
+  },
+  {
+    key: "2026-12-detail-sheets-consistent",
+    titleEn:
+      "Add and edit screens for records now share the same full-page layout, with Cancel then Save.",
+    titleBg:
+      "Екраните за добавяне и редакция на записи вече са с еднакъв цял екран, с Отказ и после Запази.",
+    href: "/app/health-books",
+  },
+  {
+    key: "2026-12-save-needs-fields-or-change",
+    titleEn:
+      "Save stays off on a new record until the required fields are filled, and on edit until something changes. Saving then closes the form.",
+    titleBg:
+      "Запази стои неактивен при нов запис, докато не се попълнят нужните полета, и при редакция докато няма промяна. След запис формата се затваря.",
+    href: "/app/temperature",
+  },
 ];
 
 

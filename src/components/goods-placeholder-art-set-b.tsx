@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CARD_GLYPH_INK, cardGlyphFitTransform } from "@/lib/card-icon";
 
 type SvgProps = { className?: string };
 
@@ -518,11 +519,16 @@ export function ArtGiftHamper({ className }: SvgProps) {
 export function ArtMiniMarketScene({ className }: SvgProps) {
   return (
     <Svg className={className}>
-      <path d="M12 46h40" stroke="currentColor" strokeWidth="2" />
-      <rect x="16" y="28" width="10" height="18" rx="1" stroke="currentColor" strokeWidth="1.5" />
-      <rect x="28" y="24" width="8" height="22" rx="1" stroke="currentColor" strokeWidth="1.5" />
-      <circle cx="44" cy="36" r="5" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M20 20h24l-4 8H24l-4-8z" stroke="currentColor" strokeWidth="1.5" />
+      <g
+        data-card-fit="miniMarket"
+        transform={cardGlyphFitTransform(CARD_GLYPH_INK.miniMarket)}
+      >
+        <path d="M12 46h40" stroke="currentColor" strokeWidth="2" />
+        <rect x="16" y="28" width="10" height="18" rx="1" stroke="currentColor" strokeWidth="1.5" />
+        <rect x="28" y="24" width="8" height="22" rx="1" stroke="currentColor" strokeWidth="1.5" />
+        <circle cx="44" cy="36" r="5" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M20 20h24l-4 8H24l-4-8z" stroke="currentColor" strokeWidth="1.5" />
+      </g>
     </Svg>
   );
 }

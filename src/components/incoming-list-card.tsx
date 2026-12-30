@@ -1,8 +1,10 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
+import { HubIncomingIcon } from "@/components/home-hub-icons";
 import { useT } from "@/components/i18n-provider";
+import { CARD_ICON_TILE_BORDER_CLASS } from "@/lib/card-icon";
 import { formatLocaleDay, formatLocaleTime } from "@/lib/expiry";
 import {
   incomingCalendarYmd,
@@ -31,10 +33,16 @@ export function IncomingListCard({
   onToggleSelected,
 }: Props) {
   const { t, dateLocale } = useT();
+  const [brokenImage, setBrokenImage] = useState(false);
   const longPressTimer = useRef<number | null>(null);
   const longPressTriggered = useRef(false);
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
   const title = doc.supplierName || doc.fileLabel || t("incoming.title");
+  const showPhoto = doc.fileMime.startsWith("image/") && !brokenImage;
+
+  useEffect(() => {
+    setBrokenImage(false);
+  }, [doc.filePath, doc.fileMime]);
   const addedBy = t("incoming.addedBy", {
     name: doc.addedByName || t("incoming.unknownUser"),
   });
@@ -107,16 +115,21 @@ export function IncomingListCard({
         aria-pressed={selectionMode ? selected : undefined}
         onClick={handleClick}
       >
-        {doc.fileMime.startsWith("image/") ? (
+        {showPhoto ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={doc.filePath}
             alt=""
             className="size-12 shrink-0 rounded-lg object-cover"
+            onError={() => setBrokenImage(true)}
           />
         ) : (
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-card-border text-[9px] text-muted">
-            {t("incoming.fileFallback")}
+          <span
+            data-card-icon=""
+            className={`card-icon-tile flex size-12 shrink-0 items-center justify-center rounded-lg border ${CARD_ICON_TILE_BORDER_CLASS} bg-zinc-950/60 text-primary`}
+            title={t("incoming.fileFallback")}
+          >
+            <HubIncomingIcon />
           </span>
         )}
         <span className="min-w-0 flex-1">

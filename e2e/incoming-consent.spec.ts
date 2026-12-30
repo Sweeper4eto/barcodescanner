@@ -45,9 +45,11 @@ test.describe("Incoming control consent", () => {
     await incoming.click();
     await page.getByRole("button", { name: "I agree" }).click();
     await expect(incoming).toHaveAttribute("aria-checked", "true");
+    await expect(page.locator('[data-active-module="incoming"]')).toBeVisible();
 
     await incoming.click();
     await expect(incoming).toHaveAttribute("aria-checked", "false");
+    await expect(page.locator('[data-active-module="incoming"]')).toHaveCount(0);
     await incoming.click();
     await expect(
       page.getByRole("button", { name: "I agree" }),

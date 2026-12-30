@@ -1,6 +1,7 @@
 "use client";
 
 import { CameraIcon } from "@/components/app-nav-icons";
+import { HubDocumentIcon } from "@/components/home-hub-icons";
 import { DocumentDraftListCard } from "@/components/document-draft-list-card";
 import { LoadingSpinnerBlock } from "@/components/loading-spinner";
 import { useT } from "@/components/i18n-provider";
@@ -11,6 +12,7 @@ import {
   draftMissingExpiry,
 } from "@/lib/document-draft";
 import { isImageDataUrl } from "@/lib/document-upload-types";
+import { CARD_ICON_TILE_BORDER_CLASS } from "@/lib/card-icon";
 import { appButtonNeutral, appButtonPrimary } from "@/lib/app-ui";
 
 type Props = {
@@ -70,10 +72,12 @@ export function DocumentPageSection({
           />
         ) : (
           <div
-            className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-card-border bg-card text-[0.65rem] font-bold uppercase tracking-wide text-muted"
+            data-card-icon=""
+            className={`card-icon-tile flex size-12 shrink-0 items-center justify-center rounded-lg border ${CARD_ICON_TILE_BORDER_CLASS} bg-zinc-950/60 text-primary`}
+            title={t("addDocument.fileThumb")}
             aria-hidden
           >
-            {t("addDocument.fileThumb")}
+            <HubDocumentIcon />
           </div>
         )}
         <div className="min-w-0 flex-1">

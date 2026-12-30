@@ -125,15 +125,18 @@ test.describe("Incoming control journal", () => {
     await page.getByRole("button", { name: "Open document" }).click();
     await expect(page.getByRole("button", { name: "Close" }).last()).toBeVisible();
     await page.getByRole("button", { name: "Close" }).last().click();
+    await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
     await page.getByRole("button", { name: "Document type" }).click();
     await expect(page.getByRole("listbox", { name: "Document type" })).toBeVisible();
     await page.getByRole("option", { name: "Goods receipt" }).click();
     await page.getByLabel("Comment").fill("Crate dented");
+    await expect(page.getByRole("button", { name: "Save" })).toBeEnabled();
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByText("Changes saved.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+    await expect(page.getByLabel("Comment")).toHaveCount(0);
+    await journalTicket.click();
     await expect(page.getByLabel("Comment")).toHaveValue("Crate dented");
-    await page.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+    await page.getByRole("button", { name: "Cancel" }).click();
 
     await openExpiryShowingAll(page, user.storeId);
     await page
@@ -148,9 +151,15 @@ test.describe("Incoming control journal", () => {
     await expect(
       page.getByRole("heading", { name: "Incoming documents" }),
     ).toBeVisible();
+    const productDocCard = page
+      .locator("article")
+      .filter({ hasText: /Added by/ });
+    await expect(productDocCard).toBeVisible();
+    await expect(productDocCard.locator("img, span").first()).toBeVisible();
+    await expect(productDocCard.getByText(/\d{1,2}\/\d{1,2}\/\d{4}|\d{1,2}\.\d{1,2}\.\d{4}/)).toBeVisible();
     await page.getByRole("button", { name: /Added by/ }).click();
     await expect(page.getByText(/^Added by /)).toBeVisible();
-    await page.getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: "Cancel" }).click();
     await page
       .locator("div.fixed.inset-0")
       .filter({ has: page.getByRole("heading", { name: "Incoming documents" }) })
@@ -249,7 +258,7 @@ test.describe("Incoming control journal", () => {
     await expect(
       page.getByRole("button", { name: "Open document" }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByRole("button", { name: /Added by/ })).toBeVisible();
 
     await page.getByRole("button", { name: "Next week" }).click();
@@ -512,7 +521,7 @@ test.describe("Incoming control journal", () => {
     );
     assert.equal(forbidden, 403);
 
-    await page.getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByRole("button", { name: /Added by/ })).toBeVisible();
 
     const staffTicket = page.getByRole("button", { name: /Added by/ });

@@ -11,13 +11,16 @@ import { LoadingSpinnerPage } from "@/components/loading-spinner";
 import { MenuSelect } from "@/components/menu-select";
 import { MobilePageHeader } from "@/components/mobile-page-header";
 import { HealthBookListCard } from "@/components/health-book-list-card";
+import { HubHealthBooksIcon } from "@/components/home-hub-icons";
 import { RemoveConfirmDialog } from "@/components/remove-confirm-dialog";
 import { useAppSession } from "@/components/app-session-provider";
 import { useT } from "@/components/i18n-provider";
 import { replaceApp } from "@/lib/app-navigation";
+import { CARD_ICON_TILE_BORDER_CLASS } from "@/lib/card-icon";
 import {
-  appButtonDanger,
+  appButtonDangerFull,
   appButtonPrimary,
+  appContentMaxW,
   appFooterButtonGrid,
   appFormInput,
   appListInset,
@@ -29,12 +32,13 @@ import {
   formatHealthBookStoreNames,
   HEALTH_BOOKS_FEATURE_ENABLED,
   healthBookDraftCanSave,
-  healthBookSheetMaxHeight,
+  healthBookDraftDirty,
   isHealthBookDatePast,
   type HealthBookCandidateDto,
   type HealthBookPersonDto,
   type HealthBookStoreOption,
 } from "@/lib/health-books-shared";
+import { recordFormSaveEnabled } from "@/lib/record-form-save";
 import { useBrowserBackStack } from "@/lib/browser-back";
 import { useViewportInsets } from "@/hooks/use-viewport-insets";
 
@@ -77,7 +81,7 @@ function draftFromPerson(person: HealthBookPersonDto): Draft {
 export default function HealthBooksPage() {
   const { t } = useT();
   const { ready: sessionReady, homeUser, user } = useAppSession();
-  const { offsetTop, keyboardInset, height: viewportHeight } = useViewportInsets();
+  const { offsetTop, keyboardInset } = useViewportInsets();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -263,11 +267,19 @@ export default function HealthBooksPage() {
 
   const extraPerson =
     sheet?.mode === "create" ? !draft.userId : Boolean(sheet && !sheet.person.userId);
-  const canSave = healthBookDraftCanSave({
+  const requiredReady = healthBookDraftCanSave({
     extraPerson,
     name: draft.name,
     expiresOn: draft.expiresOn,
     storeIds: draft.storeIds,
+  });
+  const canSave = recordFormSaveEnabled({
+    mode: sheet?.mode === "edit" ? "edit" : "create",
+    requiredReady,
+    dirty:
+      sheet?.mode === "edit"
+        ? healthBookDraftDirty(draftFromPerson(sheet.person), draft)
+        : true,
   });
   const datePast = isHealthBookDatePast(draft.expiresOn);
 
@@ -320,31 +332,33 @@ export default function HealthBooksPage() {
 
       {sheet ? (
         <div
-          className="fixed inset-x-0 z-[70] flex items-end justify-center overflow-hidden bg-black/60 px-3 sm:items-center"
-          style={
-            viewportHeight > 0
-              ? { top: offsetTop, height: viewportHeight }
-              : { top: offsetTop, bottom: keyboardInset }
-          }
+          className="fixed inset-0 z-[70] flex flex-col bg-background"
+          style={{ paddingTop: offsetTop, paddingBottom: keyboardInset }}
           role="dialog"
           aria-modal="true"
           aria-labelledby="health-book-sheet-title"
-          onClick={closeSheet}
         >
           <div
-            className="mb-3 flex max-h-full w-full max-w-sm flex-col overflow-hidden rounded-2xl border border-card-border bg-background px-4 pb-4 pt-5 shadow-[0_20px_50px_rgba(0,0,0,0.5)] sm:mb-0"
-            style={{ maxHeight: healthBookSheetMaxHeight(viewportHeight) }}
-            onClick={(event) => event.stopPropagation()}
+            className={`mx-auto flex min-h-0 w-full ${appContentMaxW} flex-1 flex-col px-4 pt-1`}
           >
-            <h2
-              id="health-book-sheet-title"
-              className="text-center text-lg font-semibold text-foreground"
-            >
-              {sheet.mode === "create"
-                ? t("healthBooks.newPerson")
-                : t("healthBooks.editPerson")}
-            </h2>
-            <div className="mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-y-contain pr-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:h-0 [&::-webkit-scrollbar]:w-0">
+            <MobilePageHeader className="mb-2" onBack={closeSheet} />
+            <div className="mb-3 flex items-center gap-2">
+              <div
+                data-card-icon=""
+                className={`card-icon-tile flex size-12 items-center justify-center rounded-lg border ${CARD_ICON_TILE_BORDER_CLASS} bg-zinc-950/60 text-primary`}
+              >
+                <HubHealthBooksIcon />
+              </div>
+              <h1
+                id="health-book-sheet-title"
+                className="text-2xl font-semibold text-foreground"
+              >
+                {sheet.mode === "create"
+                  ? t("healthBooks.newPerson")
+                  : t("healthBooks.editPerson")}
+              </h1>
+            </div>
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-y-contain pb-4 pr-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:h-0 [&::-webkit-scrollbar]:w-0">
               {sheet.mode === "create" ? (
                 <MenuSelect
                   label={t("healthBooks.pickPerson")}
@@ -432,29 +446,31 @@ export default function HealthBooksPage() {
                 </div>
               ) : null}
             </div>
-            <div className={`mt-4 ${appFooterButtonGrid}`}>
-              <CancelButton type="button" disabled={saving} onClick={closeSheet}>
-                {t("common.cancel")}
-              </CancelButton>
-              <ConfirmButton
-                type="button"
-                busy={saving}
-                disabled={saving || !canSave}
-                onClick={() => void saveSheet()}
-              >
-                {t("common.save")}
-              </ConfirmButton>
+            <div className="shrink-0 space-y-2 border-t border-card-border pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              <div className={appFooterButtonGrid}>
+                <CancelButton type="button" disabled={saving} onClick={closeSheet}>
+                  {t("common.cancel")}
+                </CancelButton>
+                <ConfirmButton
+                  type="button"
+                  busy={saving}
+                  disabled={saving || !canSave}
+                  onClick={() => void saveSheet()}
+                >
+                  {t("common.save")}
+                </ConfirmButton>
+              </div>
+              {sheet.mode === "edit" ? (
+                <button
+                  type="button"
+                  className={appButtonDangerFull}
+                  disabled={saving}
+                  onClick={() => setRemovePerson(sheet.person)}
+                >
+                  {t("common.delete")}
+                </button>
+              ) : null}
             </div>
-            {sheet.mode === "edit" ? (
-              <button
-                type="button"
-                className={`mt-2 w-full ${appButtonDanger}`}
-                disabled={saving}
-                onClick={() => setRemovePerson(sheet.person)}
-              >
-                {t("common.delete")}
-              </button>
-            ) : null}
           </div>
         </div>
       ) : null}

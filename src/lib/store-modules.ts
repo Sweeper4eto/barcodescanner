@@ -93,6 +93,36 @@ export function parseStoreModuleSettings(input: {
   };
 }
 
+export type SettingsActiveModuleId =
+  | "schedule"
+  | "analytics"
+  | "checklists"
+  | "temperature"
+  | "healthBooks"
+  | "incoming";
+
+/** Icons under Settings → Active. Incoming wraps onto the next row when needed. */
+export function settingsActiveModuleIds(input: {
+  scheduleEnabled: boolean;
+  scheduleAccess: ScheduleAccess;
+  analyticsAccount: boolean;
+  checklistsAccount: boolean;
+  temperatureAccount: boolean;
+  healthBooksAccount: boolean;
+  incoming: boolean;
+}): SettingsActiveModuleId[] {
+  const ids: SettingsActiveModuleId[] = [];
+  if (input.scheduleEnabled && input.scheduleAccess !== "disabled") {
+    ids.push("schedule");
+  }
+  if (input.analyticsAccount) ids.push("analytics");
+  if (input.checklistsAccount) ids.push("checklists");
+  if (input.temperatureAccount) ids.push("temperature");
+  if (input.healthBooksAccount) ids.push("healthBooks");
+  if (input.incoming) ids.push("incoming");
+  return ids;
+}
+
 /** Home schedule tile: public for all; private only for owner/manager.
  *  See-all opens the account board even when the selected store is private. */
 export function isScheduleVisibleOnHome(input: {

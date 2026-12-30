@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  TEMPERATURE_POINT_KIND_IDS,
   TEMPERATURE_RETENTION_MONTHS,
   coerceTemperaturePointKind,
   formatTemperaturePointTitle,
@@ -18,6 +19,16 @@ import {
   temperatureRetentionCutoffYmd,
   toTemperaturePointDto,
 } from "../src/lib/temperature";
+
+test("temperature point kinds list cold types, then hot display, then other", () => {
+  assert.deepEqual([...TEMPERATURE_POINT_KIND_IDS], [
+    "chilled_display",
+    "fridge",
+    "freezer",
+    "hot_display",
+    "other",
+  ]);
+});
 
 test("resolveTemperaturePointKind maps ids and legacy EN/BG labels", () => {
   assert.equal(resolveTemperaturePointKind("fridge"), "fridge");

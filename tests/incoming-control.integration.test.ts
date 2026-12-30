@@ -269,6 +269,16 @@ test("a merged expiry row lists every incoming document, including later imports
   });
   assert.equal(listed.response.status, 200);
   assert.equal(listed.data.documents.length, 2);
+  for (const doc of listed.data.documents as Array<{
+    uploadedAt?: string;
+    journalYmd?: string;
+    fileMime?: string;
+  }>) {
+    assert.equal(typeof doc.uploadedAt, "string");
+    assert.ok(doc.uploadedAt);
+    assert.match(String(doc.journalYmd), /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(typeof doc.fileMime, "string");
+  }
 });
 
 test("manual add without a document has no incoming links", async () => {

@@ -2,6 +2,7 @@
  * Retail per-location checklists: due rules, favourites UX, 12-month retention.
  */
 
+import { sameStringList } from "@/lib/record-form-save";
 import { isLocalUploadPath } from "@/lib/upload-path";
 
 /** Kill-switch: hide hub/menu + block page/API until the feature is ready. */
@@ -671,4 +672,64 @@ export function toChecklistTaskDto(input: {
         }
       : null,
   };
+}
+
+export type ChecklistSaveDraft = {
+  title: string;
+  note: string;
+  comment: string;
+  commentImagePaths: string[];
+  commentImageDataUrls: string[];
+  kind: ChecklistKind;
+  trainer: string;
+  recurrence: ChecklistRecurrence;
+  dueDate: string;
+  saveAsFavourite: boolean;
+  assigneeUserId: string;
+};
+
+export function checklistDraftCanSave(draft: {
+  title: string;
+  recurrence: ChecklistRecurrence;
+  dueDate: string;
+}): boolean {
+  if (!draft.title.trim()) return false;
+  if (draft.recurrence === "once" && !draft.dueDate.trim()) return false;
+  return true;
+}
+
+export function checklistDraftDirty(
+  original: ChecklistSaveDraft,
+  current: ChecklistSaveDraft,
+): boolean {
+  return (
+    original.title !== current.title ||
+    original.note !== current.note ||
+    original.kind !== current.kind ||
+    original.trainer !== current.trainer ||
+    original.recurrence !== current.recurrence ||
+    original.dueDate !== current.dueDate ||
+    original.saveAsFavourite !== current.saveAsFavourite ||
+    original.assigneeUserId !== current.assigneeUserId ||
+    checklistCommentDraftDirty(original, current)
+  );
+}
+
+export function checklistCommentDraftDirty(
+  original: {
+    comment: string;
+    commentImagePaths: string[];
+    commentImageDataUrls: string[];
+  },
+  current: {
+    comment: string;
+    commentImagePaths: string[];
+    commentImageDataUrls: string[];
+  },
+): boolean {
+  return (
+    original.comment !== current.comment ||
+    current.commentImageDataUrls.length > 0 ||
+    !sameStringList(original.commentImagePaths, current.commentImagePaths)
+  );
 }

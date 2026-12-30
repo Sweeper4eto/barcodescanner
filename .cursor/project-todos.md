@@ -26,6 +26,11 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 - [x] **OCR same SKU own expiry** — second pass keeps each same-SKU line on its own date
 - [x] **OCR full-document recheck** — expired scan rechecks the whole page; pass 3 only if pass 1 and 2 differ
 - [ ] **PWA sharper stills** — keep one install; use ImageCapture.takePhoto in Safari/PWA, gallery upload as backup
+- [x] **Card icon size unify** : same 48px tiles, one drawing size, not too small
+- [x] **Card icon mint border** : health books, temperature, incoming files match expiry mint border
+- [x] **Temp kind order** : hot display last before Other
+- [x] **Detail sheet consistency** : Save/Cancel screens aligned
+- [x] **Save button behavior** : new needs required fields, edit needs a change, then close
 - [x] **Settings module locations** — account master on, Details picks locations, all on by default
 - [x] **Settings Details All** — All marks every location; unchecking one turns All off, and the reverse
 - [x] **Settings Details stores last** — extra Details settings stay above; location selection stays at the bottom

@@ -26,7 +26,9 @@ test.describe("Task types", () => {
 
     await page.getByRole("button", { name: "+ Add" }).click();
     await expect(page.getByRole("heading", { name: "New task" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
     await page.getByRole("textbox", { name: "Task", exact: true }).fill("Wash hands");
+    await expect(page.getByRole("button", { name: "Save" })).toBeEnabled();
     await page.getByRole("button", { name: "Type", exact: true }).click();
     await page.getByRole("option", { name: "Personal hygiene" }).click();
     await page.getByRole("button", { name: "Save" }).click();

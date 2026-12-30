@@ -1,16 +1,36 @@
+import type { ReactNode } from "react";
 import type { ChecklistKind, ChecklistRecurrence } from "@/lib/checklist";
 import { parseChecklistKind } from "@/lib/checklist";
+import {
+  CARD_GLYPH_INK,
+  cardGlyphFitTransform,
+  type CardGlyphFitId,
+} from "@/lib/card-icon";
 
 type IconProps = {
   className?: string;
 };
+
+function FittedGlyph({
+  fit,
+  className = "h-full w-full",
+  children,
+}: IconProps & { fit: CardGlyphFitId; children: ReactNode }) {
+  return (
+    <svg viewBox="0 0 64 64" className={className} fill="none" aria-hidden>
+      <g data-card-fit={fit} transform={cardGlyphFitTransform(CARD_GLYPH_INK[fit])}>
+        {children}
+      </g>
+    </svg>
+  );
+}
 
 function CalendarBadge({
   label,
   className = "h-full w-full",
 }: IconProps & { label: string }) {
   return (
-    <svg viewBox="0 0 64 64" className={className} fill="none" aria-hidden>
+    <FittedGlyph fit="calendar" className={className}>
       <rect
         x="12"
         y="14"
@@ -43,13 +63,13 @@ function CalendarBadge({
       >
         {label}
       </text>
-    </svg>
+    </FittedGlyph>
   );
 }
 
 function ClockBadge({ className = "h-full w-full" }: IconProps) {
   return (
-    <svg viewBox="0 0 64 64" className={className} fill="none" aria-hidden>
+    <FittedGlyph fit="clock" className={className}>
       <circle
         cx="32"
         cy="34"
@@ -71,13 +91,13 @@ function ClockBadge({ className = "h-full w-full" }: IconProps) {
         strokeLinecap="round"
         opacity="0.5"
       />
-    </svg>
+    </FittedGlyph>
   );
 }
 
 export function ChecklistPersonIcon({ className = "h-full w-full" }: IconProps) {
   return (
-    <svg viewBox="0 0 64 64" className={className} fill="none" aria-hidden>
+    <FittedGlyph fit="person" className={className}>
       <circle cx="32" cy="22" r="8" stroke="currentColor" strokeWidth="2.25" />
       <path
         d="M16 50c2.4-9 8.2-13 16-13s13.6 4 16 13"
@@ -85,13 +105,13 @@ export function ChecklistPersonIcon({ className = "h-full w-full" }: IconProps) 
         strokeWidth="2.25"
         strokeLinecap="round"
       />
-    </svg>
+    </FittedGlyph>
   );
 }
 
 export function ChecklistStoreIcon({ className = "h-full w-full" }: IconProps) {
   return (
-    <svg viewBox="0 0 64 64" className={className} fill="none" aria-hidden>
+    <FittedGlyph fit="store" className={className}>
       <path
         d="M14 28h36v24H14V28Z"
         stroke="currentColor"
@@ -110,7 +130,7 @@ export function ChecklistStoreIcon({ className = "h-full w-full" }: IconProps) {
         strokeWidth="2.25"
         strokeLinejoin="round"
       />
-    </svg>
+    </FittedGlyph>
   );
 }
 
@@ -118,7 +138,7 @@ export function ChecklistTrainingIcon({
   className = "h-full w-full",
 }: IconProps) {
   return (
-    <svg viewBox="0 0 64 64" className={className} fill="none" aria-hidden>
+    <FittedGlyph fit="training" className={className}>
       <path
         d="M12 18h18c4 0 6 2 6 6v26c0-3-2-5-6-5H12V18Z"
         stroke="currentColor"
@@ -131,7 +151,7 @@ export function ChecklistTrainingIcon({
         strokeWidth="2.25"
         strokeLinejoin="round"
       />
-    </svg>
+    </FittedGlyph>
   );
 }
 

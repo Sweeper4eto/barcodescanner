@@ -12,6 +12,7 @@ import {
   checklistRetentionCutoffYmd,
   parseCommentImagePaths,
 } from "@/lib/checklist";
+import { sameStringList } from "@/lib/record-form-save";
 
 export {
   CHECKLIST_MAX_COMMENT_IMAGES as TEMPERATURE_MAX_COMMENT_IMAGES,
@@ -42,9 +43,9 @@ export function isTemperatureHubLocked(input: {
 /** Preset equipment kinds for the °C log “Point” dropdown. */
 export const TEMPERATURE_POINT_KIND_IDS = [
   "chilled_display",
-  "hot_display",
   "fridge",
   "freezer",
+  "hot_display",
   "other",
 ] as const;
 
@@ -409,6 +410,63 @@ export async function purgeTemperatureRetention(db: DbLike): Promise<void> {
   await db.temperatureReading.deleteMany({
     where: { logDate: { lt: cutoff } },
   });
+}
+
+export type TemperatureSetupDraft = {
+  title: string;
+  kind: string;
+  note: string;
+  minCelsius: string;
+  maxCelsius: string;
+};
+
+export type TemperatureMeasureDraft = {
+  comment: string;
+  celsius: string;
+  commentImagePaths: string[];
+  commentImageDataUrls: string[];
+};
+
+export function temperatureSetupDraftCanSave(draft: {
+  title: string;
+  kind: string;
+}): boolean {
+  return Boolean(draft.kind) && Boolean(draft.title.trim());
+}
+
+export function temperatureSetupDraftDirty(
+  original: TemperatureSetupDraft,
+  current: TemperatureSetupDraft,
+): boolean {
+  return (
+    original.title !== current.title ||
+    original.kind !== current.kind ||
+    original.note !== current.note ||
+    original.minCelsius !== current.minCelsius ||
+    original.maxCelsius !== current.maxCelsius
+  );
+}
+
+export function temperatureMeasureDraftDirty(
+  original: TemperatureMeasureDraft,
+  current: TemperatureMeasureDraft,
+): boolean {
+  return (
+    original.comment !== current.comment ||
+    original.celsius !== current.celsius ||
+    current.commentImageDataUrls.length > 0 ||
+    !sameStringList(original.commentImagePaths, current.commentImagePaths)
+  );
+}
+
+export function temperatureOwnerDraftDirty(
+  original: TemperatureSetupDraft & TemperatureMeasureDraft,
+  current: TemperatureSetupDraft & TemperatureMeasureDraft,
+): boolean {
+  return (
+    temperatureSetupDraftDirty(original, current) ||
+    temperatureMeasureDraftDirty(original, current)
+  );
 }
 
 export { addCalendarDaysYmd };

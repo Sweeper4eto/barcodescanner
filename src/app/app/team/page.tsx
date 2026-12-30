@@ -22,7 +22,12 @@ import {
   appPageShell,
 } from "@/lib/app-ui";
 import { formatDurationMinutes } from "@/lib/schedule";
-import { canOpenTeamPersonCard } from "@/lib/team-ui";
+import { recordFormSaveEnabled } from "@/lib/record-form-save";
+import {
+  canOpenTeamPersonCard,
+  teamUserFormDirty,
+  type TeamUserFormSnapshot,
+} from "@/lib/team-ui";
 
 type Store = { id: string; name: string; active: boolean };
 type TeamUser = {
@@ -195,6 +200,9 @@ export default function TeamPage() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetMode, setSheetMode] = useState<SheetMode>("create");
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [editBaseline, setEditBaseline] = useState<TeamUserFormSnapshot | null>(
+    null,
+  );
 
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
@@ -314,6 +322,7 @@ export default function TeamPage() {
           : [],
     );
     setEditingUserId(null);
+    setEditBaseline(null);
     setEditingHoursMin(0);
     setEditingHoursProjectedMin(0);
     setEditingHoursHistory([]);
@@ -334,19 +343,27 @@ export default function TeamPage() {
     setUsername(user.username);
     setPassword("");
     setShowPassword(false);
-    setRole(
+    const nextRole =
       user.clientRole === "OWNER"
         ? "OWNER"
         : user.clientRole === "STORE_MANAGER"
           ? "STORE_MANAGER"
-          : "MEMBER",
-    );
-    setCanRemoveExpiry(
+          : "MEMBER";
+    const nextCanRemove =
       user.clientRole === "OWNER" || user.clientRole === "STORE_MANAGER"
         ? true
-        : user.canRemoveExpiry !== false,
-    );
+        : user.canRemoveExpiry !== false;
+    setRole(nextRole);
+    setCanRemoveExpiry(nextCanRemove);
     setStoreIds(user.stores.map((store) => store.id));
+    setEditBaseline({
+      displayName: user.displayName ?? "",
+      username: user.username,
+      password: "",
+      role: nextRole,
+      canRemoveExpiry: nextCanRemove,
+      storeIds: user.stores.map((store) => store.id),
+    });
     setEditingHoursMin(0);
     setEditingHoursProjectedMin(0);
     setEditingHoursHistory([]);
@@ -498,8 +515,23 @@ export default function TeamPage() {
     await load();
   }
 
+  const canSave = recordFormSaveEnabled({
+    mode: sheetMode,
+    requiredReady: formValid(),
+    dirty: editBaseline
+      ? teamUserFormDirty(editBaseline, {
+          displayName,
+          username,
+          password,
+          role,
+          canRemoveExpiry,
+          storeIds,
+        })
+      : sheetMode === "create",
+  });
+
   function submitSheet() {
-    if (!formValid()) return;
+    if (!canSave) return;
     if (sheetMode === "edit") {
       void submitEdit();
       return;
@@ -1021,7 +1053,7 @@ export default function TeamPage() {
               <button
                 type="button"
                 onClick={submitSheet}
-                disabled={saving || !formValid()}
+                disabled={saving || !canSave}
                 className={appButtonPrimary}
               >
                 {saving ? (

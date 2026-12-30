@@ -54,7 +54,6 @@ export function IncomingDocumentSheet({
   const [doc, setDoc] = useState<IncomingDocumentDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [savedNotice, setSavedNotice] = useState(false);
   const [viewer, setViewer] = useState<ViewerTarget | null>(null);
   const [textPreview, setTextPreview] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -92,7 +91,6 @@ export function IncomingDocumentSheet({
   }
 
   function patchForm(patch: Partial<IncomingDocumentFormFields>) {
-    setSavedNotice(false);
     setForm((current) => ({ ...current, ...patch }));
   }
 
@@ -221,8 +219,8 @@ export function IncomingDocumentSheet({
         return;
       }
       applyDoc(data.document);
-      setSavedNotice(true);
       onSaved?.(data.document);
+      if (!extra?.photoDataUrl) onClose();
     } catch {
       setError(t("incoming.saveFailed"));
     } finally {
@@ -469,14 +467,9 @@ export function IncomingDocumentSheet({
           ) : null}
         </div>
         <div className="shrink-0 border-t border-card-border px-4 py-3">
-          {savedNotice && !dirty ? (
-            <p className="mb-2 text-center text-sm text-primary" role="status">
-              {t("incoming.saved")}
-            </p>
-          ) : null}
           <div className={appFooterButtonGrid}>
             <CancelButton onClick={onClose} disabled={saving}>
-              {t("incoming.close")}
+              {t("common.cancel")}
             </CancelButton>
             <ConfirmButton
               busy={saving}

@@ -2,6 +2,7 @@
 
 import { expiryDateBounds } from "@/lib/expiry-date-bounds";
 import { toYmdLocal } from "@/lib/expiry-date-input";
+import { sameIdSet } from "@/lib/record-form-save";
 
 export const HEALTH_BOOKS_FEATURE_ENABLED = true;
 export const HEALTH_BOOK_CARD_STORE_LIMIT = 2;
@@ -65,6 +66,25 @@ export function healthBookDraftCanSave(input: {
   if (!isHealthBookDateAllowed(input.expiresOn)) return false;
   if (input.extraPerson && input.storeIds.length === 0) return false;
   return true;
+}
+
+export function healthBookDraftDirty(
+  original: {
+    name: string;
+    expiresOn: string;
+    storeIds: string[];
+  },
+  current: {
+    name: string;
+    expiresOn: string;
+    storeIds: string[];
+  },
+): boolean {
+  return (
+    original.name !== current.name ||
+    original.expiresOn !== current.expiresOn ||
+    !sameIdSet(original.storeIds, current.storeIds)
+  );
 }
 
 export function formatHealthBookPersonName(

@@ -25,7 +25,9 @@ import { CancelButton } from "@/components/cancel-button";
 import { ConfirmButton } from "@/components/confirm-button";
 import { InfoHint } from "@/components/info-hint";
 import {
+  appButtonNeutralFull,
   appFooterButtonGrid,
+  appListInset,
   appToggleKnobOff,
   appToggleKnobOn,
   appToggleTrackOff,
@@ -38,8 +40,8 @@ import {
 } from "@/lib/inventory-entry-display";
 import { expiryIsoToYmd, expiryYmdToIso } from "@/lib/inventory";
 import { IncomingDocumentSheet } from "@/components/incoming-document-sheet";
+import { IncomingListCard } from "@/components/incoming-list-card";
 import type { IncomingDocumentListItem } from "@/lib/incoming-shared";
-import { appButtonNeutralFull } from "@/lib/app-ui";
 
 function CopyTextButton({
   text,
@@ -807,25 +809,14 @@ export function ExpiryEntryDetailSheet({
               title={t("incoming.expiryDocuments")}
               onBack={() => setIncomingListOpen(false)}
             />
-            <ul className="mt-3 space-y-2">
+            <ul className={`mt-3 space-y-1.5 ${appListInset}`}>
               {incomingDocs.map((doc) => (
                 <li key={doc.id}>
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-3 rounded-2xl border border-card-border px-3 py-3 text-left"
-                    onClick={() => setIncomingDocId(doc.id)}
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold">
-                        {doc.supplierName || doc.fileLabel || t("incoming.title")}
-                      </span>
-                      <span className="mt-0.5 block text-xs text-muted">
-                        {t("incoming.addedBy", {
-                          name: doc.addedByName || t("incoming.unknownUser"),
-                        })}
-                      </span>
-                    </span>
-                  </button>
+                  <IncomingListCard
+                    doc={doc}
+                    showJournalDay
+                    onOpen={() => setIncomingDocId(doc.id)}
+                  />
                 </li>
               ))}
             </ul>

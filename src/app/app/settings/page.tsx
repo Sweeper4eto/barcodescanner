@@ -16,6 +16,7 @@ import {
   HubAnalyticsIcon,
   HubChecklistsIcon,
   HubHealthBooksIcon,
+  HubIncomingIcon,
   HubScheduleIcon,
   HubTemperatureIcon,
 } from "@/components/home-hub-icons";
@@ -45,7 +46,9 @@ import {
 } from "@/lib/schedule-custom-hours-ui";
 import {
   areAllModuleStoresOn,
+  settingsActiveModuleIds,
   type ModuleStoreRow,
+  type SettingsActiveModuleId,
   type StoreModuleKey,
 } from "@/lib/store-modules";
 
@@ -164,15 +167,21 @@ function MiniIcon({
   children,
   who,
   ownerOnly,
+  moduleId,
 }: {
   children: ReactNode;
   who: string;
   ownerOnly?: boolean;
+  moduleId: SettingsActiveModuleId;
 }) {
   return (
-    <div className="flex w-14 flex-col items-center gap-1.5">
+    <div
+      className="flex w-14 flex-col items-center gap-1.5"
+      data-active-module={moduleId}
+    >
       <div
-        className={`flex size-12 items-center justify-center rounded-2xl border shadow-[0_6px_16px_rgb(0_0_0/0.45)] ${
+        data-card-icon=""
+        className={`card-icon-tile flex size-12 items-center justify-center rounded-2xl border shadow-[0_6px_16px_rgb(0_0_0/0.45)] ${
           ownerOnly ? "border-primary/55" : "border-white/14"
         }`}
         style={{
@@ -180,8 +189,7 @@ function MiniIcon({
             "linear-gradient(165deg, rgb(52 211 153 / 0.28) 0%, rgb(24 24 27 / 0.98) 55%, rgb(9 9 11) 100%)",
         }}
       >
-        {/* Reset .home-hub-glyph (50% of tile) so mini previews stay readable. */}
-        <span className="flex size-7 items-center justify-center text-primary [&_.home-hub-glyph]:!h-7 [&_.home-hub-glyph]:!w-7 [&_.home-hub-glyph]:!max-w-none">
+        <span className="flex h-full w-full items-center justify-center text-primary">
           {children}
         </span>
       </div>
@@ -710,39 +718,87 @@ export default function SettingsPage() {
               {t("settings.activeTitle")}
             </p>
             <div className="flex flex-wrap gap-2.5">
-              {mods.scheduleEnabled &&
-              mods.scheduleAccess !== "disabled" ? (
-                <MiniIcon
-                  who={
-                    mods.scheduleAccess === "public"
-                      ? t("settings.whoAll")
-                      : t("settings.whoOwners")
-                  }
-                  ownerOnly={mods.scheduleAccess === "private"}
-                >
-                  <HubScheduleIcon />
-                </MiniIcon>
-              ) : null}
-              {mods.analyticsAccount ? (
-                <MiniIcon who={t("settings.whoOwners")} ownerOnly>
-                  <HubAnalyticsIcon />
-                </MiniIcon>
-              ) : null}
-              {mods.checklistsAccount ? (
-                <MiniIcon who={t("settings.whoAll")}>
-                  <HubChecklistsIcon />
-                </MiniIcon>
-              ) : null}
-              {mods.temperatureAccount ? (
-                <MiniIcon who={t("settings.whoAll")}>
-                  <HubTemperatureIcon />
-                </MiniIcon>
-              ) : null}
-              {mods.healthBooksAccount ? (
-                <MiniIcon who={t("settings.whoOwnersManagers")} ownerOnly>
-                  <HubHealthBooksIcon />
-                </MiniIcon>
-              ) : null}
+              {settingsActiveModuleIds({
+                scheduleEnabled: mods.scheduleEnabled,
+                scheduleAccess: mods.scheduleAccess,
+                analyticsAccount: mods.analyticsAccount,
+                checklistsAccount: mods.checklistsAccount,
+                temperatureAccount: mods.temperatureAccount,
+                healthBooksAccount: mods.healthBooksAccount,
+                incoming: mods.incoming,
+              }).map((moduleId) => {
+                if (moduleId === "schedule") {
+                  return (
+                    <MiniIcon
+                      key={moduleId}
+                      moduleId={moduleId}
+                      who={
+                        mods.scheduleAccess === "public"
+                          ? t("settings.whoAll")
+                          : t("settings.whoOwners")
+                      }
+                      ownerOnly={mods.scheduleAccess === "private"}
+                    >
+                      <HubScheduleIcon />
+                    </MiniIcon>
+                  );
+                }
+                if (moduleId === "analytics") {
+                  return (
+                    <MiniIcon
+                      key={moduleId}
+                      moduleId={moduleId}
+                      who={t("settings.whoOwners")}
+                      ownerOnly
+                    >
+                      <HubAnalyticsIcon />
+                    </MiniIcon>
+                  );
+                }
+                if (moduleId === "checklists") {
+                  return (
+                    <MiniIcon
+                      key={moduleId}
+                      moduleId={moduleId}
+                      who={t("settings.whoAll")}
+                    >
+                      <HubChecklistsIcon />
+                    </MiniIcon>
+                  );
+                }
+                if (moduleId === "temperature") {
+                  return (
+                    <MiniIcon
+                      key={moduleId}
+                      moduleId={moduleId}
+                      who={t("settings.whoAll")}
+                    >
+                      <HubTemperatureIcon />
+                    </MiniIcon>
+                  );
+                }
+                if (moduleId === "healthBooks") {
+                  return (
+                    <MiniIcon
+                      key={moduleId}
+                      moduleId={moduleId}
+                      who={t("settings.whoOwnersManagers")}
+                      ownerOnly
+                    >
+                      <HubHealthBooksIcon />
+                    </MiniIcon>
+                  );
+                }
+                return (
+                  <MiniIcon
+                    key={moduleId}
+                    moduleId={moduleId}
+                    who={t("settings.whoAll")}
+                  >
+                    <HubIncomingIcon />
+                  </MiniIcon>
+                );
+              })}
             </div>
           </div>
 

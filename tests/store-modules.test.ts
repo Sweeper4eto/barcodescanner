@@ -7,6 +7,7 @@ import {
   isIncomingModuleOn,
   isScheduleVisibleOnHome,
   parseStoreModuleSettings,
+  settingsActiveModuleIds,
 } from "../src/lib/store-modules";
 
 test("areAllModuleStoresOn is on only when every location is on", () => {
@@ -137,6 +138,40 @@ test("isScheduleVisibleOnHome public vs private vs disabled", () => {
       canManage: true,
     }),
     false,
+  );
+});
+
+test("settingsActiveModuleIds includes incoming after the other modules", () => {
+  assert.deepEqual(
+    settingsActiveModuleIds({
+      scheduleEnabled: true,
+      scheduleAccess: "public",
+      analyticsAccount: true,
+      checklistsAccount: true,
+      temperatureAccount: true,
+      healthBooksAccount: true,
+      incoming: true,
+    }),
+    [
+      "schedule",
+      "analytics",
+      "checklists",
+      "temperature",
+      "healthBooks",
+      "incoming",
+    ],
+  );
+  assert.deepEqual(
+    settingsActiveModuleIds({
+      scheduleEnabled: true,
+      scheduleAccess: "disabled",
+      analyticsAccount: true,
+      checklistsAccount: true,
+      temperatureAccount: true,
+      healthBooksAccount: true,
+      incoming: false,
+    }),
+    ["analytics", "checklists", "temperature", "healthBooks"],
   );
 });
 

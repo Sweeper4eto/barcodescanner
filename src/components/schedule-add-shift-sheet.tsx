@@ -2,14 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CancelButton } from "@/components/cancel-button";
+import { ConfirmButton } from "@/components/confirm-button";
 import { MenuSelect } from "@/components/menu-select";
 import { ScheduleShiftTimeFields } from "@/components/schedule-hours-fields";
 import { useT } from "@/components/i18n-provider";
-import {
-  appButtonDangerFull,
-  appButtonPrimaryFull,
-  appFooterButtonGrid,
-} from "@/lib/app-ui";
+import { appButtonDangerFull, appFooterButtonGrid } from "@/lib/app-ui";
 import {
   defaultScheduleHours,
   suggestedShiftTimes,
@@ -120,9 +117,14 @@ export function ScheduleAddShiftSheet({
     [people],
   );
 
-  const editingExisting = Boolean(userId && existingByUser.has(userId));
+  const existingShift = userId ? existingByUser.get(userId) : undefined;
+  const editingExisting = Boolean(existingShift);
   const windowOk = validateWindow(startMin, endMin, hours);
-  const canSave = Boolean(userId) && windowOk && !saving && people.length > 0;
+  const changed = existingShift
+    ? startMin !== existingShift.startMin || endMin !== existingShift.endMin
+    : true;
+  const canSave =
+    Boolean(userId) && windowOk && !saving && people.length > 0 && changed;
 
   if (!open) return null;
 
@@ -197,14 +199,13 @@ export function ScheduleAddShiftSheet({
           <CancelButton disabled={saving} onClick={onClose}>
             {t("common.cancel")}
           </CancelButton>
-          <button
-            type="button"
-            className={appButtonPrimaryFull}
+          <ConfirmButton
+            busy={saving}
             disabled={!canSave}
             onClick={() => onSave({ userId, startMin, endMin })}
           >
             {t("common.save")}
-          </button>
+          </ConfirmButton>
         </div>
         {editingExisting && onRemove ? (
           <button

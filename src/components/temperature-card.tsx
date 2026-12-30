@@ -3,6 +3,7 @@
 import { useT } from "@/components/i18n-provider";
 import { CheckIcon } from "@/components/app-nav-icons";
 import { TemperatureKindIcon } from "@/components/temperature-kind-icon";
+import { CARD_ICON_TILE_BORDER_CLASS } from "@/lib/card-icon";
 import {
   coerceTemperaturePointKind,
   type TemperaturePointDto,
@@ -75,14 +76,12 @@ export function TemperatureCard({
           onClick={onOpen}
         >
           <div
-            className="flex size-12 shrink-0 flex-col items-center justify-center rounded-lg border border-card-border bg-zinc-950/60 text-sky-300"
+            data-card-icon=""
+            className={`card-icon-tile flex size-12 shrink-0 items-center justify-center rounded-lg border ${CARD_ICON_TILE_BORDER_CLASS} bg-zinc-950/60 text-sky-300 [&_.home-hub-glyph]:text-sky-300`}
             title={t("temperature.dailyBadge")}
             aria-hidden
           >
-            <TemperatureKindIcon kind={kind} className="size-6" />
-            <span className="mt-0.5 text-[9px] font-semibold leading-none text-muted">
-              {t("temperature.dailyBadge")}
-            </span>
+            <TemperatureKindIcon kind={kind} />
           </div>
           <div className="min-w-0 flex-1 overflow-hidden">
             <p

@@ -10,6 +10,7 @@ import { MenuSelect } from "@/components/menu-select";
 import { MobilePageHeader } from "@/components/mobile-page-header";
 import { ProductImage } from "@/components/product-image";
 import { TemperatureKindIcon } from "@/components/temperature-kind-icon";
+import { CARD_ICON_TILE_BORDER_CLASS } from "@/lib/card-icon";
 import { useT } from "@/components/i18n-provider";
 import { useViewportInsets } from "@/hooks/use-viewport-insets";
 import {
@@ -29,9 +30,13 @@ import {
   parseCommentImagePaths,
   serializeCommentImagePaths,
   temperaturePointKindDefaults,
+  temperatureMeasureDraftDirty,
+  temperatureOwnerDraftDirty,
+  temperatureSetupDraftCanSave,
   type TemperaturePointDto,
   type TemperaturePointKindId,
 } from "@/lib/temperature";
+import { recordFormSaveEnabled } from "@/lib/record-form-save";
 
 export type TemperatureDraft = {
   /** Display name (Наименование). */
@@ -173,6 +178,17 @@ export function TemperaturePointSheet({
   }, [draft.kind, initial]);
 
   const headerKind = draft.kind || initial?.kind || "fridge";
+  const baseline = initial ? draftFromPoint(initial) : null;
+  const ownerCanSave = recordFormSaveEnabled({
+    mode: mode === "create" ? "create" : "edit",
+    requiredReady: temperatureSetupDraftCanSave(draft),
+    dirty: baseline ? temperatureOwnerDraftDirty(baseline, draft) : true,
+  });
+  const commentCanSave = recordFormSaveEnabled({
+    mode: "edit",
+    requiredReady: true,
+    dirty: baseline ? temperatureMeasureDraftDirty(baseline, draft) : false,
+  });
 
   const title =
     mode === "create"
@@ -260,8 +276,11 @@ export function TemperaturePointSheet({
       >
         <MobilePageHeader className="mb-2" onBack={onClose} />
         <div className="mb-3 flex items-center gap-2">
-          <div className="flex size-10 items-center justify-center rounded-lg border border-card-border text-sky-300">
-            <TemperatureKindIcon kind={headerKind} className="size-6" />
+          <div
+            data-card-icon=""
+            className={`card-icon-tile flex size-12 items-center justify-center rounded-lg border ${CARD_ICON_TILE_BORDER_CLASS} bg-zinc-950/60 text-sky-300 [&_.home-hub-glyph]:text-sky-300`}
+          >
+            <TemperatureKindIcon kind={headerKind} />
           </div>
           <h1 className="text-2xl font-semibold text-foreground">{title}</h1>
         </div>
@@ -505,12 +524,12 @@ export function TemperaturePointSheet({
           ) : null}
         </div>
 
-        <div className="shrink-0 space-y-2 border-t border-card-border pt-3 pb-3">
+        <div className="shrink-0 space-y-2 border-t border-card-border pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {measureMode && canComplete ? (
             <button
               type="button"
               disabled={saving}
-              className={`${appButtonNeutralFull} inline-flex items-center justify-center gap-2`}
+              className={`${appButtonPrimaryFull} inline-flex items-center justify-center gap-2`}
               onClick={() => void handleToggle()}
             >
               <CheckIcon className="size-4" />
@@ -522,31 +541,33 @@ export function TemperaturePointSheet({
 
           {canEditSetup && setupMode ? (
             <div className={appFooterButtonGrid}>
+              <CancelButton type="button" onClick={onClose} disabled={saving}>
+                {t("common.cancel")}
+              </CancelButton>
               <ConfirmButton
                 type="button"
                 className={appButtonPrimaryFull}
-                disabled={saving}
+                busy={saving}
+                disabled={!ownerCanSave}
                 onClick={() => void handleSave()}
               >
                 {t("common.save")}
               </ConfirmButton>
-              <CancelButton type="button" onClick={onClose} disabled={saving}>
-                {t("common.cancel")}
-              </CancelButton>
             </div>
           ) : (
             <div className={appFooterButtonGrid}>
+              <CancelButton type="button" onClick={onClose} disabled={saving}>
+                {t("common.cancel")}
+              </CancelButton>
               <ConfirmButton
                 type="button"
                 className={appButtonPrimaryFull}
-                disabled={saving}
+                busy={saving}
+                disabled={!commentCanSave}
                 onClick={() => void handleSaveComment()}
               >
                 {t("common.save")}
               </ConfirmButton>
-              <CancelButton type="button" onClick={onClose} disabled={saving}>
-                {t("common.cancel")}
-              </CancelButton>
             </div>
           )}
 
