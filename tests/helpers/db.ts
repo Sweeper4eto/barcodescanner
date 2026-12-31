@@ -10,6 +10,7 @@ export function setupTestEnv(): void {
   process.env.SESSION_SECRET = "test-session-secret-32chars!!";
   process.env.CRON_SECRET = "test-cron-secret";
   process.env.TEST_MODE = "1";
+  process.env.ASSISTANT_MOCK = "1";
   delete process.env.EXPIRE365_OBJECT_STORAGE;
   delete process.env.EXPIRE365_S3_ENDPOINT;
   delete process.env.EXPIRE365_S3_BUCKET;

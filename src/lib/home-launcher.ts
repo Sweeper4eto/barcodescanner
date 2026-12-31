@@ -20,6 +20,7 @@ export const HOME_MODULE_IDS = [
   "incoming",
   "regulatory",
   "settings",
+  "assistant",
 ] as const;
 
 export type HomeModuleId = (typeof HOME_MODULE_IDS)[number];
@@ -103,6 +104,8 @@ export const DEFAULT_HOME_SLOT_BY_MODULE: Partial<
   incoming: HOME_LAUNCHER_SLOTS_PER_PAGE + 1,
   /** Page 1 slot 5 — settings for owners/managers. */
   settings: 4,
+  /** Page 1 slot 6 — AI assistant. */
+  assistant: 5,
 };
 
 /** Default page-2 positions for remaining “Soon” tiles. */
@@ -117,7 +120,7 @@ export function availableHomeModules(
   if (availability.regulatoryOnly) {
     return availability.regulatory ? ["regulatory"] : [];
   }
-  const modules: HomeModuleId[] = ["expiry"];
+  const modules: HomeModuleId[] = ["expiry", "assistant"];
   if (availability.schedule) modules.push("schedule");
   if (availability.team) modules.push("team");
   if (availability.billing) modules.push("billing");

@@ -37,6 +37,7 @@ export default defineConfig({
       VAPID_PRIVATE_KEY: "aFeTtcqlyXtJSgqQq8iui7L1p6gshQATvzIUTv1K0SU",
       VAPID_SUBJECT: "mailto:e2e@expire365.test",
       OCR_MOCK: "1",
+      ASSISTANT_MOCK: "1",
     },
   },
   projects: [

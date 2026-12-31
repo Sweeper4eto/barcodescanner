@@ -32,6 +32,7 @@ export const HUB_GLYPH_INK = {
   dddNext: { x: 3.63, y: 3.18, w: 16.75, h: 17.65 },
   dddPassed: { x: 3.63, y: 3.18, w: 16.75, h: 17.65 },
   regulatory: { x: 3.63, y: 2.83, w: 16.75, h: 18.35 },
+  assistant: { x: 2.4, y: 2.6, w: 19.2, h: 18.6 },
   temperatureDisplay: { x: 2.73, y: 5.73, w: 18.55, h: 16.05 },
   temperatureFridge: { x: 5.23, y: 2.73, w: 13.55, h: 18.55 },
   temperatureFreezer: { x: 4.72, y: 2.73, w: 17.75, h: 18.55 },

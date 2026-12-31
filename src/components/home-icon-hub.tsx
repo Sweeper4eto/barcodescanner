@@ -18,6 +18,7 @@ import {
   HubDddIcon,
   HubHealthBooksIcon,
   HubIncomingIcon,
+  HubAssistantIcon,
   HubRegulatoryIcon,
   HubScheduleIcon,
   HubSettingsIcon,
@@ -152,6 +153,12 @@ function moduleDefs(storeQuery: string): Record<HomeModuleId, ModuleDef> {
       labelKey: "app.hubSettings",
       href: () => `/app/settings`,
       icon: <HubSettingsIcon />,
+    },
+    assistant: {
+      id: "assistant",
+      labelKey: "app.hubAssistant",
+      href: () => `/app/assistant${storeQuery}`,
+      icon: <HubAssistantIcon />,
     },
   };
 }
@@ -1097,7 +1104,9 @@ export function HomeIconHub({
                       isDropTarget ? " home-hub-drop-target-tile" : ""
                     }${disabled || locked ? " home-hub-tile-locked" : ""}${
                       attention ? " home-hub-tile-attention" : ""
-                    }${disabled ? " pointer-events-none" : ""}${
+                    }${moduleId === "assistant" ? " home-hub-tile-label-wrap" : ""}${
+                      disabled ? " pointer-events-none" : ""
+                    }${
                       rearranging || locked
                         ? ""
                         : " transition-transform active:scale-[0.97]"
@@ -1237,7 +1246,9 @@ export function HomeIconHub({
             <div
               ref={floatElRef}
               aria-hidden
-              className="home-hub-tile home-hub-tile-float"
+              className={`home-hub-tile home-hub-tile-float${
+                floatModule === "assistant" ? " home-hub-tile-label-wrap" : ""
+              }`}
               style={{
                 position: "fixed",
                 left: 0,

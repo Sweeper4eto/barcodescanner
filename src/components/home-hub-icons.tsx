@@ -367,6 +367,20 @@ export function HubDddPassedIcon({ className }: IconProps) {
   );
 }
 
+/** AI assistant: chat bubble with a spark */
+export function HubAssistantIcon({ className }: IconProps) {
+  return (
+    <Glyph className={className} fit="assistant">
+      <path
+        d="M5.2 6.1h13.6A1.8 1.8 0 0 1 20.6 7.9v7.2a1.8 1.8 0 0 1-1.8 1.8H10.1L6.4 20.2v-3.3H5.2A1.8 1.8 0 0 1 3.4 15.1V7.9A1.8 1.8 0 0 1 5.2 6.1Z"
+        {...base}
+      />
+      <path d="M12 8.55v4.3M9.85 10.7h4.3" {...base} />
+      <path d="M16.55 4.35 17.2 6.1l1.75.65-1.75.65-.65 1.75-.65-1.75-1.75-.65 1.75-.65Z" {...finer} />
+    </Glyph>
+  );
+}
+
 /** Regulatory: clipboard with a stamp */
 export function HubRegulatoryIcon({ className }: IconProps) {
   return (

@@ -33,7 +33,7 @@ test("default page-1 layout matches product order with gaps", () => {
     "notifications",
     "checklists",
     null,
-    null,
+    "assistant",
     "contact",
     null,
     "billing",
@@ -62,6 +62,7 @@ test("default puts schedule at page-1 position 8; Soon stay on page 2", () => {
   assert.equal(layout.slots[1], null);
   assert.equal(layout.slots[2], "notifications");
   assert.equal(layout.slots[3], "checklists");
+  assert.equal(layout.slots[5], "assistant");
   assert.equal(layout.slots[6], "contact");
   assert.equal(layout.slots[7], "schedule");
   assert.equal(layout.slots[8], null);
@@ -255,7 +256,7 @@ test("owners do not get the Regulatory tile", () => {
   );
 });
 
-test("regulatory tile follows availability, and regulatoryOnly hides every other tile", () => {
+test("regulatory tile follows availability, and regulatoryOnly keeps only Regulatory", () => {
   assert.ok(
     availableHomeModules({
       schedule: false,
@@ -317,13 +318,16 @@ test("regulatory-only hub keeps the Regulatory tile on page 1", () => {
   };
   const fresh = defaultHomeLauncherLayout(availability);
   assert.equal(fresh.slots[0], "regulatory");
+  assert.equal(fresh.slots.includes("assistant"), false);
   const savedSlots = emptyLauncherSlots();
   savedSlots[HOME_LAUNCHER_SLOTS_PER_PAGE + 6] = "regulatory";
+  savedSlots[5] = "assistant";
   const reconciled = reconcileHomeLauncherLayout(
     { slots: savedSlots },
     availability,
   );
   assert.equal(reconciled.slots[0], "regulatory");
+  assert.equal(reconciled.slots.includes("assistant"), false);
   assert.equal(reconciled.slots[HOME_LAUNCHER_SLOTS_PER_PAGE + 6], null);
 });
 
@@ -368,7 +372,7 @@ test("reconcile with no saved layout uses defaults", () => {
     "notifications",
     "checklists",
     null,
-    null,
+    "assistant",
     "contact",
     null,
     "billing",
@@ -433,7 +437,7 @@ test("newly enabled billing takes preferred slot 9 without packing gaps", () => 
   assert.equal(next.slots[1], "team");
   assert.equal(next.slots[3], "checklists");
   assert.equal(next.slots[4], null);
-  assert.equal(next.slots[5], null);
+  assert.equal(next.slots[5], "assistant");
   assert.equal(next.slots[7], null);
   assert.ok(next.slots.slice(HOME_LAUNCHER_SLOTS_PER_PAGE).includes("analytics"));
 });

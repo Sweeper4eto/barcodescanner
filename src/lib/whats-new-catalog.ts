@@ -2504,5 +2504,13 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Инспекторът Регулаторен може да отвори всеки запис от пакета и да види детайлите. Прегледът остава само за четене.",
     href: "/app/regulatory",
   },
+  {
+    key: "2026-12-ai-assistant",
+    titleEn:
+      "Owners and staff have Expired Mustard on Home. Ask what is happening in the store, or how a current screen works. It only reads what you can already open.",
+    titleBg:
+      "Собствениците и персоналът имат Изтекла горчица на Начало. Питайте какво става в обекта или как работи текущ екран. Тя чете само това, което вече можете да отворите.",
+    href: "/app/assistant",
+  },
 ];
 
