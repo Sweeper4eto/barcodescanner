@@ -1,6 +1,7 @@
 /** Compact how-to notes for current Expire365 screens. Loaded only when asked. */
 
 import type { AssistantAccess } from "@/lib/assistant-access";
+import { REGISTRATION_SUPPORT_PHONE_DISPLAY } from "@/lib/registration-code-public";
 import type { Locale } from "@/i18n";
 
 export type AssistantHelpTopic = {
@@ -219,7 +220,7 @@ const TOPICS: HelpCopy[] = [
       steps: [
         "Owners and managers open Statistics from Home.",
         "The page shows missed expired stock, waste, markdowns, staff leaders, and coverage gaps.",
-        "Use it to see what was checked and what was written off.",
+        "Most written-off products this month are listed under Top waste products. Home has no Write-offs tile.",
       ],
     },
     bg: {
@@ -228,26 +229,66 @@ const TOPICS: HelpCopy[] = [
       steps: [
         "Собственик и управител отварят Статистика от Начало.",
         "Страницата показва пропуснати срокове, брак, намаления, водещи служители и пропуски в проверките.",
-        "Ползвайте я за какво е проверено и какво е бракувано.",
+        "Най-бракуваните стоки този месец са в Най-бракувани стоки. На Начало няма плочка Бракувани.",
+      ],
+    },
+  },
+  {
+    en: {
+      id: "support",
+      title: "Support",
+      steps: [
+        "Open Support from Home.",
+        `The support phone is ${REGISTRATION_SUPPORT_PHONE_DISPLAY}, shown under the title.`,
+        "You can also send a request with your email, phone, and message.",
+      ],
+    },
+    bg: {
+      id: "support",
+      title: "Поддръжка",
+      steps: [
+        "Отворете Поддръжка от Начало.",
+        `Телефонът на поддръжката е ${REGISTRATION_SUPPORT_PHONE_DISPLAY} и е под заглавието.`,
+        "Може да изпратите и заявка с имейл, телефон и съобщение.",
+      ],
+    },
+  },
+  {
+    en: {
+      id: "notifications",
+      title: "Alerts",
+      steps: [
+        "Open Alerts from Home.",
+        "Set the early and urgent days before expiry, and the times those alerts go out.",
+        "Owners and managers can also set health book reminder days.",
+      ],
+    },
+    bg: {
+      id: "notifications",
+      title: "Известия",
+      steps: [
+        "Отворете Известия от Начало.",
+        "Задайте ранните и спешните дни преди срока и часовете, в които тръгват известията.",
+        "Собственик и управител могат да зададат и дните за напомняне на здравните книжки.",
       ],
     },
   },
   {
     en: {
       id: "settings",
-      title: "Settings and alerts",
+      title: "Settings",
       steps: [
         "Owners and managers open Settings to turn modules on for the account, then Details per location.",
-        "Alerts is a Home tile. Set how many days before expiry to notify.",
+        "Details can change schedule hours, access, and which locations use a module.",
         "Location in the header switches which store the lists use.",
       ],
     },
     bg: {
       id: "settings",
-      title: "Настройки и известия",
+      title: "Настройки",
       steps: [
         "Собственик и управител отварят Настройки, пускат модули за акаунта, после Детайли по обект.",
-        "Известия е плочка на Начало. Задайте колко дни преди срока да има известие.",
+        "От Детайли се сменят часовете и достъпът на графика и кои обекти ползват модул.",
         "Обектът в горната лента сменя кой магазин ползват списъците.",
       ],
     },
@@ -331,7 +372,7 @@ const TOPICS: HelpCopy[] = [
 ];
 
 function topicVisible(id: string, access: AssistantAccess): boolean {
-  if (id === "home" || id === "assistant") return true;
+  if (id === "home" || id === "assistant" || id === "support") return true;
   if (access.regulatory) return id === "regulatory";
   if (id === "expiry" || id === "scan") return access.sections.includes("expiry");
   if (id === "buyList") return access.sections.includes("buyList");
@@ -343,7 +384,9 @@ function topicVisible(id: string, access: AssistantAccess): boolean {
   if (id === "schedule") return access.sections.includes("schedule");
   if (id === "team") return access.sections.includes("team");
   if (id === "analytics") return access.sections.includes("analytics");
-  if (id === "settings") return access.managerLike && !access.homeUser;
+  if (id === "notifications") return access.sections.includes("notifications");
+  if (id === "settings") return access.sections.includes("settings");
+  if (id === "support") return access.sections.includes("support");
   if (id === "billing") return access.sections.includes("billing");
   if (id === "regulatory") return false;
   return false;
@@ -374,9 +417,41 @@ export function readAssistantHelp(
       })),
     };
   }
-  const matched = topics.filter((topic) => {
-    const hay = `${topic.id} ${topic.title} ${topic.steps.join(" ")}`.toLowerCase();
-    return needle.split(/\s+/).some((part) => part.length > 2 && hay.includes(part));
-  });
-  return { topics: matched.length > 0 ? matched : topics.slice(0, 4) };
+  const matched = topics.filter((topic) => helpTopicMatches(topic, needle));
+  return {
+    topics:
+      matched.length > 0
+        ? matched
+        : topics.map((topic) => ({
+            id: topic.id,
+            title: topic.title,
+            steps: topic.steps.slice(0, 1),
+          })),
+  };
+}
+
+const HELP_QUERY_ALIASES: Record<string, string[]> = {
+  analytics: [
+    "брак",
+    "бракув",
+    "waste",
+    "writeoff",
+    "write-off",
+    "статистик",
+    "statistic",
+  ],
+  support: ["телефон", "phone", "поддръж", "support", "контакт", "contact"],
+  notifications: ["извести", "alert", "notif", "напомян"],
+  settings: ["настрой", "setting", "модул", "module"],
+  billing: ["плащан", "billing", "iban", "revolut"],
+};
+
+function helpTopicMatches(topic: AssistantHelpTopic, needle: string): boolean {
+  const hay = `${topic.id} ${topic.title} ${topic.steps.join(" ")}`.toLowerCase();
+  if (needle.split(/\s+/).some((part) => part.length > 2 && hay.includes(part))) {
+    return true;
+  }
+  return (HELP_QUERY_ALIASES[topic.id] ?? []).some((alias) =>
+    needle.includes(alias),
+  );
 }

@@ -18,6 +18,11 @@ let db: PrismaClient;
 let loginUser: typeof import("../src/lib/auth").loginUser;
 let chatPost: (request: Request) => Promise<Response>;
 let inventoryPost: (request: Request) => Promise<Response>;
+let inventoryPatch: (request: Request) => Promise<Response>;
+let resolveAssistantAccess: typeof import("../src/lib/assistant-access").resolveAssistantAccess;
+let loadAssistantOverview: typeof import("../src/lib/assistant-data").loadAssistantOverview;
+let readAssistantSection: typeof import("../src/lib/assistant-data").readAssistantSection;
+let assistantCalendarToday: typeof import("../src/lib/assistant-data").assistantCalendarToday;
 
 async function jsonRequest(
   handler: (request: Request) => Promise<Response>,
@@ -41,7 +46,12 @@ test.before(async () => {
   ({ db } = await import("../src/lib/db"));
   ({ loginUser } = await import("../src/lib/auth"));
   ({ POST: chatPost } = await import("../src/app/api/assistant/chat/route"));
-  ({ POST: inventoryPost } = await import("../src/app/api/inventory/route"));
+  ({ POST: inventoryPost, PATCH: inventoryPatch } = await import(
+    "../src/app/api/inventory/route"
+  ));
+  ({ resolveAssistantAccess } = await import("../src/lib/assistant-access"));
+  ({ loadAssistantOverview, readAssistantSection, assistantCalendarToday } =
+    await import("../src/lib/assistant-data"));
 });
 
 test.beforeEach(async () => {
@@ -110,6 +120,170 @@ test("owner assistant can read expiry and explain a screen", async () => {
   });
   assert.equal(how.response.status, 200);
   assert.match(String(how.data.reply), /Temp/i);
+
+  const access = await resolveAssistantAccess(store.id);
+  const overview = await loadAssistantOverview(access);
+  assert.equal(overview.today, assistantCalendarToday());
+  assert.equal(overview.timeZone, "Europe/Sofia");
+  assert.equal(overview.expiry?.soon[0]?.name, "Assistant Milk");
+  assert.equal(typeof overview.expiry?.soon[0]?.daysLeft, "number");
+  assert.equal(overview.support.phone, "+359 887 628 654");
+  assert.equal(access.sections.includes("notifications"), true);
+  assert.equal(access.sections.includes("settings"), true);
+  assert.equal(typeof overview.notifications?.earlyDays, "number");
+  assert.equal(typeof overview.settings?.checklists, "boolean");
+
+  const alerts = await jsonRequest(chatPost, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Cookie: "expire365-locale=bg",
+    },
+    body: JSON.stringify({
+      storeId: store.id,
+      message: "колко дни преди срока са известията",
+    }),
+  });
+  assert.equal(alerts.response.status, 200);
+  assert.match(String(alerts.data.reply), /Известия/);
+  assert.match(
+    String(alerts.data.reply),
+    new RegExp(`${overview.notifications?.earlyDays} дни`),
+  );
+});
+
+test("staff can read alerts and cannot read settings", async () => {
+  const client = await seedClientWithStore(db);
+  const store = client.stores[0]!;
+  const staff = await seedUserWithAccess(db, client.id, store.id, "asst_alerts");
+  await db.user.update({
+    where: { id: staff.id },
+    data: { clientRole: "MEMBER" },
+  });
+  await loginAs("asst_alerts");
+  const access = await resolveAssistantAccess(store.id);
+  assert.equal(access.sections.includes("notifications"), true);
+  assert.equal(access.sections.includes("support"), true);
+  assert.equal(access.sections.includes("settings"), false);
+  assert.equal(access.sections.includes("billing"), false);
+  const notifications = (await readAssistantSection(access, {
+    section: "notifications",
+  })) as { earlyDays?: number; screenBg?: string };
+  assert.equal(typeof notifications.earlyDays, "number");
+  assert.equal(notifications.screenBg, "Известия");
+  const settings = await readAssistantSection(access, { section: "settings" });
+  assert.deepEqual(settings, { error: "not_allowed", section: "settings" });
+});
+
+test("owner assistant answers support phone and top write-off from Statistics", async () => {
+  const client = await seedClientWithStore(db);
+  const store = client.stores[0]!;
+  const owner = await seedUserWithAccess(db, client.id, store.id, "asst_waste");
+  await db.user.update({
+    where: { id: owner.id },
+    data: { clientRole: "OWNER" },
+  });
+  const milk = await db.product.create({
+    data: {
+      barcode: "3800111122299",
+      name: "Waste Milk",
+      nameFolded: "waste milk",
+    },
+  });
+  const bread = await db.product.create({
+    data: {
+      barcode: "3800111122288",
+      name: "Waste Bread",
+      nameFolded: "waste bread",
+    },
+  });
+  await loginAs("asst_waste");
+  const milkCreated = await jsonRequest(inventoryPost, {
+    url: "http://localhost/api/inventory",
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      productId: milk.id,
+      barcode: milk.barcode,
+      quantity: 6,
+      expiryDate: new Date(Date.now() + 2 * 86400000).toISOString(),
+    }),
+  });
+  const breadCreated = await jsonRequest(inventoryPost, {
+    url: "http://localhost/api/inventory",
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      storeId: store.id,
+      productId: bread.id,
+      barcode: bread.barcode,
+      quantity: 2,
+      expiryDate: new Date(Date.now() + 4 * 86400000).toISOString(),
+    }),
+  });
+  assert.equal(milkCreated.response.status, 201);
+  assert.equal(breadCreated.response.status, 201);
+
+  const milkRemoved = await jsonRequest(inventoryPatch, {
+    url: "http://localhost/api/inventory",
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      entryId: milkCreated.data.entry.id,
+      storeId: store.id,
+      writeOffQuantity: 6,
+    }),
+  });
+  const breadRemoved = await jsonRequest(inventoryPatch, {
+    url: "http://localhost/api/inventory",
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      entryId: breadCreated.data.entry.id,
+      storeId: store.id,
+      writeOffQuantity: 2,
+    }),
+  });
+  assert.equal(milkRemoved.response.status, 200);
+  assert.equal(breadRemoved.response.status, 200);
+
+  const access = await resolveAssistantAccess(store.id);
+  const overview = await loadAssistantOverview(access);
+  assert.equal(overview.writeOffs?.top[0]?.name, "Waste Milk");
+  assert.equal(overview.writeOffs?.top[0]?.writeOffQty, 6);
+  assert.equal(overview.writeOffs?.screenBg, "Статистика");
+
+  const phone = await jsonRequest(chatPost, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Cookie: "expire365-locale=bg",
+    },
+    body: JSON.stringify({
+      storeId: store.id,
+      message: "дай ми телефона на поддръжката",
+    }),
+  });
+  assert.equal(phone.response.status, 200);
+  assert.match(String(phone.data.reply), /\+359 887 628 654/);
+  assert.doesNotMatch(String(phone.data.reply), /няма телефон|не разполага/i);
+
+  const waste = await jsonRequest(chatPost, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Cookie: "expire365-locale=bg",
+    },
+    body: JSON.stringify({
+      storeId: store.id,
+      message: "кое бракуваме най-много",
+    }),
+  });
+  assert.equal(waste.response.status, 200);
+  assert.match(String(waste.data.reply), /Waste Milk/);
+  assert.match(String(waste.data.reply), /Статистика/);
+  assert.doesNotMatch(String(waste.data.reply), /секцията бракувани|главното меню/i);
 });
 
 test("staff cannot read another store and regulatory cannot use the assistant", async () => {

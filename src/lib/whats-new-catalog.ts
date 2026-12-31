@@ -2512,5 +2512,29 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Собствениците и персоналът имат Изтекла горчица на Начало. Питайте какво става в обекта или как работи текущ екран. Тя чете само това, което вече можете да отворите.",
     href: "/app/assistant",
   },
+  {
+    key: "2026-12-assistant-today",
+    titleEn:
+      "Expired Mustard knows today's date, so questions like what expires within 10 days can be answered.",
+    titleBg:
+      "Изтекла горчица знае днешната дата, затова може да отговори какво изтича до 10 дни.",
+    href: "/app/assistant",
+  },
+  {
+    key: "2026-12-assistant-write-off-and-support",
+    titleEn:
+      "Expired Mustard can say which products were written off most, and it knows the Support phone.",
+    titleBg:
+      "Изтекла горчица може да каже кои стоки са бракувани най-много и знае телефона от Поддръжка.",
+    href: "/app/assistant",
+  },
+  {
+    key: "2026-12-assistant-all-screens",
+    titleEn:
+      "Expired Mustard can now read Alerts, Settings, Billing details, Team hours, and the other screens you can already open.",
+    titleBg:
+      "Изтекла горчица вече чете Известия, Настройки, детайлите в Плащания, часовете в Екип и останалите екрани, които вече можете да отворите.",
+    href: "/app/assistant",
+  },
 ];
 

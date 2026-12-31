@@ -116,7 +116,13 @@ export async function resolveAssistantAccess(
   const homeUser = user.client.homeUser === true;
   const linked = true;
 
-  const sections: AssistantSection[] = ["stores", "help", "expiry"];
+  const sections: AssistantSection[] = [
+    "stores",
+    "help",
+    "expiry",
+    "notifications",
+    "support",
+  ];
   if (homeUser) sections.push("buyList");
   if (!homeUser) {
     if (await isStoreModuleEnabled(selected.id, "checklists")) {
@@ -145,6 +151,7 @@ export async function resolveAssistantAccess(
         sections.push("ddd");
       }
       sections.push("team");
+      sections.push("settings");
       if (await isStoreModuleEnabled(selected.id, "analytics")) {
         sections.push("analytics");
       }

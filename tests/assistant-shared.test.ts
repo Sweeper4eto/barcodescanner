@@ -13,10 +13,24 @@ import {
   ASSISTANT_FREE_MODELS,
   assistantFreeGeminiKey,
   isAssistantAiConfigured,
+  buildAssistantSystemPrompt,
   mockAssistantReply,
 } from "../src/lib/assistant-ai";
+import {
+  assistantCalendarToday,
+  assistantDaysLeft,
+  assistantExpiryQueryMatches,
+  rankAssistantWriteOffs,
+} from "../src/lib/assistant-data";
 import { readAssistantHelp } from "../src/lib/assistant-help";
 import type { AssistantAccess } from "../src/lib/assistant-access";
+import { REGISTRATION_SUPPORT_PHONE_DISPLAY } from "../src/lib/registration-code-public";
+
+const support = {
+  screenEn: "Support",
+  screenBg: "Поддръжка",
+  phone: REGISTRATION_SUPPORT_PHONE_DISPLAY,
+};
 
 test("assistant chat history accepts short user and assistant turns", () => {
   const turns = parseAssistantChatTurns([
@@ -33,6 +47,12 @@ test("read_section args accept help and reject unknown sections", () => {
     query: "temperature",
   });
   assert.equal(parseAssistantReadArgs({ section: "passwords" }), null);
+  assert.deepEqual(parseAssistantReadArgs({ section: "notifications" }), {
+    section: "notifications",
+  });
+  assert.deepEqual(parseAssistantReadArgs({ section: "settings" }), {
+    section: "settings",
+  });
 });
 
 test("assistant rate limit blocks after the window fills", () => {
@@ -47,14 +67,24 @@ test("assistant rate limit blocks after the window fills", () => {
 
 test("mock assistant answers store facts and how-to questions", () => {
   const overview = {
+    today: "2026-12-31",
+    timeZone: "Europe/Sofia",
     user: { username: "ana", role: "OWNER", homeUser: false },
     selectedStore: { id: "s1", name: "Main" },
     stores: [{ id: "s1", name: "Main" }],
     sections: ["stores", "help", "expiry"] as const,
+    support,
     expiry: {
       total: 2,
       expired: 0,
-      soon: [{ name: "Milk", quantity: 3, expiryDate: "2027-01-02" }],
+      soon: [
+        {
+          name: "Прясно мляко",
+          quantity: 3,
+          expiryDate: "2027-01-05",
+          daysLeft: 5,
+        },
+      ],
     },
   };
   const fact = mockAssistantReply({
@@ -63,7 +93,7 @@ test("mock assistant answers store facts and how-to questions", () => {
     overview: { ...overview, sections: [...overview.sections] },
     helpTitles: ["Expiry"],
   });
-  assert.match(fact, /Milk/);
+  assert.match(fact, /Прясно мляко/);
   const how = mockAssistantReply({
     message: "How do I mark a temperature?",
     locale: "en",
@@ -71,6 +101,129 @@ test("mock assistant answers store facts and how-to questions", () => {
     helpTitles: ["Temperature log", "Expiry"],
   });
   assert.match(how, /Temperature log/);
+  const dairy = mockAssistantReply({
+    message: "кажи ми всички млечни които изтичат до 10 дни",
+    locale: "bg",
+    overview: { ...overview, sections: [...overview.sections] },
+    helpTitles: ["Годност"],
+  });
+  assert.match(dairy, /2026-12-31/);
+  assert.match(dairy, /Прясно мляко/);
+  assert.doesNotMatch(dairy, /системн|нямам|не разполага/i);
+});
+
+test("assistant overview date helpers use the Sofia calendar day", () => {
+  assert.equal(assistantDaysLeft("2027-01-10", "2026-12-31"), 10);
+  assert.equal(assistantDaysLeft("2026-12-30", "2026-12-31"), -1);
+  assert.match(assistantCalendarToday(), /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test("dairy expiry query matches milk and cheese names", () => {
+  assert.equal(assistantExpiryQueryMatches("Прясно мляко", "млечни"), true);
+  assert.equal(assistantExpiryQueryMatches("Кашкавал", "млечни"), true);
+  assert.equal(assistantExpiryQueryMatches("Хляб", "млечни"), false);
+});
+
+test("assistant system prompt includes today's Sofia date", () => {
+  const prompt = buildAssistantSystemPrompt(
+    {
+      sections: ["stores", "help", "expiry"],
+    } as AssistantAccess,
+    "bg",
+    {
+      today: "2026-12-31",
+      timeZone: "Europe/Sofia",
+      user: { username: "ana", role: "OWNER", homeUser: false },
+      selectedStore: { id: "s1", name: "Main" },
+      stores: [{ id: "s1", name: "Main" }],
+      sections: ["stores", "help", "expiry"],
+      support,
+    },
+  );
+  assert.match(prompt, /Today is 2026-12-31 in Europe\/Sofia/);
+  assert.match(prompt, /Never say the current system date is missing/);
+  assert.match(prompt, /\+359 887 628 654/);
+  assert.match(prompt, /Home has no Write-offs or Бракувани tile/);
+});
+
+test("write-off ranking sorts products by quantity this period", () => {
+  assert.deepEqual(
+    rankAssistantWriteOffs([
+      { name: "Хляб", writeOffQuantity: 1 },
+      { name: "Кисело мляко", writeOffQuantity: 4 },
+      { name: "Хляб", writeOffQuantity: 2 },
+    ]),
+    [
+      { name: "Кисело мляко", writeOffQty: 4 },
+      { name: "Хляб", writeOffQty: 3 },
+    ],
+  );
+});
+
+test("mock assistant gives the support phone and top write-off from Statistics", () => {
+  const overview = {
+    today: "2026-12-31",
+    timeZone: "Europe/Sofia",
+    user: { username: "ana", role: "OWNER", homeUser: false },
+    selectedStore: { id: "s1", name: "Main" },
+    stores: [{ id: "s1", name: "Main" }],
+    sections: ["stores", "help", "expiry", "writeOffs", "analytics"],
+    support,
+    writeOffs: {
+      screenEn: "Statistics",
+      screenBg: "Статистика",
+      period: "thisMonth" as const,
+      top: [{ name: "Кисело мляко Балкан 400г", writeOffQty: 6 }],
+    },
+  };
+  const phone = mockAssistantReply({
+    message: "дай ми телефона на поддръжката",
+    locale: "bg",
+    overview,
+    helpTitles: ["Поддръжка"],
+  });
+  assert.match(phone, /\+359 887 628 654/);
+  assert.match(phone, /Поддръжка/);
+  assert.doesNotMatch(phone, /няма телефон|не разполага/i);
+
+  const waste = mockAssistantReply({
+    message: "кое бракуваме най-много",
+    locale: "bg",
+    overview,
+    helpTitles: ["Статистика"],
+  });
+  assert.match(waste, /Кисело мляко Балкан 400г/);
+  assert.match(waste, /Статистика/);
+  assert.doesNotMatch(waste, /главното меню|секцията бракувани|плочка Бракувани/i);
+});
+
+test("help matches write-off questions to Statistics and phone questions to Support", () => {
+  const owner = {
+    regulatory: false,
+    managerLike: true,
+    homeUser: false,
+    sections: ["stores", "help", "expiry", "writeOffs", "analytics"],
+  } as AssistantAccess;
+  const wasteHelp = readAssistantHelp(owner, "bg", "бракуваме");
+  assert.equal(
+    wasteHelp.topics.some((topic) => topic.id === "analytics"),
+    true,
+  );
+  assert.match(
+    wasteHelp.topics.find((topic) => topic.id === "analytics")?.steps.join(" ") ??
+      "",
+    /Статистика|Най-бракувани/,
+  );
+  const phoneHelp = readAssistantHelp(owner, "bg", "телефона на поддръжката");
+  assert.equal(
+    phoneHelp.topics.some((topic) => topic.id === "support"),
+    true,
+  );
+  assert.match(
+    phoneHelp.topics.find((topic) => topic.id === "support")?.steps.join(" ") ??
+      "",
+    /\+359 887 628 654/,
+  );
 });
 
 test("assistant uses only the free Gemini key and free model cascade", () => {
@@ -98,6 +251,54 @@ test("assistant uses only the free Gemini key and free model cascade", () => {
     if (prevPaid === undefined) delete process.env.GEMINI_API_KEY_PAID;
     else process.env.GEMINI_API_KEY_PAID = prevPaid;
   }
+});
+
+test("staff help includes Alerts and hides Settings", () => {
+  const staff = {
+    regulatory: false,
+    managerLike: false,
+    homeUser: false,
+    sections: ["stores", "help", "expiry", "notifications", "support", "tasks"],
+  } as AssistantAccess;
+  const help = readAssistantHelp(staff, "bg", "известия");
+  assert.equal(
+    help.topics.some((topic) => topic.id === "notifications"),
+    true,
+  );
+  assert.equal(
+    help.topics.some((topic) => topic.id === "settings"),
+    false,
+  );
+});
+
+test("mock assistant answers alert day settings", () => {
+  const reply = mockAssistantReply({
+    message: "колко дни преди срока са известията",
+    locale: "bg",
+    overview: {
+      today: "2026-12-31",
+      timeZone: "Europe/Sofia",
+      user: { username: "ana", role: "OWNER", homeUser: false },
+      selectedStore: { id: "s1", name: "Main" },
+      stores: [{ id: "s1", name: "Main" }],
+      sections: ["stores", "help", "expiry", "notifications", "support"],
+      support,
+      notifications: {
+        screenEn: "Alerts",
+        screenBg: "Известия",
+        earlyEnabled: true,
+        earlyDays: 7,
+        urgentEnabled: true,
+        urgentDays: 2,
+        time1: "09:00",
+        time2: "15:00",
+      },
+    },
+    helpTitles: ["Известия"],
+  });
+  assert.match(reply, /7 дни/);
+  assert.match(reply, /2 дни/);
+  assert.match(reply, /Известия/);
 });
 
 test("help topics stay inside what the user can open", () => {

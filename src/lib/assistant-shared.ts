@@ -21,6 +21,9 @@ export const ASSISTANT_SECTIONS = [
   "analytics",
   "billing",
   "activity",
+  "notifications",
+  "settings",
+  "support",
   "regulatory",
   "help",
 ] as const;
