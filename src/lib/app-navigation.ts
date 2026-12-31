@@ -66,6 +66,7 @@ export const HUB_FLOW_ROOT_PATHS = [
   "/app/settings/notifications", // Известия
   "/app/contact", // Поддръжка
   "/app/analytics", // Анализ (owners)
+  "/app/regulatory", // Regulatory inspector pack
 ] as const;
 
 /**

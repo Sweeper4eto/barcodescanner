@@ -108,7 +108,10 @@ const assignSchema = z.object({
   clientId: z.string().nullable(),
   storeIds: z.array(z.string()).optional(),
   active: z.boolean().optional(),
-  clientRole: z.enum(["OWNER", "STORE_MANAGER", "MEMBER"]).nullable().optional(),
+  clientRole: z
+    .enum(["OWNER", "STORE_MANAGER", "MEMBER", "REGULATORY"])
+    .nullable()
+    .optional(),
   email: z.string().nullable().optional(),
   username: z.string().optional(),
 });
@@ -220,7 +223,8 @@ export async function PATCH(request: Request) {
 
   if (
     (parsed.data.clientRole === "OWNER" ||
-      parsed.data.clientRole === "STORE_MANAGER") &&
+      parsed.data.clientRole === "STORE_MANAGER" ||
+      parsed.data.clientRole === "REGULATORY") &&
     !nextClientId
   ) {
     return NextResponse.json(

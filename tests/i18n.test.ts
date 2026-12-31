@@ -34,6 +34,17 @@ test("document bulk date copy names the action and confirms the result", () => {
   );
 });
 
+test("team disable copy is available in English and Bulgarian", () => {
+  assert.equal(t("team.disableUser"), "Disable user");
+  assert.equal(t("team.enableUser"), "Enable user");
+  assert.equal(t("team.disableUser", undefined, "bg"), "Деактивирай потребител");
+  assert.equal(t("team.enableUser", undefined, "bg"), "Активирай потребител");
+  assert.equal(
+    t("team.confirmDisableMessage", { username: "mira" }),
+    "mira will stay on the team, but they cannot log in until you enable them again.",
+  );
+});
+
 test("t falls back to key for unknown paths", () => {
   assert.equal(t("missing.key" as "common.appName"), "missing.key");
 });

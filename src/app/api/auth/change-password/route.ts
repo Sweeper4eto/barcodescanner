@@ -14,7 +14,10 @@ const bodySchema = z.object({
 export async function POST(request: Request) {
   let session;
   try {
-    session = await requireSession({ allowMustChangePassword: true });
+    session = await requireSession({
+      allowMustChangePassword: true,
+      allowRegulatory: true,
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     if (message === "MUST_CHANGE_PASSWORD") {

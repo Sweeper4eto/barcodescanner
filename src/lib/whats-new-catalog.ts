@@ -2464,9 +2464,45 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Запази стои неактивен при нов запис, докато не се попълнят нужните полета, и при редакция докато няма промяна. След запис формата се затваря.",
     href: "/app/temperature",
   },
+  {
+    key: "2026-12-ddd-treatments",
+    titleEn:
+      "Owners and managers can turn on DDD, add the next visit, upload protocol photos, and mark a visit as passed.",
+    titleBg:
+      "Собственици и мениджъри могат да пуснат ДДД, да добавят следващото посещение, да качат снимки на протоколи и да маркират обработката като преминала.",
+    href: "/app/ddd",
+  },
+  {
+    key: "2026-12-regulatory-inspector-pack",
+    titleEn:
+      "Owners can create a Regulatory user. That user opens only Regulatory, the monthly inspector pack.",
+    titleBg:
+      "Собствениците могат да създадат потребител Регулаторен. Той отваря само Регулаторен, месечния пакет за инспектор.",
+    href: "/app/regulatory",
+  },
+  {
+    key: "2026-12-team-disable-user",
+    titleEn:
+      "Owners and managers can disable a team user without deleting them. Disabled users stay on the list and cannot log in until they are enabled again.",
+    titleBg:
+      "Собственици и управители могат да деактивират човек от екипа, без да го изтриват. Деактивираният остава в списъка и не може да влезе, докато не бъде активиран отново.",
+    href: "/app/team",
+  },
+  {
+    key: "2026-12-regulatory-inspector-only",
+    titleEn:
+      "Regulatory now appears only for the Regulatory user. Owners and managers no longer see that inspector pack on Home.",
+    titleBg:
+      "Регулаторен вече се вижда само от потребителя с роля Регулаторен. Собственици и управители вече не виждат този пакет за инспектор на Начало.",
+    href: "/app",
+  },
+  {
+    key: "2026-12-regulatory-entry-details",
+    titleEn:
+      "The Regulatory inspector can open every pack entry and see its details. The view stays read-only.",
+    titleBg:
+      "Инспекторът Регулаторен може да отвори всеки запис от пакета и да види детайлите. Прегледът остава само за четене.",
+    href: "/app/regulatory",
+  },
 ];
-
-
-
-
 

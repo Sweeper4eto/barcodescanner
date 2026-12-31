@@ -172,7 +172,7 @@ export async function createTeamUserViaPage(
     username: string;
     password?: string;
     storeIds?: string[];
-    clientRole?: "OWNER" | "MEMBER";
+    clientRole?: "OWNER" | "MEMBER" | "REGULATORY";
   },
 ): Promise<void> {
   const payload = {

@@ -311,6 +311,80 @@ export function TemperatureHotDisplayIcon({ className }: IconProps) {
   );
 }
 
+/** DDD: protocol sheet with a droplet */
+export function HubDddIcon({ className }: IconProps) {
+  return (
+    <Glyph className={className} fit="ddd">
+      <path
+        d="M6.3 5.9h11.4A1.7 1.7 0 0 1 19.4 7.6v10.6a1.7 1.7 0 0 1-1.7 1.7H6.3A1.7 1.7 0 0 1 4.6 18.2V7.6A1.7 1.7 0 0 1 6.3 5.9Z"
+        {...base}
+      />
+      <path
+        d="M9.35 3.95h5.3A1.15 1.15 0 0 1 15.8 5.1v1.85H8.2V5.1A1.15 1.15 0 0 1 9.35 3.95Z"
+        {...base}
+      />
+      <path d="M8.2 10.4h5.4M8.2 13.15h4.1" {...finer} />
+      <path
+        d="M15.15 12.05c0 1.55-1.2 2.7-1.2 2.7s-1.2-1.15-1.2-2.7a1.2 1.2 0 1 1 2.4 0Z"
+        {...finer}
+      />
+    </Glyph>
+  );
+}
+
+/** Next DDD visit: protocol sheet with a clock */
+export function HubDddNextIcon({ className }: IconProps) {
+  return (
+    <Glyph className={className} fit="dddNext">
+      <path
+        d="M6.3 5.9h11.4A1.7 1.7 0 0 1 19.4 7.6v10.6a1.7 1.7 0 0 1-1.7 1.7H6.3A1.7 1.7 0 0 1 4.6 18.2V7.6A1.7 1.7 0 0 1 6.3 5.9Z"
+        {...base}
+      />
+      <path
+        d="M9.35 3.95h5.3A1.15 1.15 0 0 1 15.8 5.1v1.85H8.2V5.1A1.15 1.15 0 0 1 9.35 3.95Z"
+        {...base}
+      />
+      <circle cx="12" cy="13.35" r="3.15" {...base} />
+      <path d="M12 11.7v1.85l1.35.8" {...finer} />
+    </Glyph>
+  );
+}
+
+/** Passed DDD visit: protocol sheet with a check */
+export function HubDddPassedIcon({ className }: IconProps) {
+  return (
+    <Glyph className={className} fit="dddPassed">
+      <path
+        d="M6.3 5.9h11.4A1.7 1.7 0 0 1 19.4 7.6v10.6a1.7 1.7 0 0 1-1.7 1.7H6.3A1.7 1.7 0 0 1 4.6 18.2V7.6A1.7 1.7 0 0 1 6.3 5.9Z"
+        {...base}
+      />
+      <path
+        d="M9.35 3.95h5.3A1.15 1.15 0 0 1 15.8 5.1v1.85H8.2V5.1A1.15 1.15 0 0 1 9.35 3.95Z"
+        {...base}
+      />
+      <path d="M8.75 13.2 11.15 15.55 15.5 10.75" {...base} />
+    </Glyph>
+  );
+}
+
+/** Regulatory: clipboard with a stamp */
+export function HubRegulatoryIcon({ className }: IconProps) {
+  return (
+    <Glyph className={className} fit="regulatory">
+      <path
+        d="M6.3 5.9h11.4A1.7 1.7 0 0 1 19.4 7.6v10.6a1.7 1.7 0 0 1-1.7 1.7H6.3A1.7 1.7 0 0 1 4.6 18.2V7.6A1.7 1.7 0 0 1 6.3 5.9Z"
+        {...base}
+      />
+      <path
+        d="M9.35 3.95h5.3A1.15 1.15 0 0 1 15.8 5.1v1.85H8.2V5.1A1.15 1.15 0 0 1 9.35 3.95Z"
+        {...base}
+      />
+      <circle cx="12" cy="13.35" r="3.05" {...base} />
+      <path d="M10.55 13.35h2.9" {...finer} />
+    </Glyph>
+  );
+}
+
 /** Incoming control: clipboard with a check */
 export function HubIncomingIcon({ className }: IconProps) {
   return (

@@ -5,7 +5,11 @@ import {
   listManagedStoreIds,
   requireStoreManagerOrOwner,
 } from "@/lib/client-owner";
-import { isAccountOwner, isStoreManagerLike } from "@/lib/client-roles";
+import {
+  isAccountOwner,
+  isRegulatoryRole,
+  isStoreManagerLike,
+} from "@/lib/client-roles";
 import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import {
@@ -16,7 +20,12 @@ import {
 import { normalizeUsername, validateUsername } from "@/lib/register-validation";
 import { apiT } from "@/i18n";
 
-const clientRoleSchema = z.enum(["OWNER", "STORE_MANAGER", "MEMBER"]);
+const clientRoleSchema = z.enum([
+  "OWNER",
+  "STORE_MANAGER",
+  "MEMBER",
+  "REGULATORY",
+]);
 
 async function managerOrForbidden(request: Request) {
   try {
@@ -191,7 +200,9 @@ export async function POST(request: Request) {
       clientRole,
       canRemoveExpiry: isStoreManagerLike(clientRole)
         ? true
-        : (parsed.data.canRemoveExpiry ?? true),
+        : isRegulatoryRole(clientRole)
+          ? false
+          : (parsed.data.canRemoveExpiry ?? true),
       clientId: actor.clientId,
       storeLinks: {
         create: storeIds.map((storeId) => ({ storeId })),
@@ -286,6 +297,12 @@ export async function PATCH(request: Request) {
       );
     }
     if (isStoreManagerLike(target.clientRole) && target.id !== actor.userId) {
+      return NextResponse.json(
+        { error: apiT(request, "errors.forbidden") },
+        { status: 403 },
+      );
+    }
+    if (isRegulatoryRole(target.clientRole)) {
       return NextResponse.json(
         { error: apiT(request, "errors.forbidden") },
         { status: 403 },
@@ -409,7 +426,7 @@ export async function PATCH(request: Request) {
     passwordHash?: string;
     mustChangePassword?: boolean;
     active?: boolean;
-    clientRole?: "OWNER" | "STORE_MANAGER" | "MEMBER";
+    clientRole?: "OWNER" | "STORE_MANAGER" | "MEMBER" | "REGULATORY";
     canRemoveExpiry?: boolean;
   } = {};
   if (nextUsername !== undefined) updateData.username = nextUsername;
@@ -427,6 +444,8 @@ export async function PATCH(request: Request) {
   }
   if (isStoreManagerLike(nextRole)) {
     updateData.canRemoveExpiry = true;
+  } else if (isRegulatoryRole(nextRole)) {
+    updateData.canRemoveExpiry = false;
   } else if (parsed.data.canRemoveExpiry !== undefined) {
     updateData.canRemoveExpiry = parsed.data.canRemoveExpiry;
   }
@@ -526,7 +545,11 @@ export async function DELETE(request: Request) {
     const overlaps = target.storeLinks.some((link) =>
       managedSet.has(link.storeId),
     );
-    if (!overlaps || isStoreManagerLike(target.clientRole)) {
+    if (
+      !overlaps ||
+      isStoreManagerLike(target.clientRole) ||
+      isRegulatoryRole(target.clientRole)
+    ) {
       return NextResponse.json(
         { error: apiT(request, "errors.forbidden") },
         { status: 403 },

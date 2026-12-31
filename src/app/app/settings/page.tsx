@@ -15,6 +15,7 @@ import { useAppStoreId } from "@/components/store-selection-provider";
 import {
   HubAnalyticsIcon,
   HubChecklistsIcon,
+  HubDddIcon,
   HubHealthBooksIcon,
   HubIncomingIcon,
   HubScheduleIcon,
@@ -71,10 +72,12 @@ type ModulesState = {
   temperature: boolean;
   analytics: boolean;
   healthBooks: boolean;
+  ddd: boolean;
   checklistsAccount: boolean;
   temperatureAccount: boolean;
   analyticsAccount: boolean;
   healthBooksAccount: boolean;
+  dddAccount: boolean;
   moduleStores: ModuleStoreRow[];
   incoming: boolean;
 };
@@ -243,10 +246,12 @@ export default function SettingsPage() {
     temperature: true,
     analytics: true,
     healthBooks: false,
+    ddd: false,
     checklistsAccount: true,
     temperatureAccount: true,
     analyticsAccount: true,
     healthBooksAccount: false,
+    dddAccount: false,
     moduleStores: [],
     incoming: false,
   });
@@ -299,10 +304,12 @@ export default function SettingsPage() {
       temperature: Boolean(data.temperature),
       analytics: data.analytics !== false,
       healthBooks: Boolean(data.healthBooks),
+      ddd: Boolean(data.ddd),
       checklistsAccount: data.checklistsAccount !== false,
       temperatureAccount: data.temperatureAccount !== false,
       analyticsAccount: data.analyticsAccount !== false,
       healthBooksAccount: data.healthBooksAccount === true,
+      dddAccount: data.dddAccount === true,
       moduleStores: Array.isArray(data.moduleStores) ? data.moduleStores : [],
       incoming: data.incoming === true,
     });
@@ -641,6 +648,15 @@ export default function SettingsPage() {
                     accountOn: mods.healthBooksAccount,
                     accountField: "healthBooksAccount",
                   },
+                  {
+                    key: "ddd" as const,
+                    title: t("settings.modDdd"),
+                    hint: t("settings.modDddHint"),
+                    infoTitle: t("settings.modDddInfoTitle"),
+                    infoBody: t("settings.modDddInfoBody"),
+                    accountOn: mods.dddAccount,
+                    accountField: "dddAccount",
+                  },
                 ] as const
               ).map((row) => (
                 <div
@@ -725,6 +741,7 @@ export default function SettingsPage() {
                 checklistsAccount: mods.checklistsAccount,
                 temperatureAccount: mods.temperatureAccount,
                 healthBooksAccount: mods.healthBooksAccount,
+                dddAccount: mods.dddAccount,
                 incoming: mods.incoming,
               }).map((moduleId) => {
                 if (moduleId === "schedule") {
@@ -786,6 +803,18 @@ export default function SettingsPage() {
                       ownerOnly
                     >
                       <HubHealthBooksIcon />
+                    </MiniIcon>
+                  );
+                }
+                if (moduleId === "ddd") {
+                  return (
+                    <MiniIcon
+                      key={moduleId}
+                      moduleId={moduleId}
+                      who={t("settings.whoOwnersManagers")}
+                      ownerOnly
+                    >
+                      <HubDddIcon />
                     </MiniIcon>
                   );
                 }
@@ -1087,7 +1116,9 @@ export default function SettingsPage() {
                       ? t("settings.modChecklists")
                       : moduleDetails === "healthBooks"
                         ? t("settings.modHealthBooks")
-                        : t("settings.modTemp")}
+                        : moduleDetails === "ddd"
+                          ? t("settings.modDdd")
+                          : t("settings.modTemp")}
                 </h2>
                 {/* Extra module settings belong here, above the store list. */}
                 <div data-settings-details-extra />
@@ -1119,7 +1150,9 @@ export default function SettingsPage() {
                                   ? t("settings.modChecklists")
                                   : moduleDetails === "healthBooks"
                                     ? t("settings.modHealthBooks")
-                                    : t("settings.modTemp")
+                                    : moduleDetails === "ddd"
+                                      ? t("settings.modDdd")
+                                      : t("settings.modTemp")
                             }`}
                             onClick={() => {
                               const allOn = areAllModuleStoresOn(
@@ -1133,7 +1166,9 @@ export default function SettingsPage() {
                                     ? "checklistsAll"
                                     : moduleDetails === "healthBooks"
                                       ? "healthBooksAll"
-                                      : "temperatureAll";
+                                      : moduleDetails === "ddd"
+                                        ? "dddAll"
+                                        : "temperatureAll";
                               void patch({ [allField]: !allOn });
                             }}
                           />
@@ -1158,7 +1193,9 @@ export default function SettingsPage() {
                                       ? t("settings.modChecklists")
                                       : moduleDetails === "healthBooks"
                                         ? t("settings.modHealthBooks")
-                                        : t("settings.modTemp")
+                                        : moduleDetails === "ddd"
+                                          ? t("settings.modDdd")
+                                          : t("settings.modTemp")
                                 }`}
                                 onClick={() =>
                                   void patch({

@@ -72,6 +72,9 @@ test("settings modules GET/PATCH per store for owner", async () => {
   assert.equal(get.data.analyticsAccount, true);
   assert.equal(get.data.healthBooksAccount, false);
   assert.equal(get.data.healthBooksAny, false);
+  assert.equal(get.data.ddd, false);
+  assert.equal(get.data.dddAccount, false);
+  assert.equal(get.data.moduleStores[0].ddd, true);
   assert.equal(get.data.moduleStores.length, 1);
   assert.equal(get.data.moduleStores[0].checklists, true);
   assert.equal(get.data.moduleStores[0].healthBooks, true);

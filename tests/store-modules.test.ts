@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   areAllModuleStoresOn,
   isAccountStoreModuleOn,
+  isDddModuleOn,
   isHealthBooksModuleOn,
   isIncomingModuleOn,
   isScheduleVisibleOnHome,
@@ -12,8 +13,8 @@ import {
 
 test("areAllModuleStoresOn is on only when every location is on", () => {
   const stores = [
-    { checklists: true, temperature: true, analytics: true, healthBooks: true },
-    { checklists: true, temperature: false, analytics: true, healthBooks: true },
+    { checklists: true, temperature: true, analytics: true, healthBooks: true, ddd: true },
+    { checklists: true, temperature: false, analytics: true, healthBooks: true, ddd: true },
   ];
   assert.equal(areAllModuleStoresOn(stores, "checklists"), true);
   assert.equal(areAllModuleStoresOn(stores, "temperature"), false);
@@ -22,13 +23,13 @@ test("areAllModuleStoresOn is on only when every location is on", () => {
 
 test("areAllModuleStoresOn turns back on when the last location is turned on", () => {
   const offOne = [
-    { checklists: true, temperature: true, analytics: true, healthBooks: true },
-    { checklists: false, temperature: true, analytics: true, healthBooks: true },
+    { checklists: true, temperature: true, analytics: true, healthBooks: true, ddd: true },
+    { checklists: false, temperature: true, analytics: true, healthBooks: true, ddd: true },
   ];
   assert.equal(areAllModuleStoresOn(offOne, "checklists"), false);
   const allOn = [
-    { checklists: true, temperature: true, analytics: true, healthBooks: true },
-    { checklists: true, temperature: true, analytics: true, healthBooks: true },
+    { checklists: true, temperature: true, analytics: true, healthBooks: true, ddd: true },
+    { checklists: true, temperature: true, analytics: true, healthBooks: true, ddd: true },
   ];
   assert.equal(areAllModuleStoresOn(allOn, "checklists"), true);
 });
@@ -48,6 +49,15 @@ test("parseStoreModuleSettings defaults and incoming stays off", () => {
   assert.equal(parsed.analytics, true);
   assert.equal(parsed.healthBooks, false);
   assert.equal(parsed.incoming, false);
+  assert.equal(parsed.ddd, false);
+});
+
+test("isDddModuleOn needs the account master on", () => {
+  assert.equal(isDddModuleOn(true, true), true);
+  assert.equal(isDddModuleOn(true, undefined), true);
+  assert.equal(isDddModuleOn(false, true), false);
+  assert.equal(isDddModuleOn(undefined, true), false);
+  assert.equal(isDddModuleOn(true, false), false);
 });
 
 test("isIncomingModuleOn needs the account master on", () => {
@@ -150,6 +160,7 @@ test("settingsActiveModuleIds includes incoming after the other modules", () => 
       checklistsAccount: true,
       temperatureAccount: true,
       healthBooksAccount: true,
+      dddAccount: true,
       incoming: true,
     }),
     [
@@ -158,6 +169,7 @@ test("settingsActiveModuleIds includes incoming after the other modules", () => 
       "checklists",
       "temperature",
       "healthBooks",
+      "ddd",
       "incoming",
     ],
   );
@@ -169,6 +181,7 @@ test("settingsActiveModuleIds includes incoming after the other modules", () => 
       checklistsAccount: true,
       temperatureAccount: true,
       healthBooksAccount: true,
+      dddAccount: false,
       incoming: false,
     }),
     ["analytics", "checklists", "temperature", "healthBooks"],

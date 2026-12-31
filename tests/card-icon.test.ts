@@ -37,6 +37,7 @@ test("card icon CSS overrides homepage glyph scale", () => {
 test("list card icons use the shared tile class, not 24px or 28px glyphs", () => {
   const files = [
     "src/components/health-book-list-card.tsx",
+    "src/components/ddd-list-card.tsx",
     "src/components/temperature-card.tsx",
     "src/components/incoming-list-card.tsx",
     "src/components/checklist-recurrence-placeholder.tsx",
@@ -87,6 +88,8 @@ test("health books, temperature, and incoming file tiles use the mint expiry bor
     "src/components/incoming-list-card.tsx",
     "src/components/document-page-section.tsx",
     "src/app/app/health-books/page.tsx",
+    "src/components/ddd-list-card.tsx",
+    "src/app/app/ddd/page.tsx",
   ]) {
     const text = src(file);
     assert.match(text, /CARD_ICON_TILE_BORDER_CLASS/, file);

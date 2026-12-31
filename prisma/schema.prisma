@@ -17,6 +17,8 @@ enum ClientRole {
   /** Store-scoped manager: owner-like in assigned stores only; no billing. */
   STORE_MANAGER
   MEMBER
+  /** Inspector: Regulatory pack only, for assigned locations. */
+  REGULATORY
 }
 
 model User {
@@ -122,6 +124,8 @@ model Client {
   moduleHealthBooks  Boolean   @default(false)
   /** Account master for incoming control. Default off until the owner agrees. */
   moduleIncoming     Boolean   @default(false)
+  /** Account master for DDD treatments. Default off so existing accounts stay unchanged. */
+  moduleDdd          Boolean   @default(false)
   /** When the owner last agreed that goods-receipt copies are stored on our server. */
   incomingConsentAt  DateTime?
   /** When false (default), this client is not required to pay. */
@@ -187,6 +191,8 @@ model Store {
   moduleAnalytics Boolean         @default(true)
   /** When false, health books are off for this location even if the account master is on. */
   moduleHealthBooks Boolean       @default(true)
+  /** When false, DDD is off for this location even if the account master is on. */
+  moduleDdd         Boolean       @default(true)
   /**
    * Optional schedule open override (minutes from midnight).
    * Null = use Client.scheduleOpenMin.
@@ -208,6 +214,7 @@ model Store {
   scheduleWeeks  StoreScheduleWeek[]
   healthBookLinks HealthBookPersonStore[]
   incomingDocuments IncomingDocument[]
+  dddVisits      DddVisit[]
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
@@ -244,6 +251,36 @@ model HealthBookPersonStore {
 
   @@id([personId, storeId])
   @@index([storeId])
+}
+
+/** One DDD treatment for a location: upcoming next visit, then marked passed. */
+model DddVisit {
+  id          String   @id @default(cuid())
+  storeId     String
+  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /** upcoming | passed */
+  status      String   @default("upcoming")
+  /** Treatment calendar date `YYYY-MM-DD`. */
+  treatedOn   String?
+  description String   @default("")
+  passedAt    DateTime?
+  photos      DddVisitPhoto[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([storeId, status])
+  @@index([storeId, treatedOn])
+}
+
+model DddVisitPhoto {
+  id        String   @id @default(cuid())
+  visitId   String
+  visit     DddVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  imagePath String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([visitId, sortOrder])
 }
 
 /**

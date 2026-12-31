@@ -540,6 +540,47 @@ export function auditHealthBookRemoved(input: { name: string }): string {
   return auditJoin([`removed health book "${input.name}"`]);
 }
 
+function dddAuditSubject(input: {
+  treatedOn: string | null | undefined;
+  description: string | null | undefined;
+}): string {
+  const description = input.description?.trim() || "DDD";
+  const date = input.treatedOn?.trim();
+  return date ? `DDD "${description}" on ${date}` : `DDD "${description}"`;
+}
+
+export function auditDddCreated(input: {
+  treatedOn: string | null | undefined;
+  description: string | null | undefined;
+}): string {
+  return auditJoin([`added ${dddAuditSubject(input)}`]);
+}
+
+export function auditDddUpdated(input: {
+  treatedOn: string | null | undefined;
+  description: string | null | undefined;
+}): string {
+  return auditJoin([`updated ${dddAuditSubject(input)}`]);
+}
+
+export function auditDddPassed(input: {
+  treatedOn: string | null | undefined;
+  description: string | null | undefined;
+  photoCount: number;
+}): string {
+  return auditJoin([
+    `marked ${dddAuditSubject(input)} passed`,
+    `${input.photoCount} protocol photo${input.photoCount === 1 ? "" : "s"}`,
+  ]);
+}
+
+export function auditDddRemoved(input: {
+  treatedOn: string | null | undefined;
+  description: string | null | undefined;
+}): string {
+  return auditJoin([`removed ${dddAuditSubject(input)}`]);
+}
+
 export function auditTemperatureCreated(input: {
   title: string;
   storeName: string;

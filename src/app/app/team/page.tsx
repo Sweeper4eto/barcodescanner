@@ -6,7 +6,7 @@ import { CancelButton } from "@/components/cancel-button";
 import { LoadingSpinner, LoadingSpinnerPage } from "@/components/loading-spinner";
 import { MenuSelect } from "@/components/menu-select";
 import { MobilePageHeader } from "@/components/mobile-page-header";
-import { RegisterIcon, TrashIcon } from "@/components/app-nav-icons";
+import { LockIcon, RegisterIcon, TrashIcon } from "@/components/app-nav-icons";
 import { useT } from "@/components/i18n-provider";
 import { useViewportInsets } from "@/hooks/use-viewport-insets";
 import { navigateApp } from "@/lib/app-navigation";
@@ -16,6 +16,7 @@ import {
   appButtonNeutralFull,
   appButtonPrimary,
   appButtonPrimaryFull,
+  appButtonWarningFull,
   appChromeInset,
   appFooterButtonGrid,
   appListInset,
@@ -36,7 +37,7 @@ type TeamUser = {
   displayName?: string | null;
   email: string | null;
   active: boolean;
-  clientRole: "OWNER" | "STORE_MANAGER" | "MEMBER" | null;
+  clientRole: "OWNER" | "STORE_MANAGER" | "MEMBER" | "REGULATORY" | null;
   /** Staff may remove expiry items; owners/managers always can. */
   canRemoveExpiry: boolean;
   stores: Store[];
@@ -208,17 +209,19 @@ export default function TeamPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [role, setRole] = useState<"OWNER" | "STORE_MANAGER" | "MEMBER">(
-    "MEMBER",
-  );
+  const [role, setRole] = useState<
+    "OWNER" | "STORE_MANAGER" | "MEMBER" | "REGULATORY"
+  >("MEMBER");
   const [actorClientRole, setActorClientRole] = useState<
-    "OWNER" | "STORE_MANAGER" | "MEMBER" | null
+    "OWNER" | "STORE_MANAGER" | "MEMBER" | "REGULATORY" | null
   >(null);
   const [storeIds, setStoreIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<TeamUser | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [activeTarget, setActiveTarget] = useState<TeamUser | null>(null);
+  const [changingActive, setChangingActive] = useState(false);
   const [editingHoursMin, setEditingHoursMin] = useState(0);
   const [editingHoursProjectedMin, setEditingHoursProjectedMin] = useState(0);
   const [editingHoursHistory, setEditingHoursHistory] = useState<
@@ -253,7 +256,8 @@ export default function TeamPage() {
       if (
         meData?.user?.clientRole === "OWNER" ||
         meData?.user?.clientRole === "STORE_MANAGER" ||
-        meData?.user?.clientRole === "MEMBER"
+        meData?.user?.clientRole === "MEMBER" ||
+        meData?.user?.clientRole === "REGULATORY"
       ) {
         setActorClientRole(meData.user.clientRole);
       }
@@ -348,11 +352,15 @@ export default function TeamPage() {
         ? "OWNER"
         : user.clientRole === "STORE_MANAGER"
           ? "STORE_MANAGER"
-          : "MEMBER";
+          : user.clientRole === "REGULATORY"
+            ? "REGULATORY"
+            : "MEMBER";
     const nextCanRemove =
       user.clientRole === "OWNER" || user.clientRole === "STORE_MANAGER"
         ? true
-        : user.canRemoveExpiry !== false;
+        : user.clientRole === "REGULATORY"
+          ? false
+          : user.canRemoveExpiry !== false;
     setRole(nextRole);
     setCanRemoveExpiry(nextCanRemove);
     setStoreIds(user.stores.map((store) => store.id));
@@ -370,7 +378,7 @@ export default function TeamPage() {
     setError("");
     setMessage("");
     setSheetOpen(true);
-    void fetch(
+    if (user.clientRole !== "REGULATORY") void fetch(
       `/api/team/users/hours?userId=${encodeURIComponent(user.id)}`,
     )
       .then((res) => res.json().then((body) => ({ ok: res.ok, body })))
@@ -515,6 +523,36 @@ export default function TeamPage() {
     await load();
   }
 
+  async function confirmActiveChange() {
+    if (!activeTarget) return;
+    const nextActive = !activeTarget.active;
+    setChangingActive(true);
+    setError("");
+    setMessage("");
+    const response = await fetch("/api/team/users", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: activeTarget.id, active: nextActive }),
+    });
+    const data = await response.json().catch(() => null);
+    setChangingActive(false);
+    if (!response.ok) {
+      setError(
+        data?.error ??
+          (nextActive ? t("team.enableFailed") : t("team.disableFailed")),
+      );
+      setActiveTarget(null);
+      return;
+    }
+    setMessage(nextActive ? t("team.enabled") : t("team.disabled"));
+    if (editingUserId === activeTarget.id) {
+      setSheetOpen(false);
+      resetForm();
+    }
+    setActiveTarget(null);
+    await load();
+  }
+
   const canSave = recordFormSaveEnabled({
     mode: sheetMode,
     requiredReady: formValid(),
@@ -546,6 +584,7 @@ export default function TeamPage() {
     sheetMode === "edit" &&
     editingUser &&
     editingUser.id !== currentUserId;
+  const canChangeActiveEditing = Boolean(canDeleteEditing && editingUser);
 
   const activityRowClass =
     "flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm font-semibold text-foreground transition-colors hover:bg-white/[0.03]";
@@ -608,6 +647,7 @@ export default function TeamPage() {
             const isSelf = user.id === currentUserId;
             const isOwner = user.clientRole === "OWNER";
             const isStoreManager = user.clientRole === "STORE_MANAGER";
+            const isRegulatory = user.clientRole === "REGULATORY";
             const interactive = canOpenTeamPersonCard({
               personUserId: user.id,
               viewerUserId: currentUserId,
@@ -676,7 +716,9 @@ export default function TeamPage() {
                     ? t("team.owner")
                     : isStoreManager
                       ? t("team.storeManager")
-                      : t("team.member")}
+                      : isRegulatory
+                        ? t("team.regulatory")
+                        : t("team.member")}
                 </span>
                 {interactive ? (
                   <ChevronIcon className="size-3.5 shrink-0 text-muted" />
@@ -846,6 +888,11 @@ export default function TeamPage() {
                               label: t("team.member"),
                               icon: <StaffRoleIcon className="size-4" />,
                             },
+                            {
+                              value: "REGULATORY",
+                              label: t("team.regulatory"),
+                              icon: <StaffRoleIcon className="size-4" />,
+                            },
                           ]
                         : [
                             {
@@ -860,12 +907,20 @@ export default function TeamPage() {
                       if (next === "OWNER" || next === "STORE_MANAGER") {
                         setCanRemoveExpiry(true);
                       }
+                      if (next === "REGULATORY") {
+                        setCanRemoveExpiry(false);
+                      }
                     }}
                   />
                 </div>
                 {role === "STORE_MANAGER" ? (
                   <p className="mt-1.5 text-xs text-muted">
                     {t("team.storeManagerHint")}
+                  </p>
+                ) : null}
+                {role === "REGULATORY" ? (
+                  <p className="mt-1.5 text-xs text-muted">
+                    {t("team.regulatoryHint")}
                   </p>
                 ) : null}
               </div>
@@ -947,7 +1002,7 @@ export default function TeamPage() {
                   ) : null}
                 </div>
 
-                {sheetMode === "edit" ? (
+                {sheetMode === "edit" && role !== "REGULATORY" ? (
                   <div className="mt-2.5 space-y-2.5">
                     <div>
                       <p className="text-sm font-medium text-foreground">
@@ -1026,6 +1081,21 @@ export default function TeamPage() {
                   </div>
                 ) : null}
 
+                {canChangeActiveEditing && editingUser ? (
+                  <button
+                    type="button"
+                    className={`${
+                      editingUser.active ? appButtonWarningFull : appButtonPrimaryFull
+                    } mt-2.5 gap-1.5`}
+                    onClick={() => setActiveTarget(editingUser)}
+                  >
+                    <LockIcon className="size-4 shrink-0" />
+                    {editingUser.active
+                      ? t("team.disableUser")
+                      : t("team.enableUser")}
+                  </button>
+                ) : null}
+
                 {canDeleteEditing ? (
                   <button
                     type="button"
@@ -1064,6 +1134,75 @@ export default function TeamPage() {
                   t("common.create")
                 )}
               </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {activeTarget ? (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/65 p-4 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="team-active-title"
+          onClick={() => (!changingActive ? setActiveTarget(null) : undefined)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl border border-card-border bg-background p-4 shadow-[0_20px_50px_rgba(0,0,0,0.45)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div
+              className={`mb-3 flex size-11 items-center justify-center rounded-full border ${
+                activeTarget.active
+                  ? "border-warning-fg/40 bg-warning-fg/10 text-warning-fg"
+                  : "border-primary/40 bg-selected text-primary"
+              }`}
+            >
+              <LockIcon className="size-5" />
+            </div>
+            <h2
+              id="team-active-title"
+              className="text-lg font-semibold text-foreground"
+            >
+              {activeTarget.active
+                ? t("team.confirmDisableTitle")
+                : t("team.confirmEnableTitle")}
+            </h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-muted">
+              {activeTarget.active
+                ? t("team.confirmDisableMessage", {
+                    username: activeTarget.username,
+                  })
+                : t("team.confirmEnableMessage", {
+                    username: activeTarget.username,
+                  })}
+            </p>
+            <div className="mt-4 flex flex-col gap-2">
+              <button
+                type="button"
+                disabled={changingActive}
+                onClick={() => void confirmActiveChange()}
+                className={`${
+                  activeTarget.active ? appButtonWarningFull : appButtonPrimaryFull
+                } gap-1.5`}
+              >
+                {changingActive ? (
+                  <LoadingSpinner size="sm" className="mx-auto" />
+                ) : (
+                  <>
+                    <LockIcon className="size-4 shrink-0" />
+                    {activeTarget.active
+                      ? t("team.confirmDisable")
+                      : t("team.confirmEnable")}
+                  </>
+                )}
+              </button>
+              <CancelButton
+                disabled={changingActive}
+                onClick={() => setActiveTarget(null)}
+              >
+                {t("common.cancel")}
+              </CancelButton>
             </div>
           </div>
         </div>

@@ -16,7 +16,9 @@ export const HOME_MODULE_IDS = [
   "checklists",
   "temperature",
   "healthBooks",
+  "ddd",
   "incoming",
+  "regulatory",
   "settings",
 ] as const;
 
@@ -43,8 +45,14 @@ export type HomeLauncherAvailability = {
   settings: boolean;
   /** Owner / store manager — health books roster. */
   healthBooks?: boolean;
+  /** Owner / store manager — DDD treatments for the selected location. */
+  ddd?: boolean;
   /** Incoming control journal for the selected location. */
   incoming?: boolean;
+  /** Inspector pack. Visible only for the Regulatory role. */
+  regulatory?: boolean;
+  /** Regulatory role: only the Regulatory tile. */
+  regulatoryOnly?: boolean;
 };
 
 export type HomeLauncherLayout = {
@@ -87,6 +95,10 @@ export const DEFAULT_HOME_SLOT_BY_MODULE: Partial<
   temperature: HOME_LAUNCHER_SLOTS_PER_PAGE + 3,
   /** Page 2 slot 5 — health books for owners/managers. */
   healthBooks: HOME_LAUNCHER_SLOTS_PER_PAGE + 4,
+  /** Page 2 slot 6 — DDD treatments for owners/managers. */
+  ddd: HOME_LAUNCHER_SLOTS_PER_PAGE + 5,
+  /** Page 2 slot 7 — Regulatory inspector pack. */
+  regulatory: HOME_LAUNCHER_SLOTS_PER_PAGE + 6,
   /** Page 2 slot 2 — incoming control journal. */
   incoming: HOME_LAUNCHER_SLOTS_PER_PAGE + 1,
   /** Page 1 slot 5 — settings for owners/managers. */
@@ -102,6 +114,9 @@ export const DEFAULT_LOCKED_SLOT_BY_MODULE: Partial<
 export function availableHomeModules(
   availability: HomeLauncherAvailability,
 ): HomeModuleId[] {
+  if (availability.regulatoryOnly) {
+    return availability.regulatory ? ["regulatory"] : [];
+  }
   const modules: HomeModuleId[] = ["expiry"];
   if (availability.schedule) modules.push("schedule");
   if (availability.team) modules.push("team");
@@ -112,7 +127,9 @@ export function availableHomeModules(
   if (availability.checklists) modules.push("checklists");
   if (availability.temperature) modules.push("temperature");
   if (availability.healthBooks) modules.push("healthBooks");
+  if (availability.ddd) modules.push("ddd");
   if (availability.incoming) modules.push("incoming");
+  if (availability.regulatory) modules.push("regulatory");
   if (availability.settings) modules.push("settings");
   return modules;
 }
@@ -189,6 +206,11 @@ function placeLockedModule(
 export function defaultHomeLauncherLayout(
   availability: HomeLauncherAvailability,
 ): HomeLauncherLayout {
+  if (availability.regulatoryOnly) {
+    const slots = emptyLauncherSlots();
+    if (availability.regulatory) slots[0] = "regulatory";
+    return { slots };
+  }
   const slots = emptyLauncherSlots();
   const { active, locked } = splitActiveAndLocked(
     availableHomeModules(availability),
@@ -220,6 +242,9 @@ export function reconcileHomeLauncherLayout(
   saved: HomeLauncherLayout | null,
   availability: HomeLauncherAvailability,
 ): HomeLauncherLayout {
+  if (availability.regulatoryOnly) {
+    return defaultHomeLauncherLayout(availability);
+  }
   if (!saved?.slots?.length) {
     return defaultHomeLauncherLayout(availability);
   }

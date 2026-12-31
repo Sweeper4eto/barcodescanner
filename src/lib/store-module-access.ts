@@ -17,12 +17,14 @@ export async function isStoreModuleEnabled(
       moduleTemperature: true,
       moduleAnalytics: true,
       moduleHealthBooks: true,
+      moduleDdd: true,
       client: {
         select: {
           moduleChecklists: true,
           moduleTemperature: true,
           moduleAnalytics: true,
           moduleHealthBooks: true,
+          moduleDdd: true,
         },
       },
     },
@@ -44,6 +46,9 @@ export async function isStoreModuleEnabled(
     return (
       store.client.moduleHealthBooks === true && store.moduleHealthBooks !== false
     );
+  }
+  if (module === "ddd") {
+    return store.client.moduleDdd === true && store.moduleDdd !== false;
   }
   return isAccountStoreModuleOn(
     store.client.moduleAnalytics,

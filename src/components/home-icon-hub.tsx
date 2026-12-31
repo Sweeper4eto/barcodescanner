@@ -15,8 +15,10 @@ import {
   HubBillingIcon,
   HubChecklistsIcon,
   HubExpiryIcon,
+  HubDddIcon,
   HubHealthBooksIcon,
   HubIncomingIcon,
+  HubRegulatoryIcon,
   HubScheduleIcon,
   HubSettingsIcon,
   HubSupportIcon,
@@ -127,11 +129,23 @@ function moduleDefs(storeQuery: string): Record<HomeModuleId, ModuleDef> {
       href: () => `/app/health-books`,
       icon: <HubHealthBooksIcon />,
     },
+    ddd: {
+      id: "ddd",
+      labelKey: "app.hubDdd",
+      href: () => `/app/ddd${storeQuery}`,
+      icon: <HubDddIcon />,
+    },
     incoming: {
       id: "incoming",
       labelKey: "app.hubIncoming",
       href: () => `/app/incoming${storeQuery}`,
       icon: <HubIncomingIcon />,
+    },
+    regulatory: {
+      id: "regulatory",
+      labelKey: "app.hubRegulatory",
+      href: () => `/app/regulatory${storeQuery}`,
+      icon: <HubRegulatoryIcon />,
     },
     settings: {
       id: "settings",
@@ -634,7 +648,10 @@ export function HomeIconHub({
     availability.checklists,
     availability.temperature,
     availability.healthBooks,
+    availability.ddd,
     availability.incoming,
+    availability.regulatory,
+    availability.regulatoryOnly,
   ]);
 
   useEffect(() => {

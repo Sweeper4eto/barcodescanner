@@ -53,6 +53,10 @@ export type AuditEvent =
   | "health_book_created"
   | "health_book_updated"
   | "health_book_removed"
+  | "ddd_created"
+  | "ddd_updated"
+  | "ddd_passed"
+  | "ddd_removed"
   | "schedule_shifts_updated"
   | "schedule_participant_updated"
   | "schedule_day_finalized"
@@ -107,6 +111,13 @@ const HEALTH_BOOK_EVENTS: AuditEvent[] = [
   "health_book_removed",
 ];
 
+const DDD_EVENTS: AuditEvent[] = [
+  "ddd_created",
+  "ddd_updated",
+  "ddd_passed",
+  "ddd_removed",
+];
+
 export const SCHEDULE_EVENTS: AuditEvent[] = [
   "schedule_shifts_updated",
   "schedule_participant_updated",
@@ -135,6 +146,7 @@ const INVENTORY_EVENTS: AuditEvent[] = [
   ...CHECKLIST_EVENTS,
   ...TEMPERATURE_EVENTS,
   ...HEALTH_BOOK_EVENTS,
+  ...DDD_EVENTS,
   "activity_reverted",
 ];
 const PRODUCT_EVENTS: AuditEvent[] = [

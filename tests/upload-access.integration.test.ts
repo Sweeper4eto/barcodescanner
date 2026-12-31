@@ -115,6 +115,60 @@ test("an incoming document copy is limited to that store", async () => {
   await deleteLocalUpload(path);
 });
 
+test("a DDD protocol photo is limited to that store", async () => {
+  const client = await seedClientWithStore(db);
+  const store = client.stores[0]!;
+  const member = await seedUserWithAccess(db, client.id, store.id, "ddd_photo");
+  const otherClient = await seedClientWithStore(db);
+  const stranger = await seedUserWithAccess(
+    db,
+    otherClient.id,
+    otherClient.stores[0]!.id,
+    "ddd_photo_stranger",
+  );
+  const path = await saveDataUrl(tinyJpeg, member.id);
+  const visit = await db.dddVisit.create({
+    data: { storeId: store.id, status: "upcoming" },
+  });
+  await db.dddVisitPhoto.create({
+    data: { visitId: visit.id, imagePath: path },
+  });
+  const filename = path.slice("/uploads/".length);
+
+  assert.equal(await canViewUpload(member.id, "USER", filename), true);
+  assert.equal(await canViewUpload(stranger.id, "USER", filename), false);
+  await deleteLocalUpload(path);
+});
+
+test("a checklist comment JSON photo is visible to store members", async () => {
+  const client = await seedClientWithStore(db);
+  const store = client.stores[0]!;
+  const member = await seedUserWithAccess(db, client.id, store.id, "json_photo");
+  const otherClient = await seedClientWithStore(db);
+  const stranger = await seedUserWithAccess(
+    db,
+    otherClient.id,
+    otherClient.stores[0]!.id,
+    "json_photo_stranger",
+  );
+  const first = await saveDataUrl(tinyJpeg, member.id);
+  const second = await saveDataUrl(tinyJpeg, member.id);
+  await db.checklistTask.create({
+    data: {
+      storeId: store.id,
+      title: "Photo proof",
+      recurrence: "daily",
+      commentImagePath: JSON.stringify([first, second]),
+    },
+  });
+  const filename = second.slice("/uploads/".length);
+
+  assert.equal(await canViewUpload(member.id, "USER", filename), true);
+  assert.equal(await canViewUpload(stranger.id, "USER", filename), false);
+  await deleteLocalUpload(first);
+  await deleteLocalUpload(second);
+});
+
 test("a photo still on the camera screen is visible only to the person who took it", async () => {
   const client = await seedClientWithStore(db);
   const store = client.stores[0]!;

@@ -90,9 +90,10 @@ Already have: Задачи (типове + шаблони), °C дневник, 
 - [x] **Здравни книжки известия** — напомняния преди изтичане, дни в Известия, собственик/мениджър
 - [x] **БАБХ templates** — dropped: магазинът сам прави шаблони в Задачи (хигиена, лична хигиена, обучение)
 - [x] **БАБХ inbound audit** — log incoming actions; soft-delete with 3-month file purge; restore from audit; incoming audit filter.
-- [ ] **БАБХ DDD** — архив протоколи + дата на следваща обработка / напомняне
-- [ ] **БАБХ pack** — месечен инспекторски пакет (PDF/екран): °C + задачи + брак + входящ
-- [ ] **БАБХ inspector** — read-only достъп / линк за проверка (after pack)
+- [x] **БАБХ DDD** : card list, next/passed icons, date+note+photos, mark passed
+- [x] **БАБХ pack** : Regulatory screen pack (°C + tasks + write-off + incoming + health books + DDD)
+- [x] **БАБХ inspector** : REGULATORY role, only Regulatory, create user with that role
+- [x] **БАБХ inspector details** : open every pack entry read-only
 
 - [ ] Warehouse replenishment / morning orders
 - [ ] Offline floor mode

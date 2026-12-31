@@ -4,9 +4,15 @@
  * OWNER — whole account: all linked stores, Team, Billing, Analytics, schedule settings.
  * STORE_MANAGER — owner-like only in assigned stores; no Billing; not auto-linked to new stores.
  * MEMBER — staff in assigned stores.
+ * REGULATORY — inspector. Opens only Regulatory, the read-only inspector pack.
  */
 
-export const CLIENT_ROLES = ["OWNER", "STORE_MANAGER", "MEMBER"] as const;
+export const CLIENT_ROLES = [
+  "OWNER",
+  "STORE_MANAGER",
+  "MEMBER",
+  "REGULATORY",
+] as const;
 export type AppClientRole = (typeof CLIENT_ROLES)[number];
 
 export function isAppClientRole(value: unknown): value is AppClientRole {
@@ -19,6 +25,18 @@ export function isAppClientRole(value: unknown): value is AppClientRole {
 /** True account owner (billing, account-wide settings, last-owner rules). */
 export function isAccountOwner(role: string | null | undefined): boolean {
   return role === "OWNER";
+}
+
+/** Inspector role: Regulatory pack only. */
+export function isRegulatoryRole(role: string | null | undefined): boolean {
+  return role === "REGULATORY";
+}
+
+/** Only the Regulatory inspector may open the Regulatory pack. */
+export function canViewRegulatoryPack(
+  role: string | null | undefined,
+): boolean {
+  return isRegulatoryRole(role);
 }
 
 /**

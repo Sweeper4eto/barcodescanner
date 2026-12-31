@@ -18,7 +18,7 @@ type UserRow = {
   role: "ADMIN" | "USER";
   active: boolean;
   clientId: string | null;
-  clientRole: "OWNER" | "STORE_MANAGER" | "MEMBER" | null;
+  clientRole: "OWNER" | "STORE_MANAGER" | "MEMBER" | "REGULATORY" | null;
   createdAt: string;
   stores: { id: string; name: string }[];
 };
@@ -38,7 +38,7 @@ export function AccountPeopleSection({ clientId, stores, onChanged }: Props) {
   const [username, setUsername] = useState("");
   const [storeIds, setStoreIds] = useState<string[]>([]);
   const [clientRole, setClientRole] = useState<
-    "OWNER" | "STORE_MANAGER" | "MEMBER"
+    "OWNER" | "STORE_MANAGER" | "MEMBER" | "REGULATORY"
   >("MEMBER");
   const [active, setActive] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -102,7 +102,9 @@ export function AccountPeopleSection({ clientId, stores, onChanged }: Props) {
         ? "OWNER"
         : user.clientRole === "STORE_MANAGER"
           ? "STORE_MANAGER"
-          : "MEMBER",
+          : user.clientRole === "REGULATORY"
+            ? "REGULATORY"
+            : "MEMBER",
     );
     setActive(user.active);
     setMessage("");
@@ -215,7 +217,9 @@ export function AccountPeopleSection({ clientId, stores, onChanged }: Props) {
                       ? t("admin.ownerBadge")
                       : user.clientRole === "STORE_MANAGER"
                         ? t("team.storeManager")
-                        : t("team.member")}
+                        : user.clientRole === "REGULATORY"
+                          ? t("team.regulatory")
+                          : t("team.member")}
                     {" · "}
                     {user.stores.length > 0
                       ? user.stores.map((store) => store.name).join(", ")
@@ -252,10 +256,15 @@ export function AccountPeopleSection({ clientId, stores, onChanged }: Props) {
                 { value: "OWNER", label: t("admin.ownerBadge") },
                 { value: "STORE_MANAGER", label: t("team.storeManager") },
                 { value: "MEMBER", label: t("team.member") },
+                { value: "REGULATORY", label: t("team.regulatory") },
               ]}
               onChange={(value) =>
                 setClientRole(
-                  value as "OWNER" | "STORE_MANAGER" | "MEMBER",
+                  value as
+                    | "OWNER"
+                    | "STORE_MANAGER"
+                    | "MEMBER"
+                    | "REGULATORY",
                 )
               }
             />

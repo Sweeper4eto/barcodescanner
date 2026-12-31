@@ -52,14 +52,16 @@ export async function GET(request: Request) {
   const paymentLocked =
     user.role === "USER" &&
     Boolean(user.clientId) &&
+    user.clientRole !== "REGULATORY" &&
     (await clientRequiresPayment(user.clientId!));
 
   const { client, storeLinks, ...rest } = user;
   const scheduleEnabled = client?.scheduleEnabled ?? true;
   const canRemoveExpiry =
-    rest.clientRole === "OWNER" ||
-    rest.clientRole === "STORE_MANAGER" ||
-    rest.canRemoveExpiry;
+    rest.clientRole !== "REGULATORY" &&
+    (rest.clientRole === "OWNER" ||
+      rest.clientRole === "STORE_MANAGER" ||
+      rest.canRemoveExpiry);
 
   return NextResponse.json({
     user: {

@@ -22,6 +22,7 @@ import {
   type StoreModuleSettings,
 } from "@/lib/store-modules";
 import type { ScheduleAccess } from "@/lib/schedule";
+import { isRegulatoryRole } from "@/lib/client-roles";
 
 type Store = { id: string; name: string; active: boolean };
 
@@ -54,6 +55,7 @@ export function HomeHubHome() {
   const [username, setUsername] = useState("");
   const [isOwner, setIsOwner] = useState(false);
   const [isAccountOwner, setIsAccountOwner] = useState(false);
+  const [clientRole, setClientRole] = useState<string | null>(null);
   const [billingEnabled, setBillingEnabled] = useState(false);
   const [billingReady, setBillingReady] = useState(false);
   const [bootstrapped, setBootstrapped] = useState(false);
@@ -67,6 +69,7 @@ export function HomeHubHome() {
     temperature: boolean;
     analytics: boolean;
     healthBooksAny: boolean;
+    ddd: boolean;
     incoming: boolean;
   } | null>(null);
 
@@ -112,6 +115,9 @@ export function HomeHubHome() {
         accountOwner || data.user.clientRole === "STORE_MANAGER";
       setIsOwner(managerLike);
       setIsAccountOwner(accountOwner);
+      setClientRole(
+        typeof data.user.clientRole === "string" ? data.user.clientRole : null,
+      );
       setBillingEnabled(false);
       // Wait for billing before mounting the hub so reconcile does not
       // briefly drop Плащания and rewrite localStorage over the user’s layout.
@@ -164,11 +170,15 @@ export function HomeHubHome() {
     router.refresh();
   }
 
+  useEffect(() => {
+    if (isRegulatoryRole(clientRole)) setWhatsNewSettled(true);
+  }, [clientRole]);
+
   const greetingTemplate = t("app.greeting", { username: "\u0000" });
   const [greetingBefore, greetingAfter = ""] = greetingTemplate.split("\u0000");
 
   useEffect(() => {
-    if (!storeReady || !storeId) {
+    if (!storeReady || !storeId || isRegulatoryRole(clientRole)) {
       setModules(null);
       return;
     }
@@ -184,6 +194,7 @@ export function HomeHubHome() {
           scheduleEnabled?: boolean;
           scheduleSeeAllStores?: boolean;
           healthBooksAny?: boolean;
+          ddd?: boolean;
           incoming?: boolean;
         };
         if (cancelled) return;
@@ -195,6 +206,7 @@ export function HomeHubHome() {
           temperature: data.temperature,
           analytics: data.analytics !== false,
           healthBooksAny: Boolean(data.healthBooksAny),
+          ddd: data.ddd === true,
           incoming: data.incoming === true,
         });
       } catch {
@@ -204,10 +216,11 @@ export function HomeHubHome() {
     return () => {
       cancelled = true;
     };
-  }, [storeId, storeReady]);
+  }, [storeId, storeReady, clientRole]);
 
   const availability = useMemo<HomeLauncherAvailability>(() => {
     const retail = homeUser === false && stores.length > 0;
+    const regulatoryOnly = isRegulatoryRole(clientRole);
     const scheduleOn = isScheduleVisibleOnHome({
       scheduleEnabled: modules?.scheduleEnabled ?? true,
       scheduleAccess: modules?.scheduleAccess ?? "private",
@@ -234,7 +247,17 @@ export function HomeHubHome() {
         retail &&
         stores.length > 0 &&
         Boolean(modules?.healthBooksAny),
+      ddd:
+        isOwner &&
+        retail &&
+        stores.length > 0 &&
+        Boolean(modules?.ddd),
       incoming: retail && Boolean(modules?.incoming),
+      regulatory:
+        retail &&
+        stores.length > 0 &&
+        isRegulatoryRole(clientRole),
+      regulatoryOnly,
     };
   }, [
     modules,
@@ -243,6 +266,7 @@ export function HomeHubHome() {
     isAccountOwner,
     billingEnabled,
     homeUser,
+    clientRole,
   ]);
 
   const showHub =
@@ -317,7 +341,9 @@ export function HomeHubHome() {
         ) : null}
 
         <WhatsNewDialog
-          ready={bootstrapped && !sessionMissing}
+          ready={
+            bootstrapped && !sessionMissing && !isRegulatoryRole(clientRole)
+          }
           onSettled={() => setWhatsNewSettled(true)}
         />
         <BillingReminderDialog

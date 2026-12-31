@@ -295,6 +295,8 @@ export async function requireSession(options?: {
   allowMustChangePassword?: boolean;
   /** Billing, contact/support, and similar while the account is payment-locked. */
   allowWhenPaymentLocked?: boolean;
+  /** Regulatory inspector may call this route. Other APIs stay closed. */
+  allowRegulatory?: boolean;
 }): Promise<SessionPayload> {
   const session = await getSession();
   if (!session) {
@@ -308,6 +310,7 @@ export async function requireSession(options?: {
       mustChangePassword: true,
       role: true,
       clientId: true,
+      clientRole: true,
       username: true,
       client: { select: { active: true } },
     },
@@ -325,7 +328,12 @@ export async function requireSession(options?: {
       await clearSessionCookie();
       throw new Error("UNAUTHORIZED");
     }
-    if (!options?.allowWhenPaymentLocked) {
+    if (user.clientRole === "REGULATORY" && !options?.allowRegulatory) {
+      throw new Error("FORBIDDEN");
+    }
+    const skipPaymentLock =
+      options?.allowWhenPaymentLocked || user.clientRole === "REGULATORY";
+    if (!skipPaymentLock) {
       const { clientRequiresPayment } = await import("@/lib/app-config");
       if (await clientRequiresPayment(user.clientId)) {
         // Keep the session cookie — owners need Billing/Contact; members

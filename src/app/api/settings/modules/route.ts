@@ -29,6 +29,7 @@ async function loadStoreModules(storeId: string, clientId: string) {
       moduleTemperature: true,
       moduleAnalytics: true,
       moduleHealthBooks: true,
+      moduleDdd: true,
       scheduleOpenMin: true,
       scheduleCloseMin: true,
       client: {
@@ -43,6 +44,7 @@ async function loadStoreModules(storeId: string, clientId: string) {
           moduleAnalytics: true,
           moduleHealthBooks: true,
           moduleIncoming: true,
+          moduleDdd: true,
         },
       },
     },
@@ -66,6 +68,7 @@ async function loadModuleStores(clientId: string, managedIds: string[]) {
       moduleTemperature: true,
       moduleAnalytics: true,
       moduleHealthBooks: true,
+      moduleDdd: true,
     },
     orderBy: { name: "asc" },
   });
@@ -76,6 +79,7 @@ async function loadModuleStores(clientId: string, managedIds: string[]) {
     temperature: store.moduleTemperature !== false,
     analytics: store.moduleAnalytics !== false,
     healthBooks: store.moduleHealthBooks !== false,
+    ddd: store.moduleDdd !== false,
   }));
 }
 
@@ -116,11 +120,13 @@ function modulesPayload(
     moduleTemperature: store.moduleTemperature,
     moduleAnalytics: store.moduleAnalytics,
     moduleHealthBooks: store.moduleHealthBooks,
+    moduleDdd: store.moduleDdd,
     accountChecklists: store.client.moduleChecklists,
     accountTemperature: store.client.moduleTemperature,
     accountAnalytics: store.client.moduleAnalytics,
     accountHealthBooks: store.client.moduleHealthBooks,
     accountIncoming: store.client.moduleIncoming,
+    accountDdd: store.client.moduleDdd,
   });
   const scheduleEnabled = store.client.scheduleEnabled ?? true;
   const hours = resolveScheduleHours({
@@ -153,6 +159,11 @@ function modulesPayload(
     healthBooksAny:
       store.client.moduleHealthBooks === true &&
       moduleStores.some((row) => row.healthBooks),
+    ddd: parsed.ddd,
+    dddAccount: store.client.moduleDdd === true,
+    dddAny:
+      store.client.moduleDdd === true &&
+      moduleStores.some((row) => row.ddd),
     moduleStores,
     incoming: parsed.incoming,
   };
@@ -238,16 +249,19 @@ const patchSchema = z.object({
   temperature: z.boolean().optional(),
   analytics: z.boolean().optional(),
   healthBooks: z.boolean().optional(),
+  ddd: z.boolean().optional(),
   checklistsAccount: z.boolean().optional(),
   temperatureAccount: z.boolean().optional(),
   analyticsAccount: z.boolean().optional(),
   healthBooksAccount: z.boolean().optional(),
+  dddAccount: z.boolean().optional(),
   incomingAccount: z.boolean().optional(),
   incomingConsent: z.boolean().optional(),
   checklistsAll: z.boolean().optional(),
   temperatureAll: z.boolean().optional(),
   analyticsAll: z.boolean().optional(),
   healthBooksAll: z.boolean().optional(),
+  dddAll: z.boolean().optional(),
   moduleStoreId: z.string().min(1).optional(),
 });
 
@@ -409,6 +423,7 @@ export async function PATCH(request: Request) {
     parsed.data.temperatureAccount != null ||
     parsed.data.analyticsAccount != null ||
     parsed.data.healthBooksAccount != null ||
+    parsed.data.dddAccount != null ||
     parsed.data.incomingAccount != null;
   if (wantsAccountModule && !isAccountOwner(session.clientRole)) {
     return NextResponse.json(
@@ -438,6 +453,9 @@ export async function PATCH(request: Request) {
         ...(parsed.data.healthBooksAccount != null
           ? { moduleHealthBooks: parsed.data.healthBooksAccount }
           : {}),
+        ...(parsed.data.dddAccount != null
+          ? { moduleDdd: parsed.data.dddAccount }
+          : {}),
         ...(parsed.data.incomingAccount != null
           ? {
               moduleIncoming: parsed.data.incomingAccount,
@@ -455,7 +473,8 @@ export async function PATCH(request: Request) {
     parsed.data.checklists != null ||
     parsed.data.temperature != null ||
     parsed.data.analytics != null ||
-    parsed.data.healthBooks != null;
+    parsed.data.healthBooks != null ||
+    parsed.data.ddd != null;
   if (wantsStoreModule && !managedIds.includes(moduleStoreId)) {
     return NextResponse.json(
       { error: apiT(request, "errors.noStoreAccess") },
@@ -474,7 +493,8 @@ export async function PATCH(request: Request) {
     parsed.data.checklistsAll != null ||
     parsed.data.temperatureAll != null ||
     parsed.data.analyticsAll != null ||
-    parsed.data.healthBooksAll != null;
+    parsed.data.healthBooksAll != null ||
+    parsed.data.dddAll != null;
   if (wantsAllLocations) {
     if (managedIds.length === 0) {
       return NextResponse.json(
@@ -501,6 +521,9 @@ export async function PATCH(request: Request) {
         ...(parsed.data.healthBooksAll != null
           ? { moduleHealthBooks: parsed.data.healthBooksAll }
           : {}),
+        ...(parsed.data.dddAll != null
+          ? { moduleDdd: parsed.data.dddAll }
+          : {}),
       },
     });
   }
@@ -521,6 +544,7 @@ export async function PATCH(request: Request) {
         ...(parsed.data.healthBooks != null
           ? { moduleHealthBooks: parsed.data.healthBooks }
           : {}),
+        ...(parsed.data.ddd != null ? { moduleDdd: parsed.data.ddd } : {}),
       },
     });
   }

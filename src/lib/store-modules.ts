@@ -7,7 +7,8 @@ export type StoreModuleKey =
   | "checklists"
   | "temperature"
   | "analytics"
-  | "healthBooks";
+  | "healthBooks"
+  | "ddd";
 
 export type StoreModuleSettings = {
   scheduleEnabled?: boolean;
@@ -17,6 +18,7 @@ export type StoreModuleSettings = {
   analytics: boolean;
   healthBooks: boolean;
   incoming: boolean;
+  ddd: boolean;
 };
 
 export type ModuleStoreRow = {
@@ -26,6 +28,7 @@ export type ModuleStoreRow = {
   temperature: boolean;
   analytics: boolean;
   healthBooks: boolean;
+  ddd: boolean;
 };
 
 /** True when every listed location has this module on. Empty list is off. */
@@ -59,17 +62,27 @@ export function isIncomingModuleOn(
   return accountOn === true;
 }
 
+/** DDD stays off until the account master is turned on. Location null counts as on. */
+export function isDddModuleOn(
+  accountOn: boolean | null | undefined,
+  storeOn: boolean | null | undefined,
+): boolean {
+  return accountOn === true && storeOn !== false;
+}
+
 export function parseStoreModuleSettings(input: {
   scheduleAccess?: string | null;
   moduleChecklists?: boolean | null;
   moduleTemperature?: boolean | null;
   moduleAnalytics?: boolean | null;
   moduleHealthBooks?: boolean | null;
+  moduleDdd?: boolean | null;
   accountChecklists?: boolean | null;
   accountTemperature?: boolean | null;
   accountAnalytics?: boolean | null;
   accountHealthBooks?: boolean | null;
   accountIncoming?: boolean | null;
+  accountDdd?: boolean | null;
 }): StoreModuleSettings {
   return {
     scheduleAccess: parseScheduleAccess(input.scheduleAccess),
@@ -90,6 +103,7 @@ export function parseStoreModuleSettings(input: {
       input.moduleHealthBooks,
     ),
     incoming: isIncomingModuleOn(input.accountIncoming),
+    ddd: isDddModuleOn(input.accountDdd, input.moduleDdd),
   };
 }
 
@@ -99,6 +113,7 @@ export type SettingsActiveModuleId =
   | "checklists"
   | "temperature"
   | "healthBooks"
+  | "ddd"
   | "incoming";
 
 /** Icons under Settings → Active. Incoming wraps onto the next row when needed. */
@@ -109,6 +124,7 @@ export function settingsActiveModuleIds(input: {
   checklistsAccount: boolean;
   temperatureAccount: boolean;
   healthBooksAccount: boolean;
+  dddAccount: boolean;
   incoming: boolean;
 }): SettingsActiveModuleId[] {
   const ids: SettingsActiveModuleId[] = [];
@@ -119,6 +135,7 @@ export function settingsActiveModuleIds(input: {
   if (input.checklistsAccount) ids.push("checklists");
   if (input.temperatureAccount) ids.push("temperature");
   if (input.healthBooksAccount) ids.push("healthBooks");
+  if (input.dddAccount) ids.push("ddd");
   if (input.incoming) ids.push("incoming");
   return ids;
 }

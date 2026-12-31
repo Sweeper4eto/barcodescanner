@@ -135,6 +135,32 @@ test("incoming tile follows availability flag", () => {
   assert.ok(!layout.slots.includes("journal" as never));
 });
 
+test("DDD tile follows availability flag", () => {
+  assert.ok(
+    availableHomeModules({
+      schedule: false,
+      team: true,
+      billing: false,
+      analytics: false,
+      checklists: true,
+      temperature: true,
+      settings: true,
+      ddd: true,
+    }).includes("ddd"),
+  );
+  assert.ok(
+    !availableHomeModules({
+      schedule: false,
+      team: true,
+      billing: false,
+      analytics: false,
+      checklists: true,
+      temperature: true,
+      settings: true,
+    }).includes("ddd"),
+  );
+});
+
 test("health books tile follows availability flag", () => {
   assert.ok(
     availableHomeModules({
@@ -209,6 +235,96 @@ test("analytics tile is owner-only in available modules", () => {
     settings: false,
     }).includes("analytics"),
   );
+});
+
+test("owners do not get the Regulatory tile", () => {
+  assert.equal(
+    availableHomeModules({
+      schedule: true,
+      team: true,
+      billing: true,
+      analytics: true,
+      checklists: true,
+      temperature: true,
+      settings: true,
+      healthBooks: true,
+      ddd: true,
+      incoming: true,
+    }).includes("regulatory"),
+    false,
+  );
+});
+
+test("regulatory tile follows availability, and regulatoryOnly hides every other tile", () => {
+  assert.ok(
+    availableHomeModules({
+      schedule: false,
+      team: true,
+      billing: false,
+      analytics: false,
+      checklists: true,
+      temperature: true,
+      settings: true,
+      regulatory: true,
+    }).includes("regulatory"),
+  );
+  assert.deepEqual(
+    availableHomeModules({
+      schedule: true,
+      team: true,
+      billing: true,
+      analytics: true,
+      checklists: true,
+      temperature: true,
+      settings: true,
+      incoming: true,
+      regulatory: true,
+      regulatoryOnly: true,
+    }),
+    ["regulatory"],
+  );
+});
+
+test("saved Regulatory tile is dropped when the role cannot see it", () => {
+  const savedSlots = emptyLauncherSlots();
+  savedSlots[HOME_LAUNCHER_SLOTS_PER_PAGE + 6] = "regulatory";
+  const reconciled = reconcileHomeLauncherLayout(
+    { slots: savedSlots },
+    {
+      schedule: true,
+      team: true,
+      billing: true,
+      analytics: true,
+      checklists: true,
+      temperature: true,
+      settings: true,
+    },
+  );
+  assert.equal(reconciled.slots.includes("regulatory"), false);
+});
+
+test("regulatory-only hub keeps the Regulatory tile on page 1", () => {
+  const availability = {
+    schedule: false,
+    team: false,
+    billing: false,
+    analytics: false,
+    checklists: false,
+    temperature: false,
+    settings: false,
+    regulatory: true,
+    regulatoryOnly: true,
+  };
+  const fresh = defaultHomeLauncherLayout(availability);
+  assert.equal(fresh.slots[0], "regulatory");
+  const savedSlots = emptyLauncherSlots();
+  savedSlots[HOME_LAUNCHER_SLOTS_PER_PAGE + 6] = "regulatory";
+  const reconciled = reconcileHomeLauncherLayout(
+    { slots: savedSlots },
+    availability,
+  );
+  assert.equal(reconciled.slots[0], "regulatory");
+  assert.equal(reconciled.slots[HOME_LAUNCHER_SLOTS_PER_PAGE + 6], null);
 });
 
 test("checklists tile is retail-only in available modules", () => {

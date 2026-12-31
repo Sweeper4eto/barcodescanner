@@ -20,7 +20,7 @@ type UserRow = {
   role: "ADMIN" | "USER";
   active: boolean;
   clientId: string | null;
-  clientRole: "OWNER" | "STORE_MANAGER" | "MEMBER" | null;
+  clientRole: "OWNER" | "STORE_MANAGER" | "MEMBER" | "REGULATORY" | null;
   createdAt: string;
   client: { id: string; name: string } | null;
   stores: { id: string; name: string; clientId: string }[];
@@ -33,7 +33,7 @@ type AssignmentState = {
   clientId: string;
   storeIds: string[];
   active: boolean;
-  clientRole: "OWNER" | "STORE_MANAGER" | "MEMBER" | null;
+  clientRole: "OWNER" | "STORE_MANAGER" | "MEMBER" | "REGULATORY" | null;
   email: string;
 };
 
@@ -79,7 +79,7 @@ export function UsersPanel({ clients, onRefresh }: Props) {
   const [storeIds, setStoreIds] = useState<string[]>([]);
   const [active, setActive] = useState(true);
   const [clientRole, setClientRole] = useState<
-    "OWNER" | "STORE_MANAGER" | "MEMBER" | null
+    "OWNER" | "STORE_MANAGER" | "MEMBER" | "REGULATORY" | null
   >(null);
   const [email, setEmail] = useState("");
   const [clientStores, setClientStores] = useState<Store[]>([]);
@@ -334,6 +334,10 @@ export function UsersPanel({ clients, onRefresh }: Props) {
                       <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide text-primary">
                         {t("team.storeManager")}
                       </span>
+                    ) : user.clientRole === "REGULATORY" ? (
+                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide text-primary">
+                        {t("team.regulatory")}
+                      </span>
                     ) : null}
                     <span
                       className="ml-auto shrink-0 text-xs text-muted"
@@ -460,17 +464,24 @@ export function UsersPanel({ clients, onRefresh }: Props) {
                       label: t("team.storeManager"),
                     },
                     { value: "MEMBER", label: t("team.member") },
+                    { value: "REGULATORY", label: t("team.regulatory") },
                   ]}
                   onChange={(value) =>
                     setClientRole(
-                      value as "OWNER" | "STORE_MANAGER" | "MEMBER",
+                      value as
+                        | "OWNER"
+                        | "STORE_MANAGER"
+                        | "MEMBER"
+                        | "REGULATORY",
                     )
                   }
                 />
                 <p className="mt-1 text-xs text-muted">
                   {clientRole === "STORE_MANAGER"
                     ? t("team.storeManagerHint")
-                    : t("admin.clientOwnerHint")}
+                    : clientRole === "REGULATORY"
+                      ? t("team.regulatoryHint")
+                      : t("admin.clientOwnerHint")}
                 </p>
               </div>
             ) : null}

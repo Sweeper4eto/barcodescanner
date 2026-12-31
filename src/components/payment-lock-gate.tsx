@@ -71,7 +71,12 @@ export function PaymentLockGate({ children }: { children: ReactNode }) {
     router.replace("/app/billing");
   }, [ready, user, pathname, router]);
 
-  if (ready && user?.paymentLocked && user.clientRole !== "OWNER") {
+  if (
+    ready &&
+    user?.paymentLocked &&
+    user.clientRole !== "OWNER" &&
+    user.clientRole !== "REGULATORY"
+  ) {
     return (
       <>
         <div aria-hidden className="pointer-events-none select-none opacity-40">

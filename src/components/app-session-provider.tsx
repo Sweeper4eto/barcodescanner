@@ -24,8 +24,8 @@ export type AppSessionStore = { id: string; name: string; active: boolean };
 type AppSessionUser = {
   username: string;
   homeUser: boolean;
-  /** Account owner / store manager / staff — drives caps and home tiles. */
-  clientRole: "OWNER" | "STORE_MANAGER" | "MEMBER" | null;
+  /** Account owner / store manager / staff / inspector. */
+  clientRole: "OWNER" | "STORE_MANAGER" | "MEMBER" | "REGULATORY" | null;
   /** Owners always true; members follow the Team expiry-remove setting. */
   canRemoveExpiry: boolean;
   /** True when a prior billed month is unpaid (soft lock). */
@@ -102,7 +102,8 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
       const clientRole: AppSessionUser["clientRole"] =
         rawRole === "OWNER" ||
         rawRole === "STORE_MANAGER" ||
-        rawRole === "MEMBER"
+        rawRole === "MEMBER" ||
+        rawRole === "REGULATORY"
           ? rawRole
           : null;
       const canRemoveExpiry =

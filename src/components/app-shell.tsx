@@ -8,11 +8,13 @@ import { useAppSession } from "@/components/app-session-provider";
 import { NavigationLeaveGuardProvider } from "@/components/navigation-leave-guard";
 import { PaymentLockGate } from "@/components/payment-lock-gate";
 import {
+  normalizeAppPathname,
   registerAppSoftNavigate,
   shouldShowAppBottomNav,
 } from "@/lib/app-navigation";
 import { clearStoredStoreId } from "@/lib/store-selection";
 import { isPathAllowedWhenPaymentLocked } from "@/lib/payment-lock";
+import { isRegulatoryRole } from "@/lib/client-roles";
 
 /** Routes available with zero assigned locations (homepage + support + billing). */
 function isAllowedWithoutStore(pathname: string): boolean {
@@ -65,6 +67,29 @@ function RequireLocationGuard({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+function RegulatoryRoleGuard({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { ready, user } = useAppSession();
+  const path = normalizeAppPathname(pathname);
+  const inspector = isRegulatoryRole(user?.clientRole);
+  const inspectorAllowed =
+    path === "/app" || path.startsWith("/app/regulatory");
+  const blocked =
+    ready &&
+    Boolean(user) &&
+    ((inspector && !inspectorAllowed) ||
+      (!inspector && path.startsWith("/app/regulatory")));
+
+  useEffect(() => {
+    if (!blocked) return;
+    router.replace("/app");
+  }, [blocked, router]);
+
+  if (blocked) return null;
+  return <>{children}</>;
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -106,7 +131,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           }
         >
           <PaymentLockGate>
-            <RequireLocationGuard>{children}</RequireLocationGuard>
+            <RequireLocationGuard>
+              <RegulatoryRoleGuard>{children}</RegulatoryRoleGuard>
+            </RequireLocationGuard>
           </PaymentLockGate>
         </div>
         {showBottomNav ? null : <ScrollMoreFade />}

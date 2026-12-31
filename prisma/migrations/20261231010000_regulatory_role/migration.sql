@@ -1,0 +1,2 @@
+-- SQLite stores ClientRole as TEXT; allow REGULATORY in app code.
+-- No schema rewrite required.
