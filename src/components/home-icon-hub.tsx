@@ -1104,9 +1104,7 @@ export function HomeIconHub({
                       isDropTarget ? " home-hub-drop-target-tile" : ""
                     }${disabled || locked ? " home-hub-tile-locked" : ""}${
                       attention ? " home-hub-tile-attention" : ""
-                    }${moduleId === "assistant" ? " home-hub-tile-label-wrap" : ""}${
-                      disabled ? " pointer-events-none" : ""
-                    }${
+                    }${disabled ? " pointer-events-none" : ""}${
                       rearranging || locked
                         ? ""
                         : " transition-transform active:scale-[0.97]"
@@ -1246,9 +1244,7 @@ export function HomeIconHub({
             <div
               ref={floatElRef}
               aria-hidden
-              className={`home-hub-tile home-hub-tile-float${
-                floatModule === "assistant" ? " home-hub-tile-label-wrap" : ""
-              }`}
+              className="home-hub-tile home-hub-tile-float"
               style={{
                 position: "fixed",
                 left: 0,

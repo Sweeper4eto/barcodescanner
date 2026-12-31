@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  assistantComposerHeight,
   parseAssistantChatTurns,
   parseAssistantReadArgs,
 } from "../src/lib/assistant-shared";
@@ -39,6 +40,12 @@ test("assistant chat history accepts short user and assistant turns", () => {
   ]);
   assert.equal(turns?.length, 2);
   assert.equal(parseAssistantChatTurns([{ role: "system", text: "no" }]), null);
+});
+
+test("assistant composer grows with typed text and then stops", () => {
+  assert.equal(assistantComposerHeight(40), 72);
+  assert.equal(assistantComposerHeight(110), 110);
+  assert.equal(assistantComposerHeight(240), 160);
 });
 
 test("read_section args accept help and reject unknown sections", () => {
@@ -140,6 +147,7 @@ test("assistant system prompt includes today's Sofia date", () => {
       support,
     },
   );
+  assert.match(prompt, /You are AI асистент/);
   assert.match(prompt, /Today is 2026-12-31 in Europe\/Sofia/);
   assert.match(prompt, /Never say the current system date is missing/);
   assert.match(prompt, /\+359 887 628 654/);
@@ -317,9 +325,9 @@ test("help topics stay inside what the user can open", () => {
     staffHelp.topics.some((topic) => topic.id === "regulatory"),
     false,
   );
-  const bgHelp = readAssistantHelp(staff, "bg", "горчица");
+  const bgHelp = readAssistantHelp(staff, "bg", "асистент");
   assert.equal(
     bgHelp.topics.find((topic) => topic.id === "assistant")?.title,
-    "Изтекла горчица",
+    "AI асистент",
   );
 });

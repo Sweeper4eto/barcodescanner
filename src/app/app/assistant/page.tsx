@@ -2,18 +2,22 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LoadingSpinnerPage } from "@/components/loading-spinner";
-import { MobilePageHeader } from "@/components/mobile-page-header";
+import {
+  MobilePageHeader,
+  listPageShellClassName,
+} from "@/components/mobile-page-header";
 import { useT } from "@/components/i18n-provider";
 import { useAppStoreId } from "@/hooks/use-app-store-id";
 import {
   appButtonNeutral,
   appButtonPrimary,
   appFormInput,
-  appPageShell,
 } from "@/lib/app-ui";
 import {
+  ASSISTANT_COMPOSER_MIN_PX,
   ASSISTANT_HISTORY_MAX,
   ASSISTANT_MESSAGE_MAX,
+  assistantComposerHeight,
   type AssistantChatTurn,
 } from "@/lib/assistant-shared";
 
@@ -24,11 +28,21 @@ export default function AssistantPage() {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [turns, busy]);
+    const list = listRef.current;
+    if (!list) return;
+    list.scrollTop = list.scrollHeight;
+  }, [turns, busy, error]);
+
+  useEffect(() => {
+    const composer = composerRef.current;
+    if (!composer) return;
+    composer.style.height = `${ASSISTANT_COMPOSER_MIN_PX}px`;
+    composer.style.height = `${assistantComposerHeight(composer.scrollHeight)}px`;
+  }, [draft]);
 
   async function send(text: string) {
     const message = text.trim();
@@ -69,11 +83,17 @@ export default function AssistantPage() {
   if (!ready) return <LoadingSpinnerPage />;
 
   return (
-    <div className={`${appPageShell} flex min-h-[calc(100svh-env(safe-area-inset-bottom,0px))] flex-col px-4 pb-4 pt-1`}>
-      <MobilePageHeader title={t("assistant.title")} />
-      <p className="mb-3 text-sm text-muted">{t("assistant.hint")}</p>
+    <div className={`${listPageShellClassName} overflow-hidden`}>
+      <div className="shrink-0">
+        <MobilePageHeader title={t("assistant.title")} />
+        <p className="mb-3 text-sm text-muted">{t("assistant.hint")}</p>
+      </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-3">
+      <div
+        ref={listRef}
+        data-testid="assistant-messages"
+        className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-y-contain pb-3"
+      >
         {turns.length === 0 ? (
           <div className="rounded-2xl border border-card-border p-3">
             <p className="text-sm text-muted">{t("assistant.empty")}</p>
@@ -116,12 +136,17 @@ export default function AssistantPage() {
             {error}
           </p>
         ) : null}
-        <div ref={bottomRef} />
       </div>
 
-      <form onSubmit={onSubmit} className="mt-auto flex flex-col gap-2 pt-2">
+      <form
+        onSubmit={onSubmit}
+        data-testid="assistant-composer"
+        className="flex shrink-0 flex-col gap-2 border-t border-card-border bg-background pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]"
+      >
         <textarea
-          className={`${appFormInput} min-h-[4.5rem] resize-none`}
+          ref={composerRef}
+          className={`${appFormInput} resize-none overflow-y-auto`}
+          style={{ height: ASSISTANT_COMPOSER_MIN_PX }}
           value={draft}
           maxLength={ASSISTANT_MESSAGE_MAX}
           placeholder={t("assistant.placeholder")}

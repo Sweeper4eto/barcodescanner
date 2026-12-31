@@ -309,10 +309,10 @@ export const en = {
       "Voice recognition quota is used up for now. Wait a bit or check Gemini API billing, then try again.",
     voiceTryAgainLater:
       "Too many voice adds right now. Please wait a few minutes and try again.",
-    assistantUnavailable: "Expired Mustard is not available at the moment.",
-    assistantFailed: "Expired Mustard is not available at the moment.",
-    assistantTimeout: "Expired Mustard is not available at the moment.",
-    assistantQuotaExceeded: "Expired Mustard is not available at the moment.",
+    assistantUnavailable: "AI assistant is not available at the moment.",
+    assistantFailed: "AI assistant is not available at the moment.",
+    assistantTimeout: "AI assistant is not available at the moment.",
+    assistantQuotaExceeded: "AI assistant is not available at the moment.",
     assistantRateLimited:
       "Too many assistant questions. Please wait a few minutes and try again.",
 
@@ -384,7 +384,7 @@ export const en = {
     hubRearrangeHint:
       "Hold at the left/right edge to change page, then drop on a slot.",
     hubSettings: "Settings",
-    hubAssistant: "Expired Mustard",
+    hubAssistant: "AI assistant",
     analytics: "Statistics",
   },
   settings: {
@@ -1497,14 +1497,14 @@ export const en = {
     photos: "Photos",
   },
   assistant: {
-    title: "Expired Mustard",
+    title: "AI assistant",
     hint: "Ask about this location or how a screen works. The assistant only reads. It does not change records.",
     empty: "Ask in your own words. For example what expires soon, or how to mark a temperature.",
     placeholder: "Ask a question",
     send: "Send",
     thinking: "Looking that up…",
-    failed: "Expired Mustard is not available at the moment.",
-    unavailable: "Expired Mustard is not available at the moment.",
+    failed: "AI assistant is not available at the moment.",
+    unavailable: "AI assistant is not available at the moment.",
     suggestExpiry: "What expires soon?",
     suggestHow: "How do I mark a temperature?",
   },

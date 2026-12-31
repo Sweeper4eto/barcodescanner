@@ -150,5 +150,7 @@ export function shouldShowAppBottomNav(pathname: string): boolean {
 
 /** Fade hint on hub screens that scroll without the expiry footer. */
 export function shouldShowScrollMoreFade(pathname: string): boolean {
+  const path = normalizeAppPathname(pathname);
+  if (path === "/app/assistant") return false;
   return pathname.startsWith("/app") && !shouldShowAppBottomNav(pathname);
 }

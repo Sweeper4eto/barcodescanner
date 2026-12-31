@@ -352,18 +352,18 @@ const TOPICS: HelpCopy[] = [
   {
     en: {
       id: "assistant",
-      title: "Expired Mustard",
+      title: "AI assistant",
       steps: [
-        "Open Expired Mustard from Home and ask in your own words.",
+        "Open AI assistant from Home and ask in your own words.",
         "It can read what you can already open in the app, and explain how a screen works.",
         "It does not save, delete, or change records. Do that on the real screen.",
       ],
     },
     bg: {
       id: "assistant",
-      title: "Изтекла горчица",
+      title: "AI асистент",
       steps: [
-        "Отворете Изтекла горчица от Начало и питайте със свои думи.",
+        "Отворете AI асистент от Начало и питайте със свои думи.",
         "Той чете това, което вече можете да отворите в приложението, и обяснява как работи екран.",
         "Не записва, не трие и не променя записи. Това се прави на истинския екран.",
       ],

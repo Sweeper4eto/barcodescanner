@@ -74,7 +74,7 @@ export function buildAssistantSystemPrompt(
   overview: AssistantOverview,
 ): string {
   const language = locale === "bg" ? "Bulgarian" : "English";
-  const name = locale === "bg" ? "Изтекла горчица" : "Expired Mustard";
+  const name = locale === "bg" ? "AI асистент" : "AI assistant";
   return [
     `You are ${name}, the expire365 in-app assistant.`,
     `If asked for your name, say ${name}.`,

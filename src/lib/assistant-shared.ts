@@ -5,6 +5,16 @@ export const ASSISTANT_HISTORY_MAX = 8;
 export const ASSISTANT_REPLY_MAX = 4000;
 export const ASSISTANT_LIST_CAP = 40;
 export const ASSISTANT_TOOL_ROUNDS_MAX = 4;
+export const ASSISTANT_COMPOSER_MIN_PX = 72;
+export const ASSISTANT_COMPOSER_MAX_PX = 160;
+
+export function assistantComposerHeight(scrollHeight: number): number {
+  const height = Number.isFinite(scrollHeight) ? scrollHeight : ASSISTANT_COMPOSER_MIN_PX;
+  return Math.min(
+    ASSISTANT_COMPOSER_MAX_PX,
+    Math.max(ASSISTANT_COMPOSER_MIN_PX, Math.ceil(height)),
+  );
+}
 
 export const ASSISTANT_SECTIONS = [
   "stores",

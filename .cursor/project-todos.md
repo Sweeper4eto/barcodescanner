@@ -61,7 +61,7 @@ Keep entries short. Prefer `open` / `doing` / `done` / `dropped`.
 - [x] **Store manager role** — owner-like in assigned stores only; no billing; HQ owner sees all
 - [x] **33.** Daily shortlist — dropped (expiry filters/list already cover it)
 - [ ] **34.** Staff accountability — who checked what / when (feeds analytics #8)
-- [x] **AI assistant** — Expired Mustard / Изтекла горчица on Home for owners and staff; reads what the user can see; explains how current screens work; not for Regulatory; free Gemini only
+- [x] **AI assistant** — AI assistant / AI асистент on Home for owners and staff; reads what the user can see; explains how current screens work; not for Regulatory; free Gemini only
 - [ ] **43.** Scales sync
 - [ ] **48.** Return to supplier workflow
 - [ ] **52.** Relocate stock between locations

@@ -349,7 +349,7 @@ test("assistant is unavailable without the free Gemini key", async () => {
       body: JSON.stringify({ storeId: store.id, message: "hello" }),
     });
     assert.equal(response.status, 503);
-    assert.match(String(data.error), /Expired Mustard is not available at the moment/i);
+    assert.match(String(data.error), /AI assistant is not available at the moment/i);
 
     const bg = await jsonRequest(chatPost, {
       method: "POST",
@@ -360,7 +360,7 @@ test("assistant is unavailable without the free Gemini key", async () => {
       body: JSON.stringify({ storeId: store.id, message: "здравей" }),
     });
     assert.equal(bg.response.status, 503);
-    assert.match(String(bg.data.error), /Изтекла горчица не е налична в момента/);
+    assert.match(String(bg.data.error), /AI асистент не е наличен в момента/);
   } finally {
     if (prevMock === undefined) delete process.env.ASSISTANT_MOCK;
     else process.env.ASSISTANT_MOCK = prevMock;

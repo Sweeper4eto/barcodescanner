@@ -574,14 +574,6 @@ select option {
   color: #fff;
 }
 
-.home-hub-tile-label-wrap .home-hub-label {
-  display: -webkit-box;
-  white-space: normal;
-  text-overflow: unset;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
 .home-hub-soon {
   position: relative;
   z-index: 1;

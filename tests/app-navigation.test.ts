@@ -39,6 +39,7 @@ test("scroll fade is for hub screens without the expiry footer", () => {
   assert.equal(shouldShowScrollMoreFade("/app/expiry"), false);
   assert.equal(shouldShowScrollMoreFade("/app/scan"), false);
   assert.equal(shouldShowScrollMoreFade("/app/buy-list"), false);
+  assert.equal(shouldShowScrollMoreFade("/app/assistant"), false);
 });
 
 test("hub flow root: expiry list backs to home; nested expiry screens do not", () => {

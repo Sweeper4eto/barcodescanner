@@ -2507,33 +2507,41 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
   {
     key: "2026-12-ai-assistant",
     titleEn:
-      "Owners and staff have Expired Mustard on Home. Ask what is happening in the store, or how a current screen works. It only reads what you can already open.",
+      "Owners and staff have AI assistant on Home. Ask what is happening in the store, or how a current screen works. It only reads what you can already open.",
     titleBg:
-      "Собствениците и персоналът имат Изтекла горчица на Начало. Питайте какво става в обекта или как работи текущ екран. Тя чете само това, което вече можете да отворите.",
+      "Собствениците и персоналът имат AI асистент на Начало. Питайте какво става в обекта или как работи текущ екран. Той чете само това, което вече можете да отворите.",
     href: "/app/assistant",
   },
   {
     key: "2026-12-assistant-today",
     titleEn:
-      "Expired Mustard knows today's date, so questions like what expires within 10 days can be answered.",
+      "AI assistant knows today's date, so questions like what expires within 10 days can be answered.",
     titleBg:
-      "Изтекла горчица знае днешната дата, затова може да отговори какво изтича до 10 дни.",
+      "AI асистент знае днешната дата, затова може да отговори какво изтича до 10 дни.",
     href: "/app/assistant",
   },
   {
     key: "2026-12-assistant-write-off-and-support",
     titleEn:
-      "Expired Mustard can say which products were written off most, and it knows the Support phone.",
+      "AI assistant can say which products were written off most, and it knows the Support phone.",
     titleBg:
-      "Изтекла горчица може да каже кои стоки са бракувани най-много и знае телефона от Поддръжка.",
+      "AI асистент може да каже кои стоки са бракувани най-много и знае телефона от Поддръжка.",
     href: "/app/assistant",
   },
   {
     key: "2026-12-assistant-all-screens",
     titleEn:
-      "Expired Mustard can now read Alerts, Settings, Billing details, Team hours, and the other screens you can already open.",
+      "AI assistant can now read Alerts, Settings, Billing details, Team hours, and the other screens you can already open.",
     titleBg:
-      "Изтекла горчица вече чете Известия, Настройки, детайлите в Плащания, часовете в Екип и останалите екрани, които вече можете да отворите.",
+      "AI асистент вече чете Известия, Настройки, детайлите в Плащания, часовете в Екип и останалите екрани, които вече можете да отворите.",
+    href: "/app/assistant",
+  },
+  {
+    key: "2027-01-assistant-rename-and-composer",
+    titleEn:
+      "The Home assistant is now called AI assistant. The question box stays in view while you type.",
+    titleBg:
+      "Асистентът на Начало вече се казва AI асистент. Полето за въпрос остава на екрана, докато пишете.",
     href: "/app/assistant",
   },
 ];
