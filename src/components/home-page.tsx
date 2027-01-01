@@ -127,6 +127,71 @@ function CustomizeIcon({ className = "" }: { className?: string }) {
   );
 }
 
+function ScheduleIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M8 3v4M16 3v4M3 10h18" />
+    </svg>
+  );
+}
+
+function CartIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="9" cy="20" r="1.4" />
+      <circle cx="17" cy="20" r="1.4" />
+      <path d="M3 4h2l2.2 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.2L21 8H7" />
+    </svg>
+  );
+}
+
+function AssistantIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 6.5A3.5 3.5 0 0 1 8.5 3h7A3.5 3.5 0 0 1 19 6.5v5A3.5 3.5 0 0 1 15.5 15H12l-4 3.5V15H8.5A3.5 3.5 0 0 1 5 11.5z" />
+      <path d="M9 8.5h6M9 11.5h4" />
+    </svg>
+  );
+}
+
+function TempIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M10 14.5V6a2 2 0 1 1 4 0v8.5a3.5 3.5 0 1 1-4 0z" />
+      <path d="M12 11v5" />
+    </svg>
+  );
+}
+
+function HealthIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="4" y="3" width="16" height="18" rx="2" />
+      <path d="M12 8v6M9 11h6" />
+    </svg>
+  );
+}
+
+function IncomingIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 7h16v12H4z" />
+      <path d="M8 7V5h8v2" />
+      <path d="M12 11v5M9.5 13.5 12 16l2.5-2.5" />
+    </svg>
+  );
+}
+
+function DddIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 3 5 6v6c0 4.2 2.8 7.4 7 8.5 4.2-1.1 7-4.3 7-8.5V6z" />
+      <path d="M9 12h6M12 9v6" />
+    </svg>
+  );
+}
+
 function isStandaloneDisplay(): boolean {
   if (typeof window === "undefined") return false;
   const media = window.matchMedia("(display-mode: standalone)").matches;
@@ -194,8 +259,8 @@ function HomePageContent() {
   const { t } = useT();
 
   useEffect(() => {
-    // Already-installed PWAs may still open `/` from an older manifest —
-    // send them into the app (middleware then sends unauthenticated users to login).
+    // Already-installed PWAs may still open `/` from an older manifest.
+    // Send them into the app (middleware then sends unauthenticated users to login).
     if (!isStandaloneDisplay()) return;
     window.location.replace("/app");
   }, []);
@@ -224,6 +289,30 @@ function HomePageContent() {
       title: t("home.capAnalyticsTitle"),
       body: t("home.capAnalyticsBody"),
     },
+    {
+      icon: ScheduleIcon,
+      title: t("home.capScheduleTitle"),
+      body: t("home.capScheduleBody"),
+    },
+    {
+      icon: CartIcon,
+      title: t("home.capOrdersTitle"),
+      body: t("home.capOrdersBody"),
+    },
+    {
+      icon: AssistantIcon,
+      title: t("home.capAssistantTitle"),
+      body: t("home.capAssistantBody"),
+    },
+  ] as const;
+
+  const haccpItems = [
+    { icon: TempIcon, title: t("home.haccpTempTitle"), body: t("home.haccpTempBody") },
+    { icon: TasksIcon, title: t("home.haccpTasksTitle"), body: t("home.haccpTasksBody") },
+    { icon: HealthIcon, title: t("home.haccpHealthTitle"), body: t("home.haccpHealthBody") },
+    { icon: IncomingIcon, title: t("home.haccpIncomingTitle"), body: t("home.haccpIncomingBody") },
+    { icon: DddIcon, title: t("home.haccpDddTitle"), body: t("home.haccpDddBody") },
+    { icon: ShieldIcon, title: t("home.haccpPackTitle"), body: t("home.haccpPackBody") },
   ] as const;
 
   const howSteps = [
@@ -242,6 +331,7 @@ function HomePageContent() {
     { q: t("home.faqMobileQ"), a: t("home.faqMobileA") },
     { q: t("home.faqOfflineQ"), a: t("home.faqOfflineA") },
     { q: t("home.faqTeamQ"), a: t("home.faqTeamA") },
+    { q: t("home.faqHaccpQ"), a: t("home.faqHaccpA") },
     { q: t("home.faqSupportQ"), a: t("home.faqSupportA") },
   ] as const;
 
@@ -283,7 +373,7 @@ function HomePageContent() {
           </div>
         </header>
 
-        {/* Hero — one composition: brand, headline, support, CTAs, product visual */}
+        {/* Hero: brand, headline, support, CTAs, product visual */}
         <section className="relative z-0 mt-8 grid items-center gap-10 md:mt-12 md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] md:gap-10 lg:mt-14 lg:gap-14 xl:gap-16">
           <div className="flex flex-col items-center text-center md:items-start md:text-left">
             <div className="inline-flex items-center justify-center gap-2.5 text-[clamp(2.1rem,7vw,3.35rem)] leading-none md:hidden">
@@ -350,7 +440,7 @@ function HomePageContent() {
           </div>
         </section>
 
-        {/* Capabilities — responsive grid, not a phone list */}
+        {/* Capabilities: responsive grid, not a phone list */}
         <section className="relative z-0 mt-20 md:mt-28">
           <SectionHeading
             title={t("home.capabilitiesTitle")}
@@ -376,7 +466,36 @@ function HomePageContent() {
           </div>
         </section>
 
-        {/* How it works — horizontal on desktop */}
+        {/* HACCP records for store inspections */}
+        <section
+          className="relative z-0 mt-20 md:mt-28"
+          data-testid="home-haccp"
+        >
+          <SectionHeading
+            title={t("home.haccpTitle")}
+            intro={t("home.haccpIntro")}
+          />
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+            {haccpItems.map((item) => (
+              <div
+                key={item.title}
+                className="rounded-2xl border border-card-border/80 bg-foreground/[0.02] p-5 transition-colors hover:border-primary/35 hover:bg-primary/[0.04] sm:p-6"
+              >
+                <span className="flex size-10 items-center justify-center rounded-xl border border-card-border text-primary">
+                  <item.icon className="size-5" />
+                </span>
+                <h3 className="mt-4 text-base font-semibold text-foreground">
+                  {item.title}
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-muted">
+                  {item.body}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* How it works: horizontal on desktop */}
         <section className="relative z-0 mt-20 md:mt-28">
           <SectionHeading title={t("home.howTitle")} />
           <ol className="mx-auto mt-10 grid max-w-4xl gap-10 md:grid-cols-3 md:gap-8">

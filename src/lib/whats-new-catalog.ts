@@ -2544,5 +2544,21 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
       "Асистентът на Начало вече се казва AI асистент. Полето за въпрос остава на екрана, докато пишете.",
     href: "/app/assistant",
   },
+  {
+    key: "2027-01-homepage-haccp-features",
+    titleEn:
+      "The public homepage now lists HACCP records, temperature log, health books, incoming control, pest control, schedule, shopping list, and AI assistant.",
+    titleBg:
+      "Публичната начална страница вече показва НАССР записи, температурен дневник, здравни книжки, входящ контрол, ДДД, график, списък за поръчки и AI асистент.",
+    href: "/",
+  },
+  {
+    key: "2027-01-homepage-current-screens",
+    titleEn:
+      "The public homepage now shows the current store screens in Bulgarian.",
+    titleBg:
+      "Публичната начална страница вече показва текущите екрани на обекта на български.",
+    href: "/",
+  },
 ];
 

@@ -37,12 +37,12 @@ export const en = {
   metadata: {
     title: "expire365: Expiry & stock tracking for stores and homes",
     description:
-      "Track best-before dates for shops and households. Scan barcodes, import delivery documents, manage stock by location, and get reminders before products expire.",
+      "Track best-before dates for shops and households. Scan barcodes, import delivery documents, keep HACCP records, manage stock by location, and get reminders before products expire.",
     keywords:
-      "expiry tracking, best before dates, stock management, barcode scanner, inventory app, store expiry, household fridge tracker, delivery document scan, food waste",
+      "expiry tracking, best before dates, stock management, barcode scanner, inventory app, store expiry, HACCP records, temperature log, health books, household fridge tracker, delivery document scan, food waste",
     ogTitle: "expire365: Track stock & expiry dates",
     ogDescription:
-      "Scan barcodes and delivery docs, track best-before dates, and cut waste. Built for stores and homes.",
+      "Scan barcodes and delivery docs, track best-before dates, keep HACCP records, and cut waste. Built for stores and homes.",
     manifestName: "expire365 inventory & expiry",
     manifestDescription: "Track stock and expiry dates across stores and homes",
   },
@@ -51,31 +51,31 @@ export const en = {
     taglineLead: "Track expiry",
     taglineAccent: "before it costs you",
     description:
-      "Smart expiry tracking for stores and homes. Reduce waste, save money, stay organised.",
-    descriptionLine1: "Smart expiry tracking for stores and homes.",
-    descriptionLine2: "Reduce waste, save money, stay organised.",
+      "Expiry, team, and HACCP records for stores. Dates for home. Less waste, more order.",
+    descriptionLine1: "Expiry, team, and HACCP records for stores.",
+    descriptionLine2: "Dates for home. Less waste, more order.",
     login: "Log in",
     register: "Register",
     featureReminders: "Expiry Reminders",
     featureWaste: "Reduce Waste",
     featureMoney: "Save Money",
-    featureSafe: "Stay Safe",
+    featureSafe: "HACCP records",
     featureRemindersLine1: "Expiry",
     featureRemindersLine2: "Reminders",
     featureWasteLine1: "Reduce",
     featureWasteLine2: "Waste",
     featureMoneyLine1: "Save",
     featureMoneyLine2: "Money",
-    featureSafeLine1: "Stay",
-    featureSafeLine2: "Safe",
+    featureSafeLine1: "HACCP",
+    featureSafeLine2: "records",
     previewDaysLeft: "{days} days left",
     previewAlt: "expire365 product list with days left until expiry",
     seoTitle: "Built for shops and households",
     seoBody:
-      "expire365 is a mobile web app for expiry and stock tracking. Scan barcodes, import delivery lists with the camera, organise products by location, and get alerts before anything goes out of date.",
+      "expire365 is a mobile web app for expiry, stock, and store control. Scan barcodes, import delivery lists with the camera, keep HACCP records, organise products by location, and get alerts before anything goes out of date.",
     capabilitiesTitle: "What you can do",
     capabilitiesIntro:
-      "One mobile app for receiving stock, tracking expiry, and keeping the team aligned.",
+      "One mobile app for receiving stock, tracking expiry, running the team, and keeping store records.",
     capScanTitle: "Barcode scan",
     capScanBody:
       "Add products in seconds: scan the barcode, set quantity and expiry, done.",
@@ -100,6 +100,36 @@ export const en = {
     capAnalyticsTitle: "Analytics",
     capAnalyticsBody:
       "Waste, markdowns, and staff activity. See what is happening in the store.",
+    capScheduleTitle: "Shift schedule",
+    capScheduleBody:
+      "Plan shifts by location. Staff see when they work.",
+    capOrdersTitle: "Shopping list",
+    capOrdersBody:
+      "Build the store order list from the phone and keep it shared.",
+    capAssistantTitle: "AI assistant",
+    capAssistantBody:
+      "Ask what expires soon, or how a screen works. It only reads what you can already open.",
+    haccpTitle: "HACCP records for inspections",
+    haccpIntro:
+      "The store keeps the daily records inspectors ask for. Everything needed is in the app.",
+    haccpTempTitle: "Temperature log",
+    haccpTempBody:
+      "Daily °C readings for fridges, freezers, and displays.",
+    haccpTasksTitle: "Hygiene tasks",
+    haccpTasksBody:
+      "Daily, weekly, and monthly checks, with a record of who completed them.",
+    haccpHealthTitle: "Health books",
+    haccpHealthBody:
+      "Staff health book dates, with reminders before they expire.",
+    haccpIncomingTitle: "Incoming control",
+    haccpIncomingBody:
+      "Delivery documents, supplier details, and notes on received goods.",
+    haccpDddTitle: "Pest control",
+    haccpDddBody:
+      "DDD visits, next dates, and protocol photos.",
+    haccpPackTitle: "Inspector pack",
+    haccpPackBody:
+      "A Regulatory user opens temperatures, tasks, write-off, incoming, health books, and DDD for the month.",
     howTitle: "How it works",
     howStep1Title: "Scan or photograph",
     howStep1Body: "Barcode on the shelf, or a full delivery document with the camera.",
@@ -109,7 +139,8 @@ export const en = {
     howStep3Body: "The expiry list and alerts keep waste and surprises down.",
     whoTitle: "Who it’s for",
     whoShops: "Grocery & Minimart stores",
-    whoShopsBody: "Multi-location stock and staff who receive deliveries every day.",
+    whoShopsBody:
+      "Multi-location stock, staff who receive deliveries, and HACCP records for inspections.",
     whoHome: "Households",
     whoHomeBody: "Fridge and pantry dates without spreadsheets.",
     shotScanAlt: "Barcode scanning screen in expire365",
@@ -125,6 +156,9 @@ export const en = {
     faqTeamA: "Yes. Owners invite staff, assign locations, and control who can remove stock.",
     faqSupportQ: "How do I get help?",
     faqSupportA: "Use Contact in the app, or call +359 887 628 654.",
+    faqHaccpQ: "Does it keep HACCP records?",
+    faqHaccpA:
+      "Yes. Temperature log, tasks, health books, pest control, incoming control, write-off, and an inspector pack are in the app.",
     ctaTitle: "Ready to try expire365?",
     ctaBody: "Create an account or log in. The app is the product.",
     contactCta: "Need help?",
